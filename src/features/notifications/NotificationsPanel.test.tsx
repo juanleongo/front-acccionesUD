@@ -1,0 +1,117 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { NotificationsPanel, noticeDate } from './NotificationsPanel';
+import type * as NotificationApi from './notifications-api';
+import {
+  fetchNotices,
+  fetchPreferences,
+  savePreferences,
+  saveTelegram,
+} from './notifications-api';
+vi.mock('./notifications-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof NotificationApi>()),
+  fetchNotices: vi.fn(),
+  fetchPreferences: vi.fn(),
+  savePreferences: vi.fn(),
+  saveTelegram: vi.fn(),
+}));
+beforeEach(() => {
+  vi.mocked(fetchNotices).mockResolvedValue(
+    Array.from({ length: 12 }, (_, i) => ({
+      id: String(i),
+      event_type: i === 0 ? 'price_changes' : 'order_updates',
+      payload: { symbol: `TEST${i}`, cause: 'scheduled' },
+      created_at: `2026-11-29T${String(10 + i).padStart(2, '0')}:00:00Z`,
+    })),
+  );
+  vi.mocked(fetchPreferences).mockResolvedValue({
+    preferences: [
+      { event_type: 'price_changes', channel: 'in_app', enabled: true },
+    ],
+  });
+  vi.mocked(savePreferences).mockResolvedValue({
+    preferences: [
+      { event_type: 'price_changes', channel: 'email', enabled: true },
+    ],
+  });
+  vi.mocked(saveTelegram).mockResolvedValue({ chat_id: '12345' });
+});
+function show() {
+  return render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <NotificationsPanel userId="test-user" />
+    </QueryClientProvider>,
+  );
+}
+it('pagina diez avisos, filtra y muestra el detalle sin estados de lectura inventados', async () => {
+  show();
+  await screen.findByText('TEST11', { selector: 'p' });
+  expect(screen.getAllByRole('article')).toHaveLength(10);
+  fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+  expect(screen.getAllByRole('article')).toHaveLength(2);
+  fireEvent.change(screen.getByLabelText('Tipo'), {
+    target: { value: 'price_changes' },
+  });
+  expect(screen.getAllByRole('article')).toHaveLength(1);
+  expect(screen.getByText('TEST0', { selector: 'p' })).toBeInTheDocument();
+  fireEvent.click(screen.getByText('Ver detalle'));
+  expect(screen.getByText('Motivo')).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Desde'), {
+    target: { value: '2026-11-30' },
+  });
+  expect(screen.queryByRole('article')).not.toBeInTheDocument();
+  expect(
+    screen.getByText('No hay avisos con estos filtros.'),
+  ).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Hasta'), {
+    target: { value: '2026-11-28' },
+  });
+  expect(screen.getByRole('alert')).toHaveTextContent('La fecha inicial');
+});
+it('permite reintentar errores y distingue el estado vacío', async () => {
+  vi.mocked(fetchNotices)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce([]);
+  show();
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'No se pudieron actualizar',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
+  expect(
+    await screen.findByText('Todavía no tienes notificaciones.'),
+  ).toBeInTheDocument();
+});
+it('guarda únicamente las preferencias cambiadas y vincula Telegram con el contrato real', async () => {
+  show();
+  fireEvent.click(screen.getByRole('button', { name: 'Preferencias' }));
+  const email = await screen.findByRole('checkbox', { name: 'Correo' });
+  expect(
+    screen.getByRole('checkbox', { name: 'En la aplicación' }),
+  ).toBeDisabled();
+  fireEvent.click(email);
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar preferencias' }));
+  await waitFor(() =>
+    expect(savePreferences).toHaveBeenCalledWith([
+      { event_type: 'price_changes', channel: 'email', enabled: true },
+    ]),
+  );
+  await screen.findByText('Preferencias guardadas.');
+  fireEvent.change(
+    screen.getByLabelText('ID del chat (no es el nombre de usuario)'),
+    { target: { value: '12345' } },
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Vincular chat' }));
+  await waitFor(() => expect(saveTelegram).toHaveBeenCalledWith('12345'));
+  await screen.findByText('Chat de Telegram vinculado.');
+  fireEvent.click(screen.getByRole('button', { name: 'Desvincular chat' }));
+  await waitFor(() => expect(saveTelegram).toHaveBeenCalledWith(null));
+});
+it('filtra fechas en Colombia incluso cuando UTC corresponde al día siguiente', () => {
+  expect(noticeDate('2026-11-30T02:00:00Z')).toBe('2026-11-29');
+});

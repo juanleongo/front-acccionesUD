@@ -10,6 +10,7 @@ export type DashboardSection =
   | 'portfolio'
   | 'funds'
   | 'advisors'
+  | 'notifications'
   | 'premium';
 
 export const navItems: ReadonlyArray<{
@@ -39,10 +40,17 @@ export const navItems: ReadonlyArray<{
     icon: 'wallet',
   },
   { id: 'premium', label: 'Premium', labelEn: 'Premium', icon: 'shield' },
+  {
+    id: 'notifications',
+    label: 'Notificaciones',
+    labelEn: 'Notifications',
+    icon: 'bell',
+  },
   { id: 'advisors', label: 'Comisionistas', labelEn: 'Brokers', icon: 'users' },
 ];
 
 export const sectionTitles: Record<DashboardSection, string> = {
+  notifications: 'Notificaciones · Actividad de tu cuenta',
   dashboard: 'Panel de Control · Resumen General',
   markets: 'Mercados en Vivo · Cotizaciones de Wall Street',
   orders: 'Terminal de Órdenes · Ejecución en NYSE & NASDAQ',
@@ -53,6 +61,7 @@ export const sectionTitles: Record<DashboardSection, string> = {
 };
 
 const sectionTitlesEn: Record<DashboardSection, string> = {
+  notifications: 'Notifications · Account activity',
   dashboard: 'Control Panel · Overview',
   markets: 'Live Markets · Wall Street Quotes',
   orders: 'Order Terminal · NYSE & NASDAQ Execution',

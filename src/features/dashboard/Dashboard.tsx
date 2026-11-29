@@ -90,6 +90,12 @@ const DynamicPremiumPanel = dynamic(
   { loading: () => <DashboardTabLoading /> },
 );
 
+const DynamicNotificationsPanel = dynamic(
+  () =>
+    import('@/features/notifications').then((mod) => mod.NotificationsPanel),
+  { loading: () => <DashboardTabLoading /> },
+);
+
 const DynamicBrokersHub = dynamic(
   () => import('@/features/brokers').then((mod) => mod.BrokersHub),
   { loading: () => <DashboardTabLoading /> },
@@ -534,6 +540,7 @@ export function Dashboard({
           onToggleMobileMenu={() => setMobileOpen(!mobileOpen)}
           onOpenProfile={() => profileDialog.current?.showModal()}
           onToggleTheme={toggleTheme}
+          onOpenNotifications={() => navigateToSection('notifications')}
         />
 
         <main id="dashboard-content" className={styles.content}>
@@ -573,6 +580,9 @@ export function Dashboard({
           )}
 
           {activeSection === 'premium' && <DynamicPremiumPanel />}
+          {activeSection === 'notifications' && user && (
+            <DynamicNotificationsPanel userId={user.user_id} />
+          )}
           {activeSection === 'funds' && <DynamicWalletDashboard />}
 
           {activeSection === 'advisors' && (

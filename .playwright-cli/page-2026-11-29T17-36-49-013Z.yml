@@ -1,0 +1,153 @@
+- generic [ref=e1]:
+  - generic [ref=e2]:
+    - link "Saltar al contenido" [ref=e3] [cursor=pointer]:
+      - /url: "#dashboard-content"
+    - complementary [ref=e4]:
+      - generic [ref=e5]:
+        - button "Acciones UD, inicio" [ref=e6] [cursor=pointer]:
+          - img "Logo Acciones UD" [ref=e7]
+          - strong [ref=e9]: Acciones UD
+        - button "Colapsar menú lateral" [ref=e10] [cursor=pointer]
+      - generic [ref=e13]:
+        - button "Nueva Orden" [ref=e14] [cursor=pointer]:
+          - generic [aria-hidden] [ref=e15]: ⊕
+        - navigation "Navegación del dashboard" [ref=e17]:
+          - button "Dashboard" [ref=e18] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e22]: Dashboard
+          - button "Mercados en Vivo" [ref=e23] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e27]: Mercados en Vivo
+          - button "Terminal de Órdenes" [ref=e28] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e32]: Terminal de Órdenes
+          - button "Portafolio" [ref=e33] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e37]: Portafolio
+          - button "Depósitos & Retiros" [ref=e38] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e42]: Depósitos & Retiros
+          - button "Premium" [ref=e43] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e47]: Premium
+          - button "Notificaciones" [ref=e48] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e52]: Notificaciones
+          - button "Comisionistas" [ref=e53] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e57]: Comisionistas
+      - generic [ref=e58]:
+        - button "Mi Perfil & KYC" [ref=e59] [cursor=pointer]:
+          - generic [aria-hidden] [ref=e63]: Mi Perfil & KYC
+        - button "Cerrar Sesión" [ref=e64] [cursor=pointer]:
+          - generic [aria-hidden] [ref=e68]: Cerrar Sesión
+        - link "← Volver a la portada" [ref=e69] [cursor=pointer]:
+          - /url: /
+    - generic [ref=e70]:
+      - banner [ref=e71]:
+        - generic [ref=e72]:
+          - heading "Notificaciones · Actividad de tu cuenta" [level=1] [ref=e209]
+          - generic [ref=e74]:
+            - generic [ref=e75]:
+              - generic [ref=e76]: Valor Cuenta Simulación
+              - strong [ref=e77]: $0.00 USD
+            - button "AP" [ref=e78] [cursor=pointer]
+            - button "Cambiar idioma a inglés" [ref=e79] [cursor=pointer]:
+              - generic [ref=e82]: ES
+            - button "Abrir notificaciones" [active] [ref=e83] [cursor=pointer]
+            - button "Cambiar tema de color" [ref=e86] [cursor=pointer]: Claro
+      - main [ref=e89]:
+        - generic [ref=e210]:
+          - generic [ref=e214]:
+            - heading "Centro de notificaciones" [level=2] [ref=e215]
+            - paragraph [ref=e216]: Novedades de tus inversiones y tu cuenta.
+          - generic "Vistas de notificaciones" [ref=e217]:
+            - button "Actividad" [pressed] [ref=e218] [cursor=pointer]
+            - button "Preferencias" [ref=e219] [cursor=pointer]
+          - region "Bandeja de notificaciones" [ref=e220]:
+            - generic [ref=e221]:
+              - generic [ref=e222]:
+                - heading "Actividad reciente" [level=3] [ref=e223]
+                - paragraph [ref=e224]: Últimos 100 avisos. Filtros y páginas aplican a los avisos recuperados. Fechas en hora de Colombia.
+              - button "Actualizar" [ref=e225] [cursor=pointer]
+            - generic [ref=e226]:
+              - generic [ref=e227]:
+                - generic [ref=e228]: Tipo
+                - generic [ref=e229]:
+                  - combobox "Tipo":
+                    - option "Todos" [selected]
+                    - option "Movimiento de fondos"
+                    - option "Actualización de orden"
+                  - button "Todos" [ref=e230] [cursor=pointer]:
+                    - generic [aria-hidden] [ref=e232]: ▾
+              - generic [ref=e233]:
+                - generic [ref=e234]: Desde
+                - textbox "Desde" [ref=e235]
+              - generic [ref=e236]:
+                - generic [ref=e237]: Hasta
+                - textbox "Hasta" [ref=e238]
+              - button "Limpiar" [ref=e239] [cursor=pointer]
+            - generic [ref=e240]:
+              - article [ref=e241]:
+                - generic [ref=e242]:
+                  - heading "Movimiento de fondos" [level=4] [ref=e243]
+                  - time [ref=e244]: 29/11/2026, 10:00 a. m.
+                - group [ref=e245]:
+                  - generic "Ver detalle" [ref=e246] [cursor=pointer]
+              - article [ref=e247]:
+                - generic [ref=e248]:
+                  - heading "Actualización de orden" [level=4] [ref=e249]
+                  - time [ref=e250]: 29/11/2026, 10:00 a. m.
+                - paragraph [ref=e251]: AAPL
+                - group [ref=e252]:
+                  - generic "Ver detalle" [ref=e253] [cursor=pointer]
+              - article [ref=e254]:
+                - generic [ref=e255]:
+                  - heading "Movimiento de fondos" [level=4] [ref=e256]
+                  - time [ref=e257]: 29/11/2026, 10:00 a. m.
+                - group [ref=e258]:
+                  - generic "Ver detalle" [ref=e259] [cursor=pointer]
+              - article [ref=e260]:
+                - generic [ref=e261]:
+                  - heading "Actualización de orden" [level=4] [ref=e262]
+                  - time [ref=e263]: 29/11/2026, 10:00 a. m.
+                - paragraph [ref=e264]: AAPL
+                - group [ref=e265]:
+                  - generic "Ver detalle" [ref=e266] [cursor=pointer]
+              - article [ref=e267]:
+                - generic [ref=e268]:
+                  - heading "Movimiento de fondos" [level=4] [ref=e269]
+                  - time [ref=e270]: 29/11/2026, 10:00 a. m.
+                - group [ref=e271]:
+                  - generic "Ver detalle" [ref=e272] [cursor=pointer]
+              - article [ref=e273]:
+                - generic [ref=e274]:
+                  - heading "Actualización de orden" [level=4] [ref=e275]
+                  - time [ref=e276]: 29/11/2026, 10:00 a. m.
+                - paragraph [ref=e277]: AAPL
+                - group [ref=e278]:
+                  - generic "Ver detalle" [ref=e279] [cursor=pointer]
+              - article [ref=e280]:
+                - generic [ref=e281]:
+                  - heading "Movimiento de fondos" [level=4] [ref=e282]
+                  - time [ref=e283]: 29/11/2026, 10:00 a. m.
+                - group [ref=e284]:
+                  - generic "Ver detalle" [ref=e285] [cursor=pointer]
+              - article [ref=e286]:
+                - generic [ref=e287]:
+                  - heading "Actualización de orden" [level=4] [ref=e288]
+                  - time [ref=e289]: 29/11/2026, 10:00 a. m.
+                - paragraph [ref=e290]: AAPL
+                - group [ref=e291]:
+                  - generic "Ver detalle" [ref=e292] [cursor=pointer]
+              - article [ref=e293]:
+                - generic [ref=e294]:
+                  - heading "Movimiento de fondos" [level=4] [ref=e295]
+                  - time [ref=e296]: 29/11/2026, 10:00 a. m.
+                - group [ref=e297]:
+                  - generic "Ver detalle" [ref=e298] [cursor=pointer]
+              - article [ref=e299]:
+                - generic [ref=e300]:
+                  - heading "Actualización de orden" [level=4] [ref=e301]
+                  - time [ref=e302]: 29/11/2026, 10:00 a. m.
+                - paragraph [ref=e303]: AAPL
+                - group [ref=e304]:
+                  - generic "Ver detalle" [ref=e305] [cursor=pointer]
+            - generic [ref=e306]:
+              - button "Anterior" [disabled] [ref=e307]
+              - generic [ref=e308]: Página 1 de 2 · 12 avisos
+              - button "Siguiente" [ref=e309] [cursor=pointer]
+            - paragraph [ref=e310]: Actualización automática cada 30 segundos mientras esta vista está activa.
+  - alert [ref=e208]

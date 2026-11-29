@@ -278,6 +278,25 @@
   display: none;
 }
 
+.notificationButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-control);
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+.notificationButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 .headerActions {
   margin-left: auto;
   display: flex;
