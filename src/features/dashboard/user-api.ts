@@ -51,7 +51,11 @@ export function updatePersonalProfile(body: Partial<PersonalProfile>) {
     parse: personalProfileSchema.parse,
   });
 }
-export { getInterestOptions } from '@/features/interests/api';
+export {
+  getInterestOptions,
+  interestOptionsQueryKey,
+  type InterestOptions,
+} from '@/features/interests';
 
 export function getCurrentUser(signal: AbortSignal) {
   return browserHttp.request({

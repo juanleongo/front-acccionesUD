@@ -1,7 +1,7 @@
 'use client';
 
 import { Icon, type IconName } from '@/components/ui/Icon';
-import type { InterestOptions } from '@/features/interests/api';
+import type { InterestOptions } from '@/features/interests';
 import { useLocale } from '@/lib/i18n';
 import styles from '../registration.module.css';
 
@@ -68,9 +68,7 @@ export function PreferencesStepFields({
   ).filter((group) => group.values.length > 0);
   const serviceInvalid =
     invalidField !== null &&
-    SERVICE_FIELDS.includes(
-      invalidField as (typeof SERVICE_FIELDS)[number],
-    );
+    SERVICE_FIELDS.includes(invalidField as (typeof SERVICE_FIELDS)[number]);
 
   return (
     <fieldset hidden={hidden} disabled={disabled}>
@@ -182,10 +180,7 @@ export function PreferencesStepFields({
           aria-labelledby="interests-label"
         >
           <div className={styles.sectorHeaderRow}>
-            <span
-              className={styles.sectionBlockTitle}
-              id="interests-label"
-            >
+            <span className={styles.sectionBlockTitle} id="interests-label">
               {tx('2. Intereses (opcional)', '2. Interests (optional)')}
             </span>
             <span className={styles.sectorCounterBadge}>

@@ -43,6 +43,8 @@ import { dashboardPreview } from './dashboard-preview';
 import {
   fetchKycStatus,
   getCurrentUser,
+  getInterestOptions,
+  interestOptionsQueryKey,
   logoutCurrentSession,
   submitKycApplication,
   updateUserInterests,
@@ -181,6 +183,14 @@ export function Dashboard({
     retry: false,
   });
 
+  const interestCatalogQuery = useQuery({
+    queryKey: interestOptionsQueryKey,
+    queryFn: ({ signal }) => getInterestOptions(signal),
+    enabled: profileTab === 'edit',
+    staleTime: 300_000,
+    retry: false,
+  });
+
   const isLoadingAccount =
     userQuery.isPending || kycQuery.isPending || walletQuery.isPending;
   const realWallet = walletQuery.data;
@@ -241,11 +251,20 @@ export function Dashboard({
   const editableLevel =
     overrideLevel ??
     (user?.investor_level === 'experienced' ? 'experienced' : 'beginner');
-  const editableInterests =
-    overrideInterests ??
-    (user?.interests?.length
-      ? user.interests
-      : ['Tecnología & Semiconductores']);
+  const editableInterests = overrideInterests ?? user?.interests ?? [];
+
+  const catalogValues = [
+    ...(interestCatalogQuery.data?.markets ?? []),
+    ...(interestCatalogQuery.data?.sectors ?? []),
+  ];
+  const catalogLower = new Set(
+    catalogValues.map((value) => value.toLowerCase()),
+  );
+  const interestsOutsideCatalog = interestCatalogQuery.data
+    ? editableInterests.filter(
+        (value) => !catalogLower.has(value.toLowerCase()),
+      )
+    : [];
 
   function navigateToSection(section: DashboardSection) {
     setBrokerEntry('current');
@@ -263,8 +282,12 @@ export function Dashboard({
 
   function toggleInterest(value: string) {
     const current = editableInterests;
-    const next = current.includes(value)
-      ? current.filter((i) => i !== value)
+    const normalized = value.toLowerCase();
+    const isSelected = current.some(
+      (interest) => interest.toLowerCase() === normalized,
+    );
+    const next = isSelected
+      ? current.filter((interest) => interest.toLowerCase() !== normalized)
       : current.length < 20
         ? [...current, value]
         : current;
@@ -286,7 +309,7 @@ export function Dashboard({
     setSaveSuccess('');
     setSaveError('');
     try {
-      await updateUserInterests({
+      const saved = await updateUserInterests({
         interests: editableInterests,
         level: editableLevel,
       });
@@ -296,20 +319,26 @@ export function Dashboard({
           'Your preferences and interests have been updated!',
         ),
       );
+      setOverrideInterests(saved.interests);
       if (user) {
         setLocalUser({
           ...user,
-          investor_level: editableLevel,
-          interests: editableInterests,
+          investor_level: saved.level,
+          interests: saved.interests,
         });
       }
     } catch (cause) {
       if (cause instanceof ApiError && cause.metadata.status === 422) {
         setSaveError(
-          tx(
-            'Algunas preferencias seleccionadas aún no están habilitadas en el catálogo activo. Selecciona bolsas principales (NYSE, NASDAQ, AMEX) para guardar.',
-            'Some selected preferences are not enabled in the active catalog yet. Choose primary exchanges (NYSE, NASDAQ, AMEX) to save.',
-          ),
+          interestsOutsideCatalog.length > 0
+            ? tx(
+                `El catálogo activo no reconoce ${interestsOutsideCatalog.length === 1 ? 'este interés guardado' : 'estos intereses guardados'}: ${interestsOutsideCatalog.join(', ')}. Desmárcalos de tu selección y guarda de nuevo.`,
+                `The active catalog does not recognize ${interestsOutsideCatalog.length === 1 ? 'this saved interest' : 'these saved interests'}: ${interestsOutsideCatalog.join(', ')}. Unselect them and save again.`,
+              )
+            : tx(
+                'No se pudieron guardar los intereses. Revisa tu selección e inténtalo de nuevo.',
+                'Could not save the interests. Review your selection and try again.',
+              ),
         );
       } else {
         setSaveError(
@@ -610,6 +639,10 @@ export function Dashboard({
         profileTab={profileTab}
         editableLevel={editableLevel}
         editableInterests={editableInterests}
+        interestOptions={interestCatalogQuery.data}
+        interestOptionsPending={interestCatalogQuery.isPending}
+        interestOptionsError={interestCatalogQuery.isError}
+        onRetryInterestOptions={() => void interestCatalogQuery.refetch()}
         savingPreferences={savingPreferences}
         saveSuccess={saveSuccess}
         saveError={saveError}

@@ -17,7 +17,7 @@ import { LinkPendingIndicator } from '@/components/ui/LinkPendingIndicator';
 import {
   getInterestOptions,
   interestOptionsQueryKey,
-} from '@/features/interests/api';
+} from '@/features/interests';
 import { ApiError } from '@/lib/api';
 import { browserHttp } from '@/lib/api/client';
 import { PreferencesStepFields } from './components/PreferencesStepFields';

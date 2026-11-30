@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import {
   afterAll,
@@ -34,6 +40,14 @@ beforeEach(() => {
     })),
   });
   window.scrollTo = vi.fn();
+  HTMLDialogElement.prototype.showModal = vi.fn(function (
+    this: HTMLDialogElement,
+  ) {
+    this.setAttribute('open', '');
+  });
+  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  });
   mockServer.use(
     http.post('*/api/v1/auth/refresh', () =>
       HttpResponse.json({ code: 'REFRESH_INVALID' }, { status: 401 }),
@@ -250,4 +264,110 @@ it('muestra saldos reales y permite explorar cuando no hay asesor asociado', asy
   expect(
     await screen.findByRole('tab', { name: 'Directorio de Comisionistas' }),
   ).toHaveAttribute('aria-selected', 'true');
+});
+
+async function openProfileEditor(profile: object = sampleProfile) {
+  mockServer.use(
+    http.get('*/api/v1/users/me', () => HttpResponse.json(profile)),
+    http.get('*/api/v1/kyc/status', () =>
+      HttpResponse.json({ has_account: true, status: 'ACTIVE' }),
+    ),
+    http.get('*/api/v1/wallet/balances', () =>
+      HttpResponse.json(sampleWalletBalance),
+    ),
+    http.get('*/api/v1/auth/interest-options', () =>
+      HttpResponse.json({
+        markets: ['NYSE', 'NASDAQ'],
+        sectors: ['Technology'],
+      }),
+    ),
+  );
+  renderDashboard('dashboard');
+  fireEvent.click(await screen.findByTitle('Ver perfil de Dante Santos'));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Editar Intereses & Nivel' }),
+  );
+  return screen.getByRole('dialog');
+}
+
+it('guarda solo los intereses visibles cuando el perfil no tiene intereses previos', async () => {
+  let savedBody: { interests: string[]; level: string } | undefined;
+  mockServer.use(
+    http.put('*/api/v1/users/me/interests', async ({ request }) => {
+      savedBody = (await request.json()) as typeof savedBody;
+      return HttpResponse.json(savedBody);
+    }),
+  );
+  const dialog = await openProfileEditor({
+    ...sampleProfile,
+    interests: [],
+    investor_level: null,
+  });
+
+  fireEvent.click(await screen.findByRole('button', { name: /NYSE/ }));
+  fireEvent.click(
+    within(dialog).getByRole('button', {
+      name: 'Guardar Preferencias en Cuenta',
+    }),
+  );
+
+  await waitFor(() =>
+    expect(savedBody).toEqual({ interests: ['NYSE'], level: 'beginner' }),
+  );
+});
+
+it('muestra y permite quitar los intereses guardados fuera del catálogo activo', async () => {
+  let savedBody: { interests: string[]; level: string } | undefined;
+  mockServer.use(
+    http.put('*/api/v1/users/me/interests', async ({ request }) => {
+      savedBody = (await request.json()) as typeof savedBody;
+      return HttpResponse.json(savedBody);
+    }),
+  );
+  const dialog = await openProfileEditor({
+    ...sampleProfile,
+    interests: ['Tecnología & Semiconductores'],
+  });
+
+  const legacy = await within(dialog).findByRole('button', {
+    name: /Tecnología & Semiconductores/,
+  });
+  expect(legacy).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(legacy);
+  fireEvent.click(await within(dialog).findByRole('button', { name: /NYSE/ }));
+  fireEvent.click(
+    within(dialog).getByRole('button', {
+      name: 'Guardar Preferencias en Cuenta',
+    }),
+  );
+
+  await waitFor(() =>
+    expect(savedBody).toEqual({ interests: ['NYSE'], level: 'beginner' }),
+  );
+});
+
+it('nombra los intereses que el servidor rechaza al guardar preferencias', async () => {
+  mockServer.use(
+    http.put('*/api/v1/users/me/interests', () =>
+      HttpResponse.json(
+        { code: 'VALIDATION_ERROR', message: 'Invalid field: interests' },
+        { status: 422 },
+      ),
+    ),
+  );
+  const dialog = await openProfileEditor({
+    ...sampleProfile,
+    interests: ['Sector Antiguo'],
+  });
+
+  await within(dialog).findByRole('button', { name: /NYSE/ });
+  fireEvent.click(
+    within(dialog).getByRole('button', {
+      name: 'Guardar Preferencias en Cuenta',
+    }),
+  );
+
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'Sector Antiguo',
+  );
 });
