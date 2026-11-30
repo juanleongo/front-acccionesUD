@@ -322,13 +322,7 @@
   color: var(--color-text-muted);
   line-height: 1.7;
 }
-.commissionNote {
-  text-align: center;
-  margin: 1.5rem 0 0;
-  color: var(--color-text-subtle);
-  font-size: var(--font-size-xs);
-  line-height: 1.7;
-}
+
 @media (max-width: 64rem) {
   .heroCopy {
     max-width: 40rem;

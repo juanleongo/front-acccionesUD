@@ -4,7 +4,14 @@ import type { IconName } from '@/components/ui/Icon';
 import type { Locale } from '@/lib/i18n/locale';
 
 export type DashboardSection =
-  'dashboard' | 'markets' | 'orders' | 'portfolio' | 'funds' | 'advisors';
+  | 'dashboard'
+  | 'markets'
+  | 'orders'
+  | 'portfolio'
+  | 'funds'
+  | 'advisors'
+  | 'notifications'
+  | 'premium';
 
 export const navItems: ReadonlyArray<{
   id: DashboardSection;
@@ -32,24 +39,35 @@ export const navItems: ReadonlyArray<{
     labelEn: 'Deposits & Withdrawals',
     icon: 'wallet',
   },
+  { id: 'premium', label: 'Premium', labelEn: 'Premium', icon: 'shield' },
+  {
+    id: 'notifications',
+    label: 'Notificaciones',
+    labelEn: 'Notifications',
+    icon: 'bell',
+  },
   { id: 'advisors', label: 'Comisionistas', labelEn: 'Brokers', icon: 'users' },
 ];
 
 export const sectionTitles: Record<DashboardSection, string> = {
+  notifications: 'Notificaciones · Actividad de tu cuenta',
   dashboard: 'Panel de Control · Resumen General',
   markets: 'Mercados en Vivo · Cotizaciones de Wall Street',
   orders: 'Terminal de Órdenes · Ejecución en NYSE & NASDAQ',
   portfolio: 'Portafolio de Inversión · Posiciones Activas',
   funds: 'Depósitos & Retiros · Gestión de Fondos Simulados (USD)',
+  premium: 'Premium · Suscripción y herramientas',
   advisors: 'Comisionistas Bursátiles · Directorio de Asesores',
 };
 
 const sectionTitlesEn: Record<DashboardSection, string> = {
+  notifications: 'Notifications · Account activity',
   dashboard: 'Control Panel · Overview',
   markets: 'Live Markets · Wall Street Quotes',
   orders: 'Order Terminal · NYSE & NASDAQ Execution',
   portfolio: 'Investment Portfolio · Active Positions',
   funds: 'Deposits & Withdrawals · Simulated Funds (USD)',
+  premium: 'Premium · Subscription and tools',
   advisors: 'Licensed Brokers · Advisor Directory',
 };
 

@@ -71,13 +71,6 @@ export function Security() {
             </li>
           ))}
         </ul>
-        <p className={styles.note}>
-          <Icon name="info" size={17} />
-          {tx(
-            'Entorno de simulación: los fondos de práctica no representan dinero real.',
-            'Simulation environment: practice funds do not represent real money.',
-          )}
-        </p>
       </div>
     </section>
   );

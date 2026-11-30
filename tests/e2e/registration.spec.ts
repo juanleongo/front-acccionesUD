@@ -16,7 +16,7 @@ for (const broker of [false, true]) {
         password: 'Prueba123',
         terms_accepted: true,
         monthly_report: broker,
-        interests: broker ? ['Mercados', 'Tecnología'] : [],
+        interests: broker ? ['NASDAQ', 'Tecnología'] : [],
         investor_level: broker ? 'experienced' : null,
         broker_requested: false,
         premium_requested: broker,
@@ -32,6 +32,11 @@ for (const broker of [false, true]) {
       );
       await page.route('**/api/v1/kyc/status', (route) =>
         route.fulfill({ json: { has_account: false } }),
+      );
+      await page.route('**/api/v1/auth/interest-options', (route) =>
+        route.fulfill({
+          json: { markets: ['NASDAQ'], sectors: ['Tecnología'] },
+        }),
       );
       await page.route('**/api/v1/kyc/account', (route) => {
         expect(verified).toBe(true);
@@ -144,9 +149,10 @@ for (const broker of [false, true]) {
         await page
           .getByLabel('Nivel de experiencia')
           .selectOption('experienced');
+        await page.getByRole('button', { name: 'NASDAQ', exact: true }).click();
         await page
-          .getByLabel('Intereses (opcional)')
-          .fill('Mercados\nTecnología');
+          .getByRole('button', { name: 'Tecnología', exact: true })
+          .click();
         await page.getByLabel('Recibir el informe mensual').check();
         await page.getByLabel('Solicitar el plan prémium').check();
       }
@@ -204,9 +210,11 @@ for (const broker of [false, true]) {
         'Ya existe una cuenta',
       );
       await submit.click();
-      await expect(page.getByRole('status')).toContainText(
-        broker ? 'pendiente de activación' : 'está activa',
-      );
+      await expect(
+        page.getByRole('status').filter({
+          hasText: broker ? 'pendiente de activación' : 'está activa',
+        }),
+      ).toBeVisible();
       expect(attempts).toBe(2);
       const code = page.getByLabel('Código del autenticador');
       await code.fill('000000');

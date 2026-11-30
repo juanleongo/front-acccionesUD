@@ -248,3 +248,36 @@
   max-width: 28rem;
   margin-block: 1rem;
 }
+
+.quantityHighlight {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+  min-width: 0;
+}
+.quantityHighlight > span {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+.quantityHighlight strong {
+  font-size: clamp(1.35rem, 2.6vw, 1.9rem);
+  font-weight: 800;
+  color: var(--color-primary);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.quantityHighlight small {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+.quantityHighlight p {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  line-height: 1.6;
+  color: var(--color-text-muted);
+}

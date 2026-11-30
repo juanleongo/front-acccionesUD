@@ -145,6 +145,13 @@ export function FinancialChart({
     ? Math.min(bars.length - 1, Math.floor(range.to))
     : bars.length - 1;
   const presets = [10, 30, 60, 100, 120, 240];
+  const showsAll = first <= 0 && last >= bars.length - 1;
+  const atLatest = last >= bars.length - 1;
+  const atDefault =
+    bars.length > 0 &&
+    last >= bars.length - 1 &&
+    Math.abs(count - Math.min(60, bars.length)) <= 1;
+  const viewIsComplete = showsAll && atLatest && atDefault;
   const windowAt = (from: number, size: number) => {
     const start = Math.max(
       -0.5,
@@ -344,6 +351,14 @@ export function FinancialChart({
         <button
           className={styles.candleNavBtn}
           type="button"
+          title={
+            showsAll
+              ? tx(
+                  'Ya se muestra todo el histórico del período.',
+                  'The whole period is already visible.',
+                )
+              : undefined
+          }
           onClick={() => setWindow({ from: -0.5, to: bars.length - 0.5 })}
         >
           {tx('Ajustar al contenido', 'Fit content')}
@@ -351,6 +366,14 @@ export function FinancialChart({
         <button
           className={styles.candleNavBtn}
           type="button"
+          title={
+            atLatest
+              ? tx(
+                  'Ya estás en las velas más recientes.',
+                  'You are already at the latest candles.',
+                )
+              : undefined
+          }
           onClick={() => setWindow(latestRange(bars.length, count))}
         >
           {tx('Más recientes', 'Latest')}
@@ -358,10 +381,26 @@ export function FinancialChart({
         <button
           className={styles.candleNavBtn}
           type="button"
+          title={
+            atDefault
+              ? tx(
+                  'La vista ya está en su estado inicial.',
+                  'The view is already at its initial state.',
+                )
+              : undefined
+          }
           onClick={() => setWindow(latestRange(bars.length, 60))}
         >
           {tx('Restablecer vista', 'Reset view')}
         </button>
+        {viewIsComplete && (
+          <span className={styles.chartToolsHint} role="status">
+            {tx(
+              'Vista completa: usa la rueda, «Velas visibles» o la barra inferior para acercar.',
+              'Full view: use the wheel, “Visible candles” or the bottom slider to zoom in.',
+            )}
+          </span>
+        )}
       </div>
       <div
         className={styles.chartReadout}

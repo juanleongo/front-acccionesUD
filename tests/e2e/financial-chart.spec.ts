@@ -17,7 +17,7 @@ async function fixture(page: Page) {
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
     let json: unknown = {};
-    if (url.pathname === '/api/v1/public/market-explorer')
+    if (url.pathname === '/api/v1/instruments/explorer')
       json = {
         results: [
           {
@@ -239,6 +239,7 @@ test('renders sparse, constant, doji, small and large prices in all modes and re
     page.getByRole('img', { name: 'Histórico de UP' }),
   ).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 1200 });
+  await page.locator('#candle-visible-size').selectOption('10');
   await page
     .getByRole('button', { name: 'Restablecer vista', exact: true })
     .click();
@@ -275,7 +276,87 @@ test('keeps the English controls and mobile chart accessible', async ({
   expect(errors).toEqual([]);
 });
 
-test('analysis indicators, drawings and Alpaca tables work without external chart requests', async ({
+test('keeps zoom working across indicator and chart type changes', async ({
+  page,
+}) => {
+  const { errors } = await fixture(page);
+  await page.goto('/markets');
+  const root = page.locator('[data-chart-mode]');
+  await expect(root).toContainText('1041–1100 de 1100');
+  const graph = page.getByRole('img', { name: 'Histórico de UP' });
+  await graph.scrollIntoViewIfNeeded();
+  const box = (await graph.boundingBox())!;
+  const center = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  const visible = async () => {
+    const match = ((await root.textContent()) ?? '').match(
+      /Mostrando (\d+)–(\d+) de (\d+)/,
+    );
+    return match ? match.slice(1).join('-') : '';
+  };
+  await page.mouse.move(center[0], center[1]);
+  await page.mouse.wheel(0, -300);
+  await expect.poll(visible).not.toBe('1041-1100-1100');
+  const zoomed = await visible();
+
+  await page.locator('#chart-indicator').selectOption('sma');
+  await expect(root.locator('canvas').first()).toBeVisible();
+  expect(await visible()).toBe(zoomed);
+
+  await page.mouse.move(center[0], center[1]);
+  await page.mouse.wheel(0, -300);
+  await expect.poll(visible).not.toBe(zoomed);
+  const afterIndicator = await visible();
+
+  await page.locator('#price-chart-type').selectOption('area');
+  await expect(root).toHaveAttribute('data-chart-mode', 'area');
+  expect(await visible()).toBe(afterIndicator);
+
+  await page.mouse.move(center[0], center[1]);
+  await page.mouse.wheel(0, -300);
+  await expect.poll(visible).not.toBe(afterIndicator);
+  expect(errors).toEqual([]);
+});
+
+test('keeps wheel zoom working on a short history', async ({ page }) => {
+  const { errors } = await fixture(page);
+  await page.goto('/markets');
+  const root = page.locator('[data-chart-mode]');
+  const visible = async () => {
+    const match = ((await root.textContent()) ?? '').match(
+      /Mostrando (\d+)–(\d+) de (\d+)/,
+    );
+    return match ? match.slice(1).join('-') : '';
+  };
+  const wheel = async (name: string, notches = 1) => {
+    const graph = page.getByRole('img', { name: `Histórico de ${name}` });
+    await graph.scrollIntoViewIfNeeded();
+    const box = (await graph.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    for (let index = 0; index < notches; index += 1)
+      await page.mouse.wheel(0, -300);
+  };
+  await page.locator('#price-instrument-select').selectOption('DOWN');
+  await expect(root).toContainText('1–100 de 100');
+  await wheel('DOWN');
+  await expect.poll(visible).not.toBe('1-100-100');
+  await page.locator('#price-instrument-select').selectOption('SMALL');
+  await expect(root).toContainText('1–10 de 10');
+  await wheel('SMALL', 5);
+  await expect.poll(visible).not.toBe('1-10-10');
+  const zoomed = await visible();
+  await page.locator('#chart-indicator').selectOption('sma');
+  await expect(root.locator('canvas').first()).toBeVisible();
+  expect(await visible()).toBe(zoomed);
+  await wheel('SMALL', 5);
+  await expect.poll(visible).not.toBe(zoomed);
+  await page.locator('#price-instrument-select').selectOption('DOJI');
+  await expect(root).toContainText('1–60 de 60');
+  await page.locator('#candle-visible-size').selectOption('30');
+  await expect.poll(visible).toBe('31-60-60');
+  expect(errors).toEqual([]);
+});
+
+test('analysis indicators and drawings work on the local chart without external requests', async ({
   page,
 }) => {
   const { errors } = await fixture(page);
@@ -284,9 +365,12 @@ test('analysis indicators, drawings and Alpaca tables work without external char
     if (/tradingview/i.test(request.url())) external.push(request.url());
   });
   await page.goto('/');
-  await expect(page.locator('#mercados table')).toBeVisible();
-  await expect(page.locator('#mercados')).toContainText('Fixture UP');
-  expect(await page.locator('iframe').count()).toBe(0);
+  const marketSection = page.locator('#mercados');
+  await expect(marketSection).toBeVisible();
+  await expect(marketSection).toContainText('TradingView');
+  await expect(
+    marketSection.getByRole('button', { name: 'Explorar acciones' }),
+  ).toBeVisible();
   for (const theme of ['light', 'dark']) {
     await page.evaluate((value) => {
       document.documentElement.dataset.theme = value;
@@ -300,13 +384,14 @@ test('analysis indicators, drawings and Alpaca tables work without external char
           ),
         )
         .toBe(true);
-      await expect(page.locator('#mercados table')).toBeVisible();
+      await expect(marketSection).toBeVisible();
       if (width === 1440)
-        await page
-          .locator('#mercados')
-          .screenshot({ path: `test-results/market-table-${theme}.png` });
+        await marketSection.screenshot({
+          path: `test-results/market-explorer-${theme}.png`,
+        });
     }
   }
+  external.length = 0;
   await page.setViewportSize({ width: 1440, height: 1100 });
   await page.goto('/markets');
   const root = page.locator('[data-chart-mode]');

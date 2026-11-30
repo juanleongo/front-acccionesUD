@@ -33,8 +33,8 @@ export function PositionsCard({
           </h2>
           <p className={styles.cardSubtitle}>
             {tx(
-              'Acciones disponibles para venta, descontando las reservas activas.',
-              'Shares available to sell, excluding active holds.',
+              'Las acciones que ya compraste y se ejecutaron. «Cantidad» es el total; «Reservada» está comprometida en órdenes abiertas y «Disponible» es lo que puedes vender.',
+              'Shares you already own after execution. Quantity is your total; Reserved is committed to open orders, and Available is what you can sell.',
             )}
           </p>
         </div>
@@ -109,7 +109,7 @@ export function PositionsCard({
                 <tr>
                   <td colSpan={4} className={styles.emptyCell}>
                     {tx(
-                      'Todavía no tienes posiciones registradas.',
+                      'Todavía no tienes acciones compradas. Aparecerán aquí cuando se ejecute una compra.',
                       'You do not have any positions yet.',
                     )}
                   </td>

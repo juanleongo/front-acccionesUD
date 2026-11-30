@@ -9,6 +9,7 @@ import {
   Security,
 } from './components/OverviewSections';
 import { Footer } from './components/Footer';
+import { PricingSection } from './components/PricingSection';
 import { StockExperience } from './components/StockExperience';
 import { DeviceShowcase } from './components/DeviceShowcase';
 import styles from './landing.module.css';
@@ -26,6 +27,7 @@ export function LandingPage() {
           <DeviceShowcase />
           <Benefits />
           <GettingStarted />
+          <PricingSection />
           <Security />
         </main>
         <Footer />

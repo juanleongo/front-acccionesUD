@@ -159,32 +159,7 @@
   border-radius: 50%;
   background: currentColor;
 }
-.syncBar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  margin: 0 1.25rem 0.9rem;
-  padding: 0.8rem 1rem;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 0.8rem;
-  background: var(--color-surface-raised);
-  color: var(--color-text-subtle);
-  font-size: var(--font-size-xs);
-}
-.syncBar time {
-  color: var(--color-text-secondary);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-.syncLabel {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--color-primary);
-  font-weight: 700;
-}
+
 .scroll {
   max-width: 100%;
   overflow-x: auto;
@@ -194,7 +169,7 @@
 .table {
   width: 100%;
   border-collapse: separate;
-  border-spacing: 0 0.65rem;
+  border-spacing: 0 0.4rem;
   text-align: left;
   font-size: var(--font-size-sm);
   font-variant-numeric: tabular-nums;
@@ -202,11 +177,11 @@
 }
 .table th,
 .table td {
-  padding: 1rem;
+  padding: 0.62rem 0.85rem;
   vertical-align: middle;
 }
 .table thead th {
-  padding: 0.25rem 1rem 0.35rem;
+  padding: 0.15rem 0.85rem 0.3rem;
   color: var(--color-text-subtle);
   font-weight: 700;
   font-size: var(--font-size-xs);
@@ -229,11 +204,11 @@
 }
 .table tbody th:first-child {
   border-left: 1px solid var(--color-border);
-  border-radius: 1rem 0 0 1rem;
+  border-radius: 0.8rem 0 0 0.8rem;
 }
 .table tbody td:last-child {
   border-right: 1px solid var(--color-border);
-  border-radius: 0 1rem 1rem 0;
+  border-radius: 0 0.8rem 0.8rem 0;
 }
 .table tbody tr:hover {
   transform: translateY(-2px);
@@ -247,8 +222,8 @@
 .company {
   display: flex;
   align-items: center;
-  gap: 0.8rem;
-  min-width: 12rem;
+  gap: 0.6rem;
+  min-width: 10rem;
 }
 .company > span:last-child {
   min-width: 0;
@@ -270,9 +245,9 @@
 }
 .name {
   display: block;
-  margin-top: 0.25rem;
+  margin-top: 0.12rem;
   font-size: var(--font-size-xs);
-  line-height: 1.55;
+  line-height: 1.35;
   color: var(--color-text-muted);
   font-weight: 400;
 }
@@ -288,7 +263,7 @@
 }
 .quotePrice {
   display: inline-block;
-  font-size: 1rem;
+  font-size: 0.92rem;
   font-weight: 800;
   animation: priceSettle 0.65s ease-out;
   border-radius: 0.35rem;
@@ -389,6 +364,24 @@
   display: block;
   color: var(--color-text-subtle);
 }
+.pagePicker {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+/* CustomSelect's wrapper is width:100%; keep the batch box wide enough for 3 digits. */
+.pagePicker > div {
+  width: 5.5rem;
+}
+.pagePicker label {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-subtle);
+}
+.pageCount {
+  color: var(--color-text-subtle);
+  white-space: nowrap;
+}
 .notice {
   display: flex;
   align-items: flex-start;
@@ -424,27 +417,7 @@
 .notice[data-tone='warning'] > svg {
   color: var(--color-warning);
 }
-.coverageNote {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.65rem;
-  padding: 1rem 1.25rem;
-  margin: 0.2rem 1.25rem 1.25rem;
-  border-radius: 1rem;
-  border: 1px solid var(--color-primary-border);
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-}
-.coverageNote svg {
-  flex: none;
-  margin-top: 0.1rem;
-}
-.coverageNote p {
-  margin: 0;
-  font-size: var(--font-size-xs);
-  line-height: 1.65;
-  color: var(--color-text-muted);
-}
+
 .feedback {
   display: flex;
   flex-direction: column;
@@ -522,16 +495,12 @@
   }
   .table th,
   .table td {
-    padding: 0.8rem;
+    padding: 0.5rem 0.6rem;
   }
-  .syncBar,
   .notice {
     margin-inline: 1rem;
   }
-  .coverageNote {
-    margin-inline: 1rem;
-    padding: 0.85rem;
-  }
+
   .pagination {
     padding: 1rem;
   }

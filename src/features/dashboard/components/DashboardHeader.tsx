@@ -49,6 +49,7 @@ export interface DashboardHeaderProps {
   onToggleMobileMenu: () => void;
   onOpenProfile: () => void;
   onToggleTheme: () => void;
+  onOpenNotifications?: () => void;
 }
 
 export function DashboardHeader({
@@ -65,6 +66,7 @@ export function DashboardHeader({
   onToggleMobileMenu,
   onOpenProfile,
   onToggleTheme,
+  onOpenNotifications,
 }: DashboardHeaderProps) {
   const { locale, tx } = useLocale();
   const activeTheme = useSyncExternalStore(
@@ -117,6 +119,15 @@ export function DashboardHeader({
           </button>
 
           <LanguageToggle className={styles.language} size={17} />
+          <button
+            type="button"
+            className={styles.notificationButton}
+            onClick={onOpenNotifications}
+            aria-label={tx('Abrir notificaciones', 'Open notifications')}
+            title={tx('Notificaciones', 'Notifications')}
+          >
+            <Icon name="bell" size={20} />
+          </button>
           <button
             type="button"
             onClick={onToggleTheme}

@@ -7,12 +7,17 @@ import { toggleDocumentTheme } from '@/lib/theme';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { Icon } from '@/components/ui/Icon';
 import { startLogin, type Challenge } from '@/features/login/client';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { LinkPendingIndicator } from '@/components/ui/LinkPendingIndicator';
+import {
+  getInterestOptions,
+  interestOptionsQueryKey,
+} from '@/features/interests';
 import { ApiError } from '@/lib/api';
 import { browserHttp } from '@/lib/api/client';
 import { PreferencesStepFields } from './components/PreferencesStepFields';
@@ -25,6 +30,11 @@ import {
   resultSchema,
   type RegistrationKind,
 } from './contract';
+import {
+  normalizeFieldPath,
+  registrationFieldMessage,
+  stepForField,
+} from './field-errors';
 import { countries } from './countries';
 import { CountryCombobox } from './CountryCombobox';
 import {
@@ -148,6 +158,15 @@ function getCustomFieldError(
   );
 }
 
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return (
+    <small className={styles.fieldError} role="alert">
+      {message}
+    </small>
+  );
+}
+
 export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
   const { locale, tx } = useLocale();
   const broker = kind === 'broker';
@@ -177,6 +196,21 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [invalidField, setInvalidField] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState('');
+  const formRef = useRef<HTMLFormElement>(null);
+  const preferencesStep = broker ? 2 : 1;
+  const {
+    data: interestOptions,
+    isPending: interestsPending,
+    isError: interestsError,
+    refetch: refetchInterests,
+  } = useQuery({
+    queryKey: interestOptionsQueryKey,
+    queryFn: ({ signal }) => getInterestOptions(signal),
+    enabled: step === preferencesStep,
+    staleTime: 300_000,
+    retry: false,
+  });
   const [status, setStatus] = useState('');
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [investorLevel, setInvestorLevel] = useState('');
@@ -199,6 +233,46 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
   function removeInterest(value: string) {
     setSelectedInterests((prev) => prev.filter((item) => item !== value));
   }
+
+  function clearFieldError(name: string) {
+    if (invalidField !== name) return;
+    setInvalidField(null);
+    setFieldError('');
+    setError('');
+  }
+
+  /** Marks the offending field and, when needed, moves the user to its step. */
+  function pointAtField(name: string, message: string) {
+    if (!name) {
+      setInvalidField(null);
+      setFieldError('');
+      return;
+    }
+    setInvalidField(name);
+    setFieldError(message);
+    setStep(stepForField(name, broker, lastStep));
+  }
+
+  useEffect(() => {
+    const form = formRef.current;
+    if (!invalidField || !form) return;
+    const target =
+      form.querySelector<HTMLElement>(`[data-field="${invalidField}"]`) ??
+      form.querySelector<HTMLElement>(`[name="${invalidField}"]`);
+    if (!target) return;
+    const container = target.closest<HTMLElement>(`.${styles.field}`) ?? target;
+    if (typeof container.scrollIntoView === 'function')
+      container.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const control = target.matches('input,select,textarea')
+      ? target
+      : container.querySelector<HTMLElement>(
+          'input:not([type="hidden"]),select,textarea',
+        );
+    const button = container.querySelector<HTMLElement>('button');
+    const focusable =
+      invalidField === 'country' ? (button ?? control) : (control ?? button);
+    focusable?.focus({ preventScroll: true });
+  }, [invalidField, step]);
 
   async function finishKyc() {
     if (!draft.current) return;
@@ -297,12 +371,14 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
     const form = event.currentTarget;
     setError('');
     setInvalidField(null);
+    setFieldError('');
     for (const control of form.querySelectorAll<
       HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
     >('input,select,textarea')) {
       if (!control.closest('[hidden]') && !control.checkValidity()) {
-        setInvalidField(control.name || null);
-        setError(getCustomFieldError(control, locale));
+        const message = getCustomFieldError(control, locale);
+        pointAtField(control.name || '', message);
+        setError(message);
         return;
       }
     }
@@ -377,12 +453,12 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
       body.interests.length > 20 ||
       body.interests.some((i) => [...i].length > 50)
     ) {
-      setError(
-        tx(
-          'Selecciona hasta 20 intereses de máximo 50 caracteres cada uno.',
-          'Select up to 20 interests of at most 50 characters each.',
-        ),
+      const message = tx(
+        'Selecciona hasta 20 intereses de máximo 50 caracteres cada uno.',
+        'Select up to 20 interests of at most 50 characters each.',
       );
+      pointAtField('interests', message);
+      setError(message);
       return;
     }
     setBusy(true);
@@ -416,35 +492,33 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
     } catch (cause) {
       const code =
         cause instanceof ApiError ? cause.metadata.status : undefined;
-      if (code === 409)
-        setError(
-          tx(
-            'Ya existe una cuenta con este correo electrónico.',
-            'An account with this email address already exists.',
-          ),
+      if (code === 409) {
+        const message = tx(
+          'Ya existe una cuenta con este correo electrónico.',
+          'An account with this email address already exists.',
         );
-      else if (code === 422 && cause instanceof ApiError) {
-        const labels = new Set<string>();
-        for (const path of cause.metadata.invalidFields ?? []) {
-          const field = form.elements.namedItem(
-            path.replace(/^body\./, '').split('.')[0] ?? '',
+        setError(message);
+        setInvalidField('email');
+        setFieldError(message);
+      } else if (code === 422 && cause instanceof ApiError) {
+        const field = normalizeFieldPath(
+          cause.metadata.invalidFields?.[0] ?? '',
+        );
+        if (field) {
+          pointAtField(field, registrationFieldMessage(field, locale));
+          setError(
+            tx(
+              'Revisa el campo marcado en el formulario.',
+              'Check the highlighted field in the form.',
+            ),
           );
-          if (field instanceof HTMLElement) {
-            const label =
-              field.closest('label')?.firstChild?.textContent?.trim() ||
-              (field.id
-                ? form
-                    .querySelector(`label[for="${field.id}"]`)
-                    ?.textContent?.trim()
-                : undefined);
-            if (label) labels.add(label);
-          }
+        } else {
+          setInvalidField(null);
+          setFieldError('');
+          setError(
+            tx('Revisa los datos del formulario.', 'Check the form details.'),
+          );
         }
-        setError(
-          labels.size
-            ? `${tx('Revisa estos campos', 'Check these fields')}: ${[...labels].join(', ')}.`
-            : tx('Revisa los datos del formulario.', 'Check the form details.'),
-        );
       } else
         setError(
           tx(
@@ -566,6 +640,7 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
               </nav>
 
               <form
+                ref={formRef}
                 method="post"
                 className={styles.panel}
                 onSubmit={submit}
@@ -594,12 +669,7 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
                           aria-invalid={
                             invalidField === 'first_names' || undefined
                           }
-                          onChange={() => {
-                            if (invalidField === 'first_names') {
-                              setInvalidField(null);
-                              setError('');
-                            }
-                          }}
+                          onChange={() => clearFieldError('first_names')}
                           onBlur={(event) => {
                             event.currentTarget.value = formatPersonName(
                               event.currentTarget.value,
@@ -612,6 +682,11 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
                           pattern={'.*\\S.*'}
                         />
                       </div>
+                      <FieldError
+                        message={
+                          invalidField === 'first_names' ? fieldError : ''
+                        }
+                      />
                     </div>
 
                     <div className={styles.field}>
@@ -628,12 +703,7 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
                           aria-invalid={
                             invalidField === 'last_names' || undefined
                           }
-                          onChange={() => {
-                            if (invalidField === 'last_names') {
-                              setInvalidField(null);
-                              setError('');
-                            }
-                          }}
+                          onChange={() => clearFieldError('last_names')}
                           onBlur={(event) => {
                             event.currentTarget.value = formatPersonName(
                               event.currentTarget.value,
@@ -646,6 +716,11 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
                           pattern={'.*\\S.*'}
                         />
                       </div>
+                      <FieldError
+                        message={
+                          invalidField === 'last_names' ? fieldError : ''
+                        }
+                      />
                     </div>
 
                     <div className={styles.field}>
@@ -661,12 +736,7 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
                           type="email"
                           name="email"
                           aria-invalid={invalidField === 'email' || undefined}
-                          onChange={() => {
-                            if (invalidField === 'email') {
-                              setInvalidField(null);
-                              setError('');
-                            }
-                          }}
+                          onChange={() => clearFieldError('email')}
                           placeholder={tx(
                             'correo@ejemplo.com',
                             'name@example.com',
@@ -676,6 +746,9 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
                           required
                         />
                       </div>
+                      <FieldError
+                        message={invalidField === 'email' ? fieldError : ''}
+                      />
                     </div>
 
                     <div className={styles.field}>
@@ -696,12 +769,7 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
                           inputMode="tel"
                           autoComplete="tel"
                           aria-invalid={invalidField === 'phone' || undefined}
-                          onChange={() => {
-                            if (invalidField === 'phone') {
-                              setInvalidField(null);
-                              setError('');
-                            }
-                          }}
+                          onChange={() => clearFieldError('phone')}
                           placeholder={tx(
                             'Ej. +573001234567',
                             'E.g. +573001234567',
@@ -714,6 +782,9 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
                           required
                         />
                       </div>
+                      <FieldError
+                        message={invalidField === 'phone' ? fieldError : ''}
+                      />
                       <small className={styles.fieldHelp}>
                         {tx(
                           'Indicativo de país (+) + número, solo dígitos (sin letras ni símbolos).',
@@ -730,16 +801,16 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
                         <CountryCombobox
                           onCountryChange={(nextCountry) => {
                             setCountry(nextCountry);
-                            if (invalidField === 'country') {
-                              setInvalidField(null);
-                              setError('');
-                            }
+                            clearFieldError('country');
                           }}
                           countries={countries}
                           defaultValue=""
                           disabled={busy}
                         />
                       </div>
+                      <FieldError
+                        message={invalidField === 'country' ? fieldError : ''}
+                      />
                       <small className={styles.fieldHelp}>
                         {tx(
                           'Filtra escribiendo o selecciona tu país de residencia.',
@@ -763,12 +834,7 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
                           aria-invalid={
                             invalidField === 'password' || undefined
                           }
-                          onChange={() => {
-                            if (invalidField === 'password') {
-                              setInvalidField(null);
-                              setError('');
-                            }
-                          }}
+                          onChange={() => clearFieldError('password')}
                           placeholder={tx(
                             'Mínimo 8 caracteres (letras y números)',
                             'Minimum 8 characters (letters & digits)',
@@ -801,6 +867,9 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
                           />
                         </button>
                       </div>
+                      <FieldError
+                        message={invalidField === 'password' ? fieldError : ''}
+                      />
                       <small id="password-help" className={styles.fieldHelp}>
                         {tx(
                           'De 8 a 128 caracteres, con al menos una letra y un dígito.',
@@ -835,12 +904,7 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
                             aria-invalid={
                               invalidField === 'firm_name' || undefined
                             }
-                            onChange={() => {
-                              if (invalidField === 'firm_name') {
-                                setInvalidField(null);
-                                setError('');
-                              }
-                            }}
+                            onChange={() => clearFieldError('firm_name')}
                             placeholder={tx(
                               'Ej. Acciones UD Capital S.A.',
                               'E.g. Acciones UD Capital S.A.',
@@ -851,6 +915,11 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
                             pattern={'.*\\S.*'}
                           />
                         </div>
+                        <FieldError
+                          message={
+                            invalidField === 'firm_name' ? fieldError : ''
+                          }
+                        />
                       </div>
 
                       <div className={styles.field}>
@@ -870,12 +939,7 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
                             aria-invalid={
                               invalidField === 'license_number' || undefined
                             }
-                            onChange={() => {
-                              if (invalidField === 'license_number') {
-                                setInvalidField(null);
-                                setError('');
-                              }
-                            }}
+                            onChange={() => clearFieldError('license_number')}
                             placeholder={tx(
                               'Ej. AMV-UD-042',
                               'E.g. AMV-UD-042',
@@ -885,19 +949,36 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
                             pattern={'.*\\S.*'}
                           />
                         </div>
+                        <FieldError
+                          message={
+                            invalidField === 'license_number' ? fieldError : ''
+                          }
+                        />
                       </div>
                     </div>
                   </fieldset>
                 )}
 
                 <PreferencesStepFields
-                  hidden={step !== (broker ? 2 : 1)}
+                  hidden={step !== preferencesStep}
                   disabled={busy}
                   investorLevel={investorLevel}
                   selectedInterests={selectedInterests}
-                  onChangeInvestorLevel={setInvestorLevel}
-                  onToggleInterest={toggleInterestSelection}
+                  interestOptions={interestOptions}
+                  interestsPending={interestsPending}
+                  interestsError={interestsError}
+                  invalidField={invalidField}
+                  fieldError={fieldError}
+                  onChangeInvestorLevel={(value) => {
+                    setInvestorLevel(value);
+                    clearFieldError('investor_level');
+                  }}
+                  onToggleInterest={(value) => {
+                    toggleInterestSelection(value);
+                    clearFieldError('interests');
+                  }}
                   onRemoveInterest={removeInterest}
+                  onRetryInterests={() => void refetchInterests()}
                 />
 
                 {!broker && (
@@ -921,12 +1002,7 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
                       aria-invalid={
                         invalidField === 'terms_accepted' || undefined
                       }
-                      onChange={() => {
-                        if (invalidField === 'terms_accepted') {
-                          setInvalidField(null);
-                          setError('');
-                        }
-                      }}
+                      onChange={() => clearFieldError('terms_accepted')}
                       required
                     />
                     <span>
@@ -947,6 +1023,12 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
                       )}
                     </span>
                   </label>
+
+                  <FieldError
+                    message={
+                      invalidField === 'terms_accepted' ? fieldError : ''
+                    }
+                  />
 
                   {error && (
                     <p className={styles.error} role="alert">

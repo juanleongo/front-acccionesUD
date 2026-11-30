@@ -143,9 +143,6 @@ export function DeviceShowcase() {
             <WorkspacePreview compact />
           </div>
         </div>
-        <figcaption>
-          {tx('Vista ilustrativa de la plataforma', 'Platform illustration')}
-        </figcaption>
       </figure>
     </section>
   );

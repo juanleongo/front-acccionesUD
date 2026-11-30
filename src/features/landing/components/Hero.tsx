@@ -1,7 +1,6 @@
 'use client';
 
 import Image from 'next/image';
-import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
 import { useLocale } from '@/lib/i18n';
 import landing from '../landing.module.css';
@@ -33,21 +32,6 @@ export function Hero() {
             <br />
             <em>{tx('empieza aquí.', 'starts here.')}</em>
           </h1>
-          <p className={styles.heroDescription}>
-            {tx(
-              'Acércate a las empresas que mueven el mundo. Aprende a invertir en acciones de Estados Unidos, a tu ritmo y sin arriesgar capital real.',
-              'Get closer to the companies moving the world. Learn to invest in U.S. stocks at your own pace, without risking real capital.',
-            )}
-          </p>
-          <div className={styles.heroActions}>
-            <Link href="/login" className={landing.primaryButton}>
-              {tx('Explorar mercados', 'Explore markets')}
-              <Icon name="arrow" size={19} />
-            </Link>
-            <Link href="/registro" className={styles.photoButton}>
-              {tx('Crear mi cuenta', 'Create my account')}
-            </Link>
-          </div>
           <p className={styles.heroDisclaimer}>
             <Icon name="shield" size={16} />
             {tx(

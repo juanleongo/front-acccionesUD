@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useLocale } from '@/lib/i18n';
 import { advisorsPreview } from '../data/advisors-preview';
 import { Icon } from '@/components/ui/Icon';
@@ -11,70 +11,16 @@ import styles from '../landing.module.css';
 export function AdvisorsCarousel() {
   const { locale, tx } = useLocale();
   const viewport = useRef<HTMLDivElement>(null);
-  const hovering = useRef(false);
-  const focused = useRef(false);
-  const [paused, setPaused] = useState(false);
   const [active, setActive] = useState(0);
 
-  useEffect(() => {
-    const element = viewport.current;
-    if (!element) return;
-    const reducedMotion =
-      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-        ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        : false;
-    let frame = 0;
-    let last = 0;
-    let position = element.scrollLeft;
-    function animate(time: number) {
-      if (!element) return;
-      const step =
-        ((element.firstElementChild as HTMLElement)?.offsetWidth ?? 320) + 24;
-      if (
-        last &&
-        !paused &&
-        !hovering.current &&
-        !focused.current &&
-        !reducedMotion &&
-        !document.hidden
-      ) {
-        position += Math.min(time - last, 100) * 0.058;
-        if (position >= step * advisorsPreview.length)
-          position -= step * advisorsPreview.length;
-        element.scrollLeft = position;
-      } else position = element.scrollLeft;
-      last = time;
-      if (
-        typeof window !== 'undefined' &&
-        typeof window.requestAnimationFrame === 'function'
-      ) {
-        frame = requestAnimationFrame(animate);
-      }
-    }
-    if (
-      typeof window !== 'undefined' &&
-      typeof window.requestAnimationFrame === 'function'
-    ) {
-      frame = requestAnimationFrame(animate);
-    }
-    return () => {
-      if (
-        typeof window !== 'undefined' &&
-        typeof window.cancelAnimationFrame === 'function'
-      ) {
-        cancelAnimationFrame(frame);
-      }
-    };
-  }, [paused]);
-
   function navigate(index: number) {
-    setPaused(true);
     const next = (index + advisorsPreview.length) % advisorsPreview.length;
     const element = viewport.current;
-    if (element)
+    if (element) {
+      const maxScroll = Math.max(0, element.scrollWidth - element.clientWidth);
       element.scrollLeft =
-        next *
-        (((element.firstElementChild as HTMLElement)?.offsetWidth ?? 320) + 24);
+        (next / Math.max(1, advisorsPreview.length - 1)) * maxScroll;
+    }
     setActive(next);
   }
 
@@ -83,7 +29,7 @@ export function AdvisorsCarousel() {
       id="comisionistas"
       className={`${styles.container} ${styles.advisors}`}
       aria-labelledby="advisors-title"
-      aria-roledescription="carrusel"
+      aria-roledescription={tx('carrusel', 'carousel')}
     >
       <div className={styles.advisorsHeading}>
         <div className={styles.advisorsIntro}>
@@ -115,125 +61,40 @@ export function AdvisorsCarousel() {
           >
             {tx('Ver Directorio Completo →', 'View Full Directory →')}
           </UpcomingButton>
-          <button
-            type="button"
-            className={styles.iconButton}
-            onClick={() => setPaused(!paused)}
-            aria-label={
-              paused
-                ? tx('Reanudar carrusel', 'Resume carousel')
-                : tx('Pausar carrusel', 'Pause carousel')
-            }
-            title={
-              paused
-                ? tx('Reanudar carrusel', 'Resume carousel')
-                : tx('Pausar carrusel', 'Pause carousel')
-            }
-          >
-            {paused ? (
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <polygon points="6,4 20,12 6,20" />
-              </svg>
-            ) : (
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <rect x="6" y="4" width="4" height="16" rx="1.5" />
-                <rect x="14" y="4" width="4" height="16" rx="1.5" />
-              </svg>
-            )}
-          </button>
-          <button
-            type="button"
-            className={styles.iconButton}
-            aria-label={tx('Comisionista anterior', 'Previous broker')}
-            title={tx('Comisionista anterior', 'Previous broker')}
-            onClick={() => navigate(active - 1)}
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M15 18l-6-6 6-6" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className={styles.iconButton}
-            aria-label={tx('Comisionista siguiente', 'Next broker')}
-            title={tx('Comisionista siguiente', 'Next broker')}
-            onClick={() => navigate(active + 1)}
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M9 18l6-6-6-6" />
-            </svg>
-          </button>
         </div>
       </div>
-      <p className={styles.advisorDisclaimer}>
-        <Icon name="info" size={16} />
-        {tx(
-          'Perfiles, licencias y resultados de demostración en mercados de EE. UU.',
-          'Sample profiles, licenses, and illustrative metrics for U.S. markets.',
-        )}
-      </p>
       <div
         ref={viewport}
         className={styles.advisorViewport}
-        onMouseEnter={() => {
-          hovering.current = true;
+        role="group"
+        aria-label={tx('Perfiles de comisionistas', 'Broker profiles')}
+        tabIndex={0}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) return;
+          if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+            event.preventDefault();
+            navigate(active + (event.key === 'ArrowRight' ? 1 : -1));
+          } else if (event.key === 'Home' || event.key === 'End') {
+            event.preventDefault();
+            navigate(event.key === 'Home' ? 0 : advisorsPreview.length - 1);
+          }
         }}
-        onMouseLeave={() => {
-          hovering.current = false;
-        }}
-        onFocusCapture={() => {
-          focused.current = true;
-        }}
-        onBlurCapture={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget))
-            focused.current = false;
-        }}
-        onTouchStart={() => setPaused(true)}
         onScroll={(event) => {
           const el = event.currentTarget;
-          const step =
-            ((el.firstElementChild as HTMLElement)?.offsetWidth ?? 320) + 24;
-          setActive(Math.round(el.scrollLeft / step) % advisorsPreview.length);
+          const maxScroll = el.scrollWidth - el.clientWidth;
+          if (maxScroll > 0)
+            setActive(
+              Math.round(
+                (el.scrollLeft / maxScroll) * (advisorsPreview.length - 1),
+              ),
+            );
         }}
       >
-        {[...advisorsPreview, ...advisorsPreview].map((advisor, index) => (
+        {advisorsPreview.map((advisor, index) => (
           <article
             key={index}
             className={styles.advisorCard}
-            inert={index >= advisorsPreview.length}
-            aria-hidden={index >= advisorsPreview.length ? true : undefined}
+            id={`advisor-card-${index}`}
           >
             <span className={styles.advisorBadge}>
               {locale === 'en' ? advisor.badgeEn : advisor.badge}
@@ -285,25 +146,22 @@ export function AdvisorsCarousel() {
         ))}
       </div>
       <div className={styles.advisorBottom}>
-        <div className={styles.advisorDots}>
+        <div
+          className={styles.advisorDots}
+          role="group"
+          aria-label={tx('Diapositivas de comisionistas', 'Broker slides')}
+        >
           {advisorsPreview.map((advisor, index) => (
             <button
               key={advisor.name}
               type="button"
               aria-label={`${tx('Ver comisionista', 'View broker')} ${index + 1}`}
               aria-pressed={active === index}
+              aria-controls={`advisor-card-${index}`}
               onClick={() => navigate(index)}
             />
           ))}
         </div>
-        <span className={styles.advisorScrollHint}>
-          {paused
-            ? tx('En pausa', 'Paused')
-            : tx(
-                'Desplazamiento automático · Pase el cursor para pausar',
-                'Auto-scrolling · Hover to pause',
-              )}
-        </span>
       </div>
     </section>
   );

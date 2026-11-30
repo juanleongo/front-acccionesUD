@@ -39,6 +39,12 @@ const navItems: ReadonlyArray<{
     icon: 'user',
   },
   {
+    id: 'notifications',
+    label: 'Enviar comunicados',
+    labelEn: 'Send announcements',
+    icon: 'bell',
+  },
+  {
     id: 'rbac',
     label: 'Roles & Permisos (RBAC)',
     labelEn: 'Roles & Permissions',
@@ -91,6 +97,18 @@ const navItems: ReadonlyArray<{
     label: 'Bitácora de Auditoría',
     labelEn: 'Audit Log',
     icon: 'devices',
+  },
+  {
+    id: 'activity',
+    label: 'Mis notificaciones',
+    labelEn: 'My notifications',
+    icon: 'bell',
+  },
+  {
+    id: 'profile',
+    label: 'Mi perfil y seguridad',
+    labelEn: 'My profile & security',
+    icon: 'user',
   },
 ];
 

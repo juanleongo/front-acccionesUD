@@ -139,6 +139,39 @@ export const registrationOutSchema = z.object({
 });
 export type RegistrationOut = z.infer<typeof registrationOutSchema>;
 
+export const notificationChannelSchema = z.enum([
+  'in_app',
+  'email',
+  'sms',
+  'telegram',
+]);
+export type NotificationChannel = z.infer<typeof notificationChannelSchema>;
+
+export const channelDeliverySchema = z.object({
+  sent: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+  pending: z.number().int().nonnegative(),
+});
+export type ChannelDelivery = z.infer<typeof channelDeliverySchema>;
+
+export const adminNotificationResultSchema = z.object({
+  target_user_id: z.uuid().nullable(),
+  recipients: z.number().int().nonnegative(),
+  channels: z.array(notificationChannelSchema),
+  deliveries: z.record(z.string(), channelDeliverySchema),
+});
+export type AdminNotificationResult = z.infer<
+  typeof adminNotificationResultSchema
+>;
+
+export interface AdminNotificationIn {
+  title: string;
+  message: string;
+  channels: NotificationChannel[];
+  user_id: string | null;
+  totp_code: string;
+}
+
 /* Llamadas al API Backend */
 export async function activateBroker(
   userId: string,
@@ -400,5 +433,17 @@ export async function createAdministrator(
       premium_requested: false,
     },
     parse: registrationOutSchema.parse,
+  });
+}
+
+export async function sendAdminNotification(
+  body: AdminNotificationIn,
+): Promise<AdminNotificationResult> {
+  return browserHttp.request({
+    path: '/api/v1/admin/notifications',
+    method: 'POST',
+    response: 'json',
+    body,
+    parse: adminNotificationResultSchema.parse,
   });
 }

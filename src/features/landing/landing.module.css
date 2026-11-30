@@ -82,8 +82,8 @@
 }
 
 .brand {
-  display: inline-flex;
   flex-shrink: 0;
+  display: inline-flex;
   align-items: center;
   gap: 0.65rem;
   min-width: 0;
@@ -112,6 +112,7 @@
 }
 
 .navigation {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 1.35rem;
@@ -120,6 +121,8 @@
 }
 
 .navLink {
+  flex-shrink: 0;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -654,27 +657,18 @@
   background: var(--color-primary-soft-hover);
 }
 
-.advisorDisclaimer {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--color-text-subtle);
-  font-size: var(--font-size-xs);
-  line-height: 1.6;
-  margin-block: 0.85rem 1rem;
-}
-
-.advisorDisclaimer svg {
-  flex: none;
-  color: var(--color-primary);
-}
-
 .advisorViewport {
   display: flex;
   gap: 1.5rem;
   overflow-x: auto;
   scrollbar-width: none;
   padding-block: 0.5rem 0.75rem;
+  overscroll-behavior-inline: contain;
+}
+
+.advisorViewport:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
 }
 
 .advisorCard {
@@ -810,10 +804,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 0.75rem 1rem;
-  border-top: 1px solid var(--color-divider);
-  padding-top: 1rem;
+  padding-top: 0.5rem;
   margin-top: 0.75rem;
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
@@ -821,15 +814,16 @@
 
 .advisorDots {
   display: flex;
-  gap: 0.45rem;
+  justify-content: center;
+  gap: 0.25rem;
 }
 
 .advisorDots button {
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 2.75rem;
+  height: 2.75rem;
   border: 0;
   background: transparent;
-  padding: 0.5rem 0;
+  padding: 0.5rem 0.45rem;
 }
 
 .advisorDots button::after {
@@ -843,11 +837,6 @@
 
 .advisorDots button[aria-pressed='true']::after {
   background: var(--color-primary);
-}
-
-.advisorScrollHint {
-  color: var(--color-text-subtle);
-  font-weight: 600;
 }
 
 .previewDisclaimer {
@@ -921,7 +910,7 @@
 }
 
 /* --breakpoint-lg */
-@media (max-width: 64rem) {
+@media (max-width: 96rem) {
   .navigation {
     display: none;
     position: absolute;
@@ -944,6 +933,9 @@
   .menuButton {
     display: inline-grid;
   }
+}
+
+@media (max-width: 64rem) {
   .cardGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1016,8 +1008,7 @@
     gap: 0.65rem;
   }
   .advisorBottom {
-    flex-direction: column;
-    align-items: flex-start;
+    justify-content: center;
   }
 }
 
@@ -1085,5 +1076,30 @@
   }
   .advisorsHeading .advisorControls {
     width: 100%;
+  }
+}
+
+@media (max-width: 25rem) {
+  .brand {
+    font-size: var(--font-size-sm);
+  }
+  .brandLogo {
+    width: 2rem;
+    height: 2rem;
+  }
+  .themeLabel {
+    display: none;
+  }
+  .language,
+  .themeButton {
+    min-height: 44px;
+  }
+  .themeButton {
+    min-width: 44px;
+    gap: 0;
+  }
+  .menuButton {
+    width: 44px;
+    height: 44px;
   }
 }

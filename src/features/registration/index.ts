@@ -7,4 +7,4 @@ export {
 } from './KycFields';
 export { CustomSelect } from './components/CustomSelect';
 export { countries } from './countries';
-export { marketInterestsCatalog, readRegistration } from './contract';
+export { readRegistration } from './contract';

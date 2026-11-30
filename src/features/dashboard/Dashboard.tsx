@@ -28,6 +28,7 @@ import {
 import { formatPersonName } from '@/lib/format-person-name';
 import { formatUsd } from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
+import { isAdministrationOnly } from '@/lib/workspace-access';
 import { toggleDocumentTheme } from '@/lib/theme';
 import { DashboardHeader } from './components/DashboardHeader';
 import { DashboardOverviewSection } from './components/DashboardOverviewSection';
@@ -43,6 +44,8 @@ import { dashboardPreview } from './dashboard-preview';
 import {
   fetchKycStatus,
   getCurrentUser,
+  getInterestOptions,
+  interestOptionsQueryKey,
   logoutCurrentSession,
   submitKycApplication,
   updateUserInterests,
@@ -82,6 +85,17 @@ const DynamicPortfolioDashboard = dynamic(
 
 const DynamicWalletDashboard = dynamic(
   () => import('@/features/wallet').then((mod) => mod.WalletDashboard),
+  { loading: () => <DashboardTabLoading /> },
+);
+
+const DynamicPremiumPanel = dynamic(
+  () => import('@/features/premium').then((mod) => mod.PremiumPanel),
+  { loading: () => <DashboardTabLoading /> },
+);
+
+const DynamicNotificationsPanel = dynamic(
+  () =>
+    import('@/features/notifications').then((mod) => mod.NotificationsPanel),
   { loading: () => <DashboardTabLoading /> },
 );
 
@@ -154,11 +168,26 @@ export function Dashboard({
     staleTime: QUERY_STALE_TIMES.session,
     retry: false,
   });
-  const user = localUser ?? userQuery.data;
+  // Local profile edits must never override the roles resolved by the server.
+  const user =
+    localUser && userQuery.data && localUser.user_id === userQuery.data.user_id
+      ? {
+          ...localUser,
+          roles: userQuery.data.roles,
+          account_status: userQuery.data.account_status,
+        }
+      : userQuery.data;
+  const administrationOnly = Boolean(user && isAdministrationOnly(user.roles));
+  const canLoadInvestmentData = Boolean(user) && !administrationOnly;
+
+  useEffect(() => {
+    if (administrationOnly) router.replace('/admin');
+  }, [administrationOnly, router]);
 
   const kycQuery = useQuery({
     queryKey: queryKeys.kyc.status(),
     queryFn: ({ signal }) => fetchKycStatus(signal),
+    enabled: canLoadInvestmentData,
     staleTime: QUERY_STALE_TIMES.session,
     retry: false,
   });
@@ -166,12 +195,22 @@ export function Dashboard({
   const walletQuery = useQuery({
     queryKey: queryKeys.wallet.summary(),
     queryFn: ({ signal }) => fetchWalletBalance(signal),
+    enabled: canLoadInvestmentData,
     staleTime: QUERY_STALE_TIMES.realtime,
     retry: false,
   });
 
+  const interestCatalogQuery = useQuery({
+    queryKey: interestOptionsQueryKey,
+    queryFn: ({ signal }) => getInterestOptions(signal),
+    enabled: canLoadInvestmentData && profileTab === 'edit',
+    staleTime: 300_000,
+    retry: false,
+  });
+
   const isLoadingAccount =
-    userQuery.isPending || kycQuery.isPending || walletQuery.isPending;
+    userQuery.isPending ||
+    (canLoadInvestmentData && (kycQuery.isPending || walletQuery.isPending));
   const realWallet = walletQuery.data;
   const hasRealAccount = Boolean(kycQuery.data?.has_account || kycMsg);
   const sessionExpired =
@@ -230,11 +269,20 @@ export function Dashboard({
   const editableLevel =
     overrideLevel ??
     (user?.investor_level === 'experienced' ? 'experienced' : 'beginner');
-  const editableInterests =
-    overrideInterests ??
-    (user?.interests?.length
-      ? user.interests
-      : ['Tecnología & Semiconductores']);
+  const editableInterests = overrideInterests ?? user?.interests ?? [];
+
+  const catalogValues = [
+    ...(interestCatalogQuery.data?.markets ?? []),
+    ...(interestCatalogQuery.data?.sectors ?? []),
+  ];
+  const catalogLower = new Set(
+    catalogValues.map((value) => value.toLowerCase()),
+  );
+  const interestsOutsideCatalog = interestCatalogQuery.data
+    ? editableInterests.filter(
+        (value) => !catalogLower.has(value.toLowerCase()),
+      )
+    : [];
 
   function navigateToSection(section: DashboardSection) {
     setBrokerEntry('current');
@@ -252,8 +300,12 @@ export function Dashboard({
 
   function toggleInterest(value: string) {
     const current = editableInterests;
-    const next = current.includes(value)
-      ? current.filter((i) => i !== value)
+    const normalized = value.toLowerCase();
+    const isSelected = current.some(
+      (interest) => interest.toLowerCase() === normalized,
+    );
+    const next = isSelected
+      ? current.filter((interest) => interest.toLowerCase() !== normalized)
       : current.length < 20
         ? [...current, value]
         : current;
@@ -275,7 +327,7 @@ export function Dashboard({
     setSaveSuccess('');
     setSaveError('');
     try {
-      await updateUserInterests({
+      const saved = await updateUserInterests({
         interests: editableInterests,
         level: editableLevel,
       });
@@ -285,20 +337,26 @@ export function Dashboard({
           'Your preferences and interests have been updated!',
         ),
       );
+      setOverrideInterests(saved.interests);
       if (user) {
         setLocalUser({
           ...user,
-          investor_level: editableLevel,
-          interests: editableInterests,
+          investor_level: saved.level,
+          interests: saved.interests,
         });
       }
     } catch (cause) {
       if (cause instanceof ApiError && cause.metadata.status === 422) {
         setSaveError(
-          tx(
-            'Algunas preferencias seleccionadas aún no están habilitadas en el catálogo activo. Selecciona bolsas principales (NYSE, NASDAQ, AMEX) para guardar.',
-            'Some selected preferences are not enabled in the active catalog yet. Choose primary exchanges (NYSE, NASDAQ, AMEX) to save.',
-          ),
+          interestsOutsideCatalog.length > 0
+            ? tx(
+                `El catálogo activo no reconoce ${interestsOutsideCatalog.length === 1 ? 'este interés guardado' : 'estos intereses guardados'}: ${interestsOutsideCatalog.join(', ')}. Desmárcalos de tu selección y guarda de nuevo.`,
+                `The active catalog does not recognize ${interestsOutsideCatalog.length === 1 ? 'this saved interest' : 'these saved interests'}: ${interestsOutsideCatalog.join(', ')}. Unselect them and save again.`,
+              )
+            : tx(
+                'No se pudieron guardar los intereses. Revisa tu selección e inténtalo de nuevo.',
+                'Could not save the interests. Review your selection and try again.',
+              ),
         );
       } else {
         setSaveError(
@@ -481,6 +539,34 @@ export function Dashboard({
     );
   }
 
+  if (userQuery.isPending || administrationOnly) {
+    return (
+      <LoadingState
+        label={tx('Abriendo tu espacio…', 'Opening your workspace…')}
+      />
+    );
+  }
+
+  if (!user && activeSection !== 'markets') {
+    return (
+      <section className={styles.content} role="alert">
+        <p>
+          {tx(
+            'No pudimos verificar tu cuenta.',
+            'Could not verify your account.',
+          )}
+        </p>
+        <button
+          type="button"
+          className={styles.secondary}
+          onClick={() => void userQuery.refetch()}
+        >
+          {tx('Reintentar', 'Retry')}
+        </button>
+      </section>
+    );
+  }
+
   return (
     <div className={`${styles.dashboard} ${collapsed ? styles.collapsed : ''}`}>
       <a className={styles.skip} href="#dashboard-content">
@@ -529,6 +615,7 @@ export function Dashboard({
           onToggleMobileMenu={() => setMobileOpen(!mobileOpen)}
           onOpenProfile={() => profileDialog.current?.showModal()}
           onToggleTheme={toggleTheme}
+          onOpenNotifications={() => navigateToSection('notifications')}
         />
 
         <main id="dashboard-content" className={styles.content}>
@@ -567,6 +654,10 @@ export function Dashboard({
             />
           )}
 
+          {activeSection === 'premium' && <DynamicPremiumPanel />}
+          {activeSection === 'notifications' && user && (
+            <DynamicNotificationsPanel userId={user.user_id} />
+          )}
           {activeSection === 'funds' && <DynamicWalletDashboard />}
 
           {activeSection === 'advisors' && (
@@ -594,6 +685,10 @@ export function Dashboard({
         profileTab={profileTab}
         editableLevel={editableLevel}
         editableInterests={editableInterests}
+        interestOptions={interestCatalogQuery.data}
+        interestOptionsPending={interestCatalogQuery.isPending}
+        interestOptionsError={interestCatalogQuery.isError}
+        onRetryInterestOptions={() => void interestCatalogQuery.refetch()}
         savingPreferences={savingPreferences}
         saveSuccess={saveSuccess}
         saveError={saveError}

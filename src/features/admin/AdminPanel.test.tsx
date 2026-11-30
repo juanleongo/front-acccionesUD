@@ -1,12 +1,23 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { accountFixture } from '../../../tests/fixtures/account';
 import { setAppLocale } from '@/lib/i18n';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { applyTheme } from '@/lib/theme';
 import { mockServer } from '../../../tests/fixtures/http';
 import { AdminPanel } from './AdminPanel';
+const replace = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
 
 beforeAll(() => mockServer.listen({ onUnhandledFrame: 'bypass' }));
 afterEach(() => mockServer.resetHandlers());
@@ -31,6 +42,9 @@ beforeEach(() => {
     trading_halts: [],
   };
   mockServer.use(
+    http.get('*/api/v1/users/me', () =>
+      HttpResponse.json(accountFixture(['administrator'])),
+    ),
     http.get('*/api/v1/admin/kpis', () =>
       HttpResponse.json({
         period: {},
@@ -211,7 +225,7 @@ it('alterna tema con @/lib/theme y valida formularios noValidate en Mercados y A
     </QueryClientProvider>,
   );
 
-  fireEvent.click(screen.getByRole('button', { name: 'Cambiar tema' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Cambiar tema' }));
   expect(document.documentElement.dataset.theme).toBe('light');
 
   fireEvent.click(screen.getByRole('button', { name: /Horarios Bursátiles/ }));
@@ -237,6 +251,9 @@ it('alterna tema con @/lib/theme y valida formularios noValidate en Mercados y A
 
 it('muestra SessionClosedOverlay cuando la sesión admin expira con 401', async () => {
   mockServer.use(
+    http.post('*/api/v1/auth/refresh', () =>
+      HttpResponse.json({ code: 'REFRESH_INVALID' }, { status: 401 }),
+    ),
     http.get('*/api/v1/admin/users', () =>
       HttpResponse.json({ code: 'NOT_AUTHENTICATED' }, { status: 401 }),
     ),
@@ -258,4 +275,60 @@ it('muestra SessionClosedOverlay cuando la sesión admin expira con 401', async 
   expect(await screen.findByRole('alertdialog')).toHaveTextContent(
     /Vuelve a iniciar sesión/,
   );
+});
+
+it('no ofrece inversión a una cuenta exclusivamente administradora', async () => {
+  mockServer.use(
+    http.get('*/api/v1/admin/users', () => HttpResponse.json(sampleUsersPage)),
+    http.get('*/api/v1/admin/audit-log', () =>
+      HttpResponse.json({ items: [], total: 0, limit: 50, offset: 0 }),
+    ),
+  );
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({
+          defaultOptions: { queries: { retry: false, gcTime: 0 } },
+        })
+      }
+    >
+      <AdminPanel />
+    </QueryClientProvider>,
+  );
+  expect(
+    await screen.findByRole('button', { name: 'Mi perfil' }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole('link', { name: /inversión|Inversor/ }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole('link', { name: 'Volver a la portada' }),
+  ).toHaveAttribute('href', '/');
+});
+
+it('no monta módulos administrativos para un inversionista', async () => {
+  let adminReads = 0;
+  mockServer.use(
+    http.get('*/api/v1/users/me', () =>
+      HttpResponse.json(accountFixture(['investor'])),
+    ),
+    http.get('*/api/v1/admin/*', () => {
+      adminReads++;
+      return HttpResponse.json({}, { status: 403 });
+    }),
+  );
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({
+          defaultOptions: { queries: { retry: false, gcTime: 0 } },
+        })
+      }
+    >
+      <AdminPanel />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard'));
+  expect(adminReads).toBe(0);
+  expect(screen.queryByText('Alta de Administradores')).not.toBeInTheDocument();
 });

@@ -580,18 +580,4 @@ export function AdminAction({
     </section>
   );
 }
-export function Evidence({ value, title }: { value: Row; title: string }) {
-  return (
-    <details className={styles.evidence}>
-      <summary className={styles.hint}>{title}</summary>
-      <dl>
-        {Object.entries(value).map(([key, content]) => (
-          <div key={key}>
-            <dt>{key.replaceAll('_', ' ')}</dt>
-            <dd>{textValue(content)}</dd>
-          </div>
-        ))}
-      </dl>
-    </details>
-  );
-}
+export { Evidence } from './EvidenceDetails';

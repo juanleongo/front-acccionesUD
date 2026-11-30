@@ -812,3 +812,10 @@
     padding: 0.4rem 0.6rem;
   }
 }
+
+.pendingPanel {
+  width: min(100%, 36rem);
+  min-width: 0;
+  margin-inline: auto;
+  align-self: center;
+}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { Icon } from '@/components/ui/Icon';
 import { CustomSelect } from '@/components/ui/CustomSelect';
 import { countries } from '@/features/registration';
 import { ApiError } from '@/lib/api';
@@ -18,10 +19,12 @@ export function PersonalProfileForm({
   user,
   locked,
   onSaved,
+  context = 'investor',
 }: {
   user: UserProfile;
   locked: boolean;
   onSaved: (profile: PersonalProfile) => void;
+  context?: 'investor' | 'account';
 }) {
   const { locale, tx } = useLocale();
   const [draft, setDraft] = useState<PersonalProfile>({
@@ -107,16 +110,37 @@ export function PersonalProfileForm({
       <h3 className={ui.title}>
         {tx('Tus datos personales', 'Your personal details')}
       </h3>
-      <p className={ui.hint}>
-        {isLocked
-          ? tx(
-              'La verificación de identidad ya comenzó. Estos datos quedan protegidos para mantener la identidad de tu cuenta.',
-              'Identity verification has started. These details are protected to preserve your account identity.',
-            )
-          : tx(
-              'Puedes corregir tus datos antes de iniciar la verificación de identidad. Guarda los cambios antes de continuar con KYC.',
-              'You can correct your details before starting identity verification. Save changes before continuing to KYC.',
+      {isLocked && (
+        <div className={ui.lockNotice} role="status">
+          <Icon name="lock" size={18} />
+          <strong>
+            {tx(
+              'Edición bloqueada por verificación de identidad',
+              'Editing locked by identity verification',
             )}
+          </strong>
+        </div>
+      )}
+      <p className={ui.hint}>
+        {context === 'account'
+          ? isLocked
+            ? tx(
+                'Tus datos están protegidos por la verificación de identidad de tu cuenta.',
+                'Your details are protected by your account identity verification.',
+              )
+            : tx(
+                'Mantén actualizados tus datos de contacto y guarda los cambios.',
+                'Keep your contact details up to date and save your changes.',
+              )
+          : isLocked
+            ? tx(
+                'La verificación de identidad ya comenzó. El sistema bloquea nombres, apellidos, teléfono y país desde ese momento. Tus intereses y nivel de experiencia se pueden cambiar en «Editar Intereses & Nivel».',
+                'Identity verification has started. Names, phone and country are locked from that point. You can still change your interests and experience level in “Edit Interests & Level”.',
+              )
+            : tx(
+                'Puedes corregir tus datos antes de iniciar la verificación de identidad. Guarda los cambios antes de continuar con KYC.',
+                'You can correct your details before starting identity verification. Save changes before continuing to KYC.',
+              )}
       </p>
       <form noValidate onSubmit={save}>
         <fieldset disabled={busy || isLocked} className={ui.fields}>

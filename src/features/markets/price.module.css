@@ -139,6 +139,12 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+.chartToolsHint {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-subtle);
+  max-width: 22rem;
+  line-height: 1.4;
+}
 .pageIndicator {
   font-variant-numeric: tabular-nums;
   display: inline-flex;
@@ -154,8 +160,23 @@
 .pageTotal {
   color: var(--color-text-muted);
 }
-.pageBatchBadge {
+.pagePicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: var(--font-size-xs);
+}
+/* CustomSelect's wrapper is width:100%; inside this inline-flex it would collapse. */
+.pagePicker > div {
+  width: 5.5rem;
+}
+.pagePicker label {
+  font-weight: 600;
   color: var(--color-text-subtle);
+}
+.pageCount {
+  color: var(--color-text-subtle);
+  white-space: nowrap;
 }
 .plot {
   min-height: 16rem;

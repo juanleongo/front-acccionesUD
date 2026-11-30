@@ -135,3 +135,35 @@ La compatibilidad con el contrato del backend se valida antes de la promoción.
 
 Referencias: [producción en Next.js](https://nextjs.org/docs/app/guides/production-checklist)
 y [caché de builds en CI](https://nextjs.org/docs/app/guides/ci-build-caching).
+
+## Conectar con el backend de Render
+
+El frontend ya tiene los rewrites en `next.config.ts`. Para consumir el servicio
+desplegado, configurar en `.env.local` y en el servicio **frontend** de Render:
+
+```dotenv
+API_INTERNAL_ORIGIN=https://acciones-ud-backend-4xaa.onrender.com
+```
+
+El valor es solo el origen: sin `/api/v1`, sin barra final y sin credenciales.
+El rewrite agrega la ruta una vez; evitar `//api/v1`. No agregar un segundo
+rewrite ni convertir esta variable en `NEXT_PUBLIC_...`.
+
+En Render: servicio frontend → Environment → definir la variable → guardar y
+volver a desplegar con build. Los rewrites se fijan durante el build; cambiar
+solo el entorno de un proceso ya compilado no cambia el destino. Un cambio en
+`.env.local` no configura por sí mismo el servicio remoto. Las dos copias locales
+(main y alternativa-portada) usan este origen desde el 29/11/2026.
+
+Las credenciales `BREVO_API_KEY` y el remitente `BREVO_FROM` pertenecen al
+**backend**, en su entorno de Render; `BREVO_FROM_NAME` es opcional. No copiarlas
+al frontend. La API puede funcionar sin correo configurado: el selector utiliza
+Brevo si hay clave, después SMTP si está configurado, y en su ausencia solo
+registra las notificaciones, sin enviar correo real. El archivo de entorno
+local compartido no permite saber qué credenciales tiene el servicio remoto.
+
+Comprobación directa del backend el 29/11/2026: `/health` e
+`/api/v1/auth/interest-options` respondieron 200; `/api/v1/users/me` respondió
+401 sin sesión, como corresponde. `/api/v1/public/market-explorer` respondió
+404: esta ruta del explorador público todavía no está en ese despliegue.
+Cambiar la dirección del proxy no publica una ruta que falta en el backend.

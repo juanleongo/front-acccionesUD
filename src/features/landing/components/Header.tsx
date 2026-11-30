@@ -10,6 +10,7 @@ import { LinkPendingIndicator } from '@/components/ui/LinkPendingIndicator';
 import { getCurrentUser } from '@/features/dashboard/client';
 import { formatPersonName } from '@/lib/format-person-name';
 import { useLocale } from '@/lib/i18n';
+import { accountHome } from '@/lib/workspace-access';
 import {
   getDocumentTheme,
   subscribeDocumentTheme,
@@ -90,14 +91,23 @@ export function Header() {
               <Icon name="exchange" size={17} />{' '}
               {tx('Cómo Funciona', 'How It Works')}
             </a>
+            <a href="#planes" className={styles.navLink}>
+              <Icon name="star" size={17} /> {tx('Planes', 'Plans')}
+            </a>
             <a href="#seguridad" className={styles.navLink}>
               <Icon name="shield" size={17} />{' '}
               {tx('Seguridad & Confianza', 'Security & Trust')}
             </a>
             <div className={styles.mobileAccount}>
               {user ? (
-                <Link href="/dashboard" className={styles.primaryButton}>
-                  {tx('Ir al Dashboard', 'Go to Dashboard')} (
+                <Link
+                  href={accountHome(user.roles)}
+                  className={styles.primaryButton}
+                >
+                  {user.roles.includes('administrator')
+                    ? tx('Administración', 'Administration')
+                    : tx('Ir al Dashboard', 'Go to Dashboard')}{' '}
+                  (
                   {formatPersonName(user.first_names).split(' ')[0] ||
                     tx('Inversionista', 'Investor')}
                   )
@@ -143,10 +153,14 @@ export function Header() {
             </button>
             {user ? (
               <Link
-                href="/dashboard"
+                href={accountHome(user.roles)}
                 className={`${styles.primaryButton} ${styles.headerCta}`}
               >
-                <span>{tx('Ir al Dashboard', 'Go to Dashboard')}</span>
+                <span>
+                  {user.roles.includes('administrator')
+                    ? tx('Administración', 'Administration')
+                    : tx('Ir al Dashboard', 'Go to Dashboard')}
+                </span>
                 <Icon name="arrow" size={17} />
               </Link>
             ) : (

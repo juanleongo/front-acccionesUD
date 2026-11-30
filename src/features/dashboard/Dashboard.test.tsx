@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import {
   afterAll,
@@ -14,13 +22,23 @@ import {
 import { RecoveryCodesProvider } from '@/features/login';
 import { mockServer } from '../../../tests/fixtures/http';
 import { Dashboard } from './Dashboard';
+import { accountFixture } from '../../../tests/fixtures/account';
+import { queryKeys } from '@/lib/api';
 
+const replace = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace }),
 }));
 
 beforeAll(() => mockServer.listen({ onUnhandledFrame: 'bypass' }));
-afterEach(() => mockServer.resetHandlers());
+const clients = new Set<QueryClient>();
+afterEach(async () => {
+  cleanup();
+  await Promise.all([...clients].map((client) => client.cancelQueries()));
+  for (const client of clients) client.clear();
+  clients.clear();
+  mockServer.resetHandlers();
+});
 afterAll(() => mockServer.close());
 
 beforeEach(() => {
@@ -34,7 +52,18 @@ beforeEach(() => {
     })),
   });
   window.scrollTo = vi.fn();
+  HTMLDialogElement.prototype.showModal = vi.fn(function (
+    this: HTMLDialogElement,
+  ) {
+    this.setAttribute('open', '');
+  });
+  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  });
   mockServer.use(
+    http.post('*/api/v1/auth/refresh', () =>
+      HttpResponse.json({ code: 'REFRESH_INVALID' }, { status: 401 }),
+    ),
     http.get('*/api/v1/portfolio/positions', () =>
       HttpResponse.json({
         positions: [],
@@ -59,6 +88,11 @@ beforeEach(() => {
       HttpResponse.json({ items: [], next_cursor: null }),
     ),
     http.get('*/api/v1/brokers/suggestions', () => HttpResponse.json([])),
+    // Deferred tabs can finish mounting after the next test starts. Keep
+    // unconfigured API reads local instead of letting a real 401 close a dialog.
+    http.all('*/api/v1/*', () =>
+      HttpResponse.json({ code: 'TEST_UNAVAILABLE' }, { status: 503 }),
+    ),
   );
 });
 
@@ -66,13 +100,15 @@ function renderDashboard(initialSection?: 'dashboard' | 'markets') {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
-  return render(
+  clients.add(client);
+  const rendered = render(
     <QueryClientProvider client={client}>
       <RecoveryCodesProvider>
         <Dashboard {...(initialSection ? { initialSection } : {})} />
       </RecoveryCodesProvider>
     </QueryClientProvider>,
   );
+  return { ...rendered, client };
 }
 
 const sampleProfile = {
@@ -108,6 +144,24 @@ const sampleWalletBalance = {
   retrieved_at: '2026-11-19T12:00:00Z',
   unavailable: false,
 };
+
+it('redirige al administrador antes de mostrar vistas o consultar datos financieros', async () => {
+  let financialReads = 0;
+  mockServer.use(
+    http.get('*/api/v1/users/me', () =>
+      HttpResponse.json(accountFixture(['administrator'])),
+    ),
+    http.get(/\/api\/v1\/(wallet|kyc|instruments|portfolio|orders)/, () => {
+      financialReads++;
+      return HttpResponse.json({}, { status: 403 });
+    }),
+  );
+  renderDashboard('markets');
+  await waitFor(() => expect(replace).toHaveBeenCalledWith('/admin'));
+  expect(financialReads).toBe(0);
+  expect(screen.queryByText('Nueva Orden')).not.toBeInTheDocument();
+  expect(screen.queryByText('Nivel de Inversor')).not.toBeInTheDocument();
+});
 
 it('muestra la pantalla oscura de sesión cerrada al expirar la sesión durante una recarga en Billetera', async () => {
   let expired = false;
@@ -199,7 +253,11 @@ it('mantiene el acceso público en /markets sin sesión iniciada', async () => {
 
   renderDashboard('markets');
 
-  const loginLink = await screen.findByRole('link', { name: 'Inicia sesión' });
+  const loginLink = await screen.findByRole(
+    'link',
+    { name: 'Inicia sesión' },
+    { timeout: 5000 },
+  );
   expect(loginLink).toHaveAttribute('href', '/login');
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 });
@@ -247,4 +305,151 @@ it('muestra saldos reales y permite explorar cuando no hay asesor asociado', asy
   expect(
     await screen.findByRole('tab', { name: 'Directorio de Comisionistas' }),
   ).toHaveAttribute('aria-selected', 'true');
+});
+
+async function openProfileEditor(profile: object = sampleProfile) {
+  mockServer.use(
+    http.get('*/api/v1/users/me', () => HttpResponse.json(profile)),
+    http.get('*/api/v1/kyc/status', () =>
+      HttpResponse.json({ has_account: true, status: 'ACTIVE' }),
+    ),
+    http.get('*/api/v1/wallet/balances', () =>
+      HttpResponse.json(sampleWalletBalance),
+    ),
+    http.get('*/api/v1/auth/interest-options', () =>
+      HttpResponse.json({
+        markets: ['NYSE', 'NASDAQ'],
+        sectors: ['Technology'],
+      }),
+    ),
+  );
+  renderDashboard('dashboard');
+  fireEvent.click(await screen.findByTitle('Ver perfil de Dante Santos'));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Editar Intereses & Nivel' }),
+  );
+  return screen.getByRole('dialog');
+}
+
+it('guarda solo los intereses visibles cuando el perfil no tiene intereses previos', async () => {
+  let savedBody: { interests: string[]; level: string } | undefined;
+  mockServer.use(
+    http.put('*/api/v1/users/me/interests', async ({ request }) => {
+      savedBody = (await request.json()) as typeof savedBody;
+      return HttpResponse.json(savedBody);
+    }),
+  );
+  const dialog = await openProfileEditor({
+    ...sampleProfile,
+    interests: [],
+    investor_level: null,
+  });
+
+  fireEvent.click(await screen.findByRole('button', { name: /NYSE/ }));
+  fireEvent.click(
+    within(dialog).getByRole('button', {
+      name: 'Guardar Preferencias en Cuenta',
+    }),
+  );
+
+  await waitFor(() =>
+    expect(savedBody).toEqual({ interests: ['NYSE'], level: 'beginner' }),
+  );
+});
+
+it('muestra y permite quitar los intereses guardados fuera del catálogo activo', async () => {
+  let savedBody: { interests: string[]; level: string } | undefined;
+  mockServer.use(
+    http.put('*/api/v1/users/me/interests', async ({ request }) => {
+      savedBody = (await request.json()) as typeof savedBody;
+      return HttpResponse.json(savedBody);
+    }),
+  );
+  const dialog = await openProfileEditor({
+    ...sampleProfile,
+    interests: ['Tecnología & Semiconductores'],
+  });
+
+  const legacy = await within(dialog).findByRole('button', {
+    name: /Tecnología & Semiconductores/,
+  });
+  expect(legacy).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(legacy);
+  fireEvent.click(await within(dialog).findByRole('button', { name: /NYSE/ }));
+  fireEvent.click(
+    within(dialog).getByRole('button', {
+      name: 'Guardar Preferencias en Cuenta',
+    }),
+  );
+
+  await waitFor(() =>
+    expect(savedBody).toEqual({ interests: ['NYSE'], level: 'beginner' }),
+  );
+});
+
+it('nombra los intereses que el servidor rechaza al guardar preferencias', async () => {
+  mockServer.use(
+    http.put('*/api/v1/users/me/interests', () =>
+      HttpResponse.json(
+        { code: 'VALIDATION_ERROR', message: 'Invalid field: interests' },
+        { status: 422 },
+      ),
+    ),
+  );
+  const dialog = await openProfileEditor({
+    ...sampleProfile,
+    interests: ['Sector Antiguo'],
+  });
+
+  await within(dialog).findByRole('button', { name: /NYSE/ });
+  fireEvent.click(
+    within(dialog).getByRole('button', {
+      name: 'Guardar Preferencias en Cuenta',
+    }),
+  );
+
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'Sector Antiguo',
+  );
+});
+
+it('una edición local del perfil no conserva roles que el servidor ya cambió', async () => {
+  mockServer.use(
+    http.get('*/api/v1/users/me', () => HttpResponse.json(sampleProfile)),
+    http.get('*/api/v1/kyc/status', () =>
+      HttpResponse.json({ has_account: true, status: 'ACTIVE' }),
+    ),
+    http.get('*/api/v1/wallet/balances', () =>
+      HttpResponse.json(sampleWalletBalance),
+    ),
+    http.get('*/api/v1/auth/interest-options', () =>
+      HttpResponse.json({
+        markets: ['NYSE', 'NASDAQ'],
+        sectors: ['Technology'],
+      }),
+    ),
+    http.put('*/api/v1/users/me/interests', async ({ request }) =>
+      HttpResponse.json((await request.json()) as object),
+    ),
+  );
+  const { client } = renderDashboard();
+  fireEvent.click(await screen.findByTitle('Ver perfil de Dante Santos'));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Editar Intereses & Nivel' }),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: /NYSE/ }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Guardar Preferencias en Cuenta' }),
+  );
+  await screen.findByText(
+    '¡Preferencias e intereses actualizados con éxito en tu cuenta!',
+  );
+  await act(async () => {
+    client.setQueryData(queryKeys.users.me(), {
+      ...sampleProfile,
+      roles: ['administrator'],
+    });
+  });
+  await waitFor(() => expect(replace).toHaveBeenCalledWith('/admin'));
+  expect(screen.queryByText('Nueva Orden')).not.toBeInTheDocument();
 });

@@ -187,13 +187,6 @@ export function Footer() {
                   </span>
                 </li>
               </ul>
-              <span className={styles.education}>
-                <Icon name="info" size={16} />
-                {tx(
-                  'Entorno educativo de simulación',
-                  'Educational simulation environment',
-                )}
-              </span>
               <UpcomingButton
                 className={styles.terms}
                 feature={tx('Condiciones de uso', 'Terms of use')}
@@ -213,16 +206,10 @@ export function Footer() {
           </p>
           <nav aria-label={tx('Enlaces del pie', 'Footer links')}>
             <Link href="/markets">{tx('Mercados', 'Markets')}</Link>
+            <a href="#planes">{tx('Planes', 'Plans')}</a>
             <Link href="/dashboard">Dashboard</Link>
             <Link href="/registro">{tx('Registro', 'Sign up')}</Link>
             <Link href="/login">{tx('Iniciar sesión', 'Sign in')}</Link>
-            <a
-              href="#inicio"
-              className={styles.backTop}
-              aria-label={tx('Volver al inicio', 'Back to top')}
-            >
-              <Icon name="arrow" size={16} />
-            </a>
           </nav>
         </div>
       </div>

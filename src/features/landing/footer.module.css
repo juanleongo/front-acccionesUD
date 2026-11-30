@@ -256,20 +256,6 @@
 .trust .links svg {
   color: var(--color-accent-text);
 }
-.education {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.45rem;
-  margin-top: 1rem;
-  color: var(--color-accent-text);
-  font-size: var(--font-size-xs);
-  line-height: 1.6;
-  font-weight: 700;
-}
-.education svg {
-  flex: none;
-  margin-top: 0.15rem;
-}
 .terms {
   display: inline-flex;
   align-items: center;
@@ -320,15 +306,6 @@
 .bottom a:hover {
   color: var(--color-primary);
   background: var(--color-primary-soft);
-}
-.backTop {
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-surface);
-}
-.backTop svg {
-  transform: rotate(-90deg);
 }
 .footer :focus-visible {
   outline: 2px solid var(--color-focus);

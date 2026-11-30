@@ -16,7 +16,7 @@ async function marketsFixture(page: Page) {
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
     let json: unknown = {};
-    if (url.pathname === '/api/v1/public/market-explorer')
+    if (url.pathname === '/api/v1/instruments/explorer')
       json = {
         results: [
           {
@@ -114,7 +114,11 @@ async function marketsFixture(page: Page) {
   return { requests, errors };
 }
 
-export async function installResponsiveFixtures(page: Page, brokerMode = true) {
+export async function installResponsiveFixtures(
+  page: Page,
+  brokerMode = true,
+  roles?: string[],
+) {
   const instant = '2026-11-26T15:00:00Z';
   const userId = '00000000-0000-4000-8000-000000000001';
   const brokerId = '00000000-0000-4000-8000-000000000002';
@@ -181,7 +185,7 @@ export async function installResponsiveFixtures(page: Page, brokerMode = true) {
           account_status: 'active',
           registered_at: instant,
           is_premium: false,
-          roles: brokerMode ? ['broker', 'investor'] : ['investor'],
+          roles: roles ?? (brokerMode ? ['broker', 'investor'] : ['investor']),
           kyc_status: 'ACTIVE',
           kyc_status_unavailable: false,
           interests: ['NASDAQ'],

@@ -18,6 +18,33 @@ export function OrderCostBreakdown({
   const gross = multiplyOrderValues(draft.qty, base);
   return (
     <>
+      <div className={styles.quantityHighlight}>
+        <span>
+          {draft.side === 'buy'
+            ? tx(
+                'Cantidad estimada que comprarás',
+                'Estimated shares you will buy',
+              )
+            : tx('Cantidad de acciones que venderás', 'Shares you will sell')}
+        </span>
+        <strong>
+          {draft.qty}{' '}
+          <small>
+            {tx('acciones', 'shares')} · {draft.symbol}
+          </small>
+        </strong>
+        <p>
+          {Number(draft.qty) < 1
+            ? tx(
+                'Es una fracción de una acción, no una acción completa.',
+                'This is a fraction of one share, not a whole share.',
+              )
+            : tx(
+                'La cantidad corresponde a la orden que estás revisando.',
+                'This is the quantity in the order you are reviewing.',
+              )}
+        </p>
+      </div>
       <dl className={styles.breakdown}>
         <div>
           <dt>

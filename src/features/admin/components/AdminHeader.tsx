@@ -5,13 +5,26 @@ import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
 import { useLocale } from '@/lib/i18n';
+import { AdminAccountMenu } from './AdminAccountMenu';
 import styles from '../admin.module.css';
 
 export interface AdminHeaderProps {
   onToggleTheme: () => void;
+  onOpenProfile: () => void;
+  onOpenNotifications: () => void;
+  canOpenInvestments: boolean;
+  onLogout: () => void;
+  loggingOut: boolean;
 }
 
-export function AdminHeader({ onToggleTheme }: AdminHeaderProps) {
+export function AdminHeader({
+  onToggleTheme,
+  onOpenProfile,
+  onOpenNotifications,
+  canOpenInvestments,
+  onLogout,
+  loggingOut,
+}: AdminHeaderProps) {
   const { tx } = useLocale();
   return (
     <header className={styles.topBar}>
@@ -31,18 +44,12 @@ export function AdminHeader({ onToggleTheme }: AdminHeaderProps) {
           />
           <div className={styles.brandText}>
             <strong>Acciones UD · SysAdmin</strong>
-            <span>
-              {tx(
-                'Portal de Control Institucional & RBAC',
-                'Institutional Control & RBAC Portal',
-              )}
-            </span>
           </div>
         </Link>
 
         <div className={styles.adminBadge}>
           <Icon name="shield" size={14} />{' '}
-          {tx('Modo Administrador Activo', 'Administrator Mode Active')}
+          {tx('ADMINISTRADOR', 'ADMINISTRATOR')}
         </div>
 
         <div className={styles.topActions}>
@@ -55,8 +62,29 @@ export function AdminHeader({ onToggleTheme }: AdminHeaderProps) {
           >
             <Icon name="sun" size={14} /> {tx('Tema', 'Theme')}
           </button>
-          <Link href="/dashboard" className={styles.linkDashboard}>
-            {tx('← Ir a Vista Inversor (Dashboard)', '← Investor Dashboard')}
+          <button
+            type="button"
+            className={styles.themeButton}
+            onClick={onOpenNotifications}
+            aria-label={tx('Mis notificaciones', 'My notifications')}
+          >
+            <Icon name="bell" size={18} />
+          </button>
+          <AdminAccountMenu
+            onOpenProfile={onOpenProfile}
+            onLogout={onLogout}
+            loggingOut={loggingOut}
+          />
+          <Link
+            href={canOpenInvestments ? '/dashboard' : '/'}
+            className={styles.linkDashboard}
+          >
+            {canOpenInvestments
+              ? tx(
+                  'Ir a mi espacio de inversión',
+                  'Open my investment workspace',
+                )
+              : tx('Volver a la portada', 'Back to home')}
           </Link>
         </div>
       </div>

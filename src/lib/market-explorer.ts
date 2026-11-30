@@ -33,14 +33,15 @@ export const publicMarketPage = z.object({
 export type PublicMarketAsset = z.infer<
   typeof publicMarketPage
 >['results'][number];
-export function getPublicMarketPage(
+/** Authenticated catalog; public landing content uses the hosted TradingView widget. */
+export function getMarketExplorerPage(
   q: string,
   exchange: string,
   page: number,
   signal: AbortSignal,
 ) {
   return browserHttp.request({
-    path: '/api/v1/public/market-explorer',
+    path: '/api/v1/instruments/explorer',
     query: { q, page: String(page), ...(exchange ? { exchange } : {}) },
     signal,
     timeoutMs: 15_000,

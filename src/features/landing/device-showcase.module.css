@@ -142,13 +142,7 @@
 .deviceFigure[data-device='phone'] .phone {
   transform: translate(0.5rem, -1rem) rotate(0);
 }
-.deviceFigure figcaption {
-  margin-top: 1.1rem;
-  text-align: center;
-  color: var(--color-text-subtle);
-  font-size: var(--font-size-xs);
-  line-height: 1.6;
-}
+
 .preview {
   height: 100%;
   overflow: hidden;

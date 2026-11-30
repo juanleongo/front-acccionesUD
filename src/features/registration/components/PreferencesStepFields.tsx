@@ -1,90 +1,37 @@
 'use client';
 
 import { Icon, type IconName } from '@/components/ui/Icon';
+import type { InterestOptions } from '@/features/interests';
 import { useLocale } from '@/lib/i18n';
-import { marketInterestsCatalog } from '../contract';
 import styles from '../registration.module.css';
 
-const SECTOR_ICONS: IconName[] = [
-  'devices',
-  'trend',
-  'coin',
-  'bolt',
-  'wallet',
-  'globe',
-  'shield',
-  'pie',
-  'grid',
-  'star',
-];
-
-const INTEREST_LABELS_EN: Record<string, { title: string; subtitle: string }> =
-  {
-    'Tecnología & Semiconductores': {
-      title: 'Tech & Semiconductors',
-      subtitle: 'NASDAQ: Apple, NVIDIA, Microsoft',
-    },
-    'Mercados Tradicionales (NYSE & S&P 500)': {
-      title: 'Traditional U.S. Markets',
-      subtitle: 'NYSE, S&P 500 & Dow Jones',
-    },
-    'Materias Primas: Oro & Metales': {
-      title: 'Commodities: Gold & Metals',
-      subtitle: 'Gold, Silver & Precious Metals (GLD, NEM)',
-    },
-    'Energía, Petróleo & Gas Natural': {
-      title: 'Energy, Oil & Natural Gas',
-      subtitle: 'U.S. Energy Leaders (ExxonMobil, Chevron)',
-    },
-    'Sector Financiero & Banca USA': {
-      title: 'U.S. Financials & Banking',
-      subtitle: 'Banking & Payments (JPMorgan, Visa, Goldman Sachs)',
-    },
-    'Inteligencia Artificial & Cloud': {
-      title: 'Artificial Intelligence & Cloud',
-      subtitle: 'AI Infrastructure, Cloud & Cybersecurity',
-    },
-    'Salud & Biotecnología': {
-      title: 'Healthcare & Biotech',
-      subtitle: 'Pharma & Biotech (Eli Lilly, Pfizer, UNH)',
-    },
-    'ETFs & Fondos Indexados USA': {
-      title: 'U.S. ETFs & Index Funds',
-      subtitle: 'Exchange-Traded Funds (SPY, QQQ, DIA, IWM)',
-    },
-    'Consumo Masivo & Retail': {
-      title: 'Consumer & Retail',
-      subtitle: 'Consumer Staples & E-Commerce (Amazon, Walmart, Coca-Cola)',
-    },
-    'Bienes Raíces (REITs) & Dividendos': {
-      title: 'Real Estate (REITs) & Dividends',
-      subtitle: 'REITs & USD Dividend Stocks',
-    },
-  };
-
-function splitSectorLabel(
-  item: { value: string; label: string },
-  locale: string,
-) {
-  if (locale === 'en') {
-    const en = INTEREST_LABELS_EN[item.value];
-    if (en) return en;
-  }
-  const match = /\(([^)]+)\)\s*$/.exec(item.label);
-  return {
-    title: item.value,
-    subtitle: match?.[1] ?? item.label,
-  };
+interface InterestGroup {
+  key: 'markets' | 'sectors';
+  title: string;
+  icon: IconName;
+  values: string[];
 }
+
+const SERVICE_FIELDS = [
+  'monthly_report',
+  'broker_requested',
+  'premium_requested',
+] as const;
 
 export interface PreferencesStepFieldsProps {
   hidden: boolean;
   disabled: boolean;
   investorLevel: string;
   selectedInterests: string[];
+  interestOptions: InterestOptions | undefined;
+  interestsPending: boolean;
+  interestsError: boolean;
+  invalidField: string | null;
+  fieldError: string;
   onChangeInvestorLevel: (nextLevel: string) => void;
   onToggleInterest: (interest: string) => void;
   onRemoveInterest: (interest: string) => void;
+  onRetryInterests: () => void;
 }
 
 export function PreferencesStepFields({
@@ -92,11 +39,37 @@ export function PreferencesStepFields({
   disabled,
   investorLevel,
   selectedInterests,
+  interestOptions,
+  interestsPending,
+  interestsError,
+  invalidField,
+  fieldError,
   onChangeInvestorLevel,
   onToggleInterest,
   onRemoveInterest,
+  onRetryInterests,
 }: PreferencesStepFieldsProps) {
-  const { locale, tx } = useLocale();
+  const { tx } = useLocale();
+  const groups = (
+    [
+      {
+        key: 'markets',
+        title: tx('Mercados', 'Markets'),
+        icon: 'globe',
+        values: interestOptions?.markets ?? [],
+      },
+      {
+        key: 'sectors',
+        title: tx('Sectores', 'Sectors'),
+        icon: 'grid',
+        values: interestOptions?.sectors ?? [],
+      },
+    ] satisfies InterestGroup[]
+  ).filter((group) => group.values.length > 0);
+  const serviceInvalid =
+    invalidField !== null &&
+    SERVICE_FIELDS.includes(invalidField as (typeof SERVICE_FIELDS)[number]);
+
   return (
     <fieldset hidden={hidden} disabled={disabled}>
       <legend>
@@ -107,7 +80,7 @@ export function PreferencesStepFields({
         )}
       </legend>
       <div className={styles.grid}>
-        <div className={`${styles.field} ${styles.fullWidth}`}>
+        <div className={styles.field} data-field="investor_level">
           <label
             className={styles.sectionBlockTitle}
             htmlFor="investor_level_select"
@@ -192,16 +165,24 @@ export function PreferencesStepFields({
               </small>
             </button>
           </div>
+
+          {invalidField === 'investor_level' && fieldError && (
+            <small className={styles.fieldError} role="alert">
+              {fieldError}
+            </small>
+          )}
         </div>
 
-        <div className={`${styles.field} ${styles.fullWidth}`}>
+        <div
+          className={`${styles.field} ${styles.fullWidth}`}
+          data-field="interests"
+          role="group"
+          aria-labelledby="interests-label"
+        >
           <div className={styles.sectorHeaderRow}>
-            <label
-              className={styles.sectionBlockTitle}
-              htmlFor="interests_input"
-            >
+            <span className={styles.sectionBlockTitle} id="interests-label">
               {tx('2. Intereses (opcional)', '2. Interests (optional)')}
-            </label>
+            </span>
             <span className={styles.sectorCounterBadge}>
               {selectedInterests.length}{' '}
               {selectedInterests.length === 1
@@ -210,96 +191,122 @@ export function PreferencesStepFields({
             </span>
           </div>
 
-          <div
-            className={styles.interestCatalogGrid}
-            role="group"
-            aria-label={tx(
-              'Catálogo de sectores bursátiles',
-              'Market sectors catalog',
-            )}
-          >
-            {marketInterestsCatalog.map((item, idx) => {
-              const isSelected = selectedInterests.includes(item.value);
-              const { title, subtitle } = splitSectorLabel(item, locale);
-              const iconName =
-                SECTOR_ICONS[idx % SECTOR_ICONS.length] ?? 'trend';
-              return (
-                <button
-                  key={item.value}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => onToggleInterest(item.value)}
-                  className={`${styles.interestCard} ${isSelected ? styles.interestCardActive : ''}`}
-                >
-                  <div className={styles.interestCardTop}>
-                    <span className={styles.interestSectorIcon}>
-                      <Icon name={iconName} size={18} />
-                    </span>
-                    <span className={styles.interestCheckBadge}>
-                      {isSelected ? '✓' : '+'}
-                    </span>
-                  </div>
-                  <strong className={styles.interestCardTitle}>{title}</strong>
-                  <span className={styles.interestCardTickers}>{subtitle}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className={styles.customInterestsWrap}>
-            <textarea
-              id="interests_input"
-              name="interests"
-              rows={1}
-              className={styles.customInterestsBox}
-              placeholder={tx(
-                '¿Tienes algún otro sector o activo de interés? Escríbelo aquí (opcional)…',
-                'Have any other sector or stock in mind? Write it here (optional)…',
+          {interestsPending && (
+            <small className={styles.fieldHelp}>
+              {tx(
+                'Cargando intereses disponibles…',
+                'Loading available interests…',
               )}
-              aria-describedby="interests-help"
-            />
-          </div>
-          <small id="interests-help" className={styles.fieldHelp}>
-            {tx(
-              'Selecciona uno o varios sectores arriba o escribe intereses personalizados adicionales.',
-              'Select one or more sectors above or enter additional custom interests.',
-            )}
-          </small>
+            </small>
+          )}
+
+          {!interestsPending && interestsError && (
+            <p className={styles.fieldHelp} role="alert">
+              {tx(
+                'No se pudieron cargar los intereses disponibles.',
+                'Could not load the available interests.',
+              )}{' '}
+              <button
+                type="button"
+                className={styles.termsLink}
+                onClick={onRetryInterests}
+              >
+                {tx('Reintentar', 'Retry')}
+              </button>
+            </p>
+          )}
+
+          {!interestsPending && !interestsError && groups.length === 0 && (
+            <small className={styles.fieldHelp}>
+              {tx(
+                'Todavía no hay intereses disponibles. Puedes continuar y elegirlos más tarde desde tu perfil.',
+                'Interests are not available yet. You can continue and pick them later from your profile.',
+              )}
+            </small>
+          )}
+
+          {!interestsPending &&
+            !interestsError &&
+            groups.map((group) => (
+              <div
+                key={group.key}
+                role="group"
+                aria-labelledby={`interests-${group.key}-label`}
+              >
+                <p
+                  className={styles.sectionBlockTitle}
+                  id={`interests-${group.key}-label`}
+                >
+                  {group.title}
+                </p>
+                <div className={styles.interestCatalogGrid}>
+                  {group.values.map((value) => {
+                    const isSelected = selectedInterests.includes(value);
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-label={value}
+                        aria-pressed={isSelected}
+                        onClick={() => onToggleInterest(value)}
+                        className={`${styles.interestCard} ${isSelected ? styles.interestCardActive : ''}`}
+                      >
+                        <div className={styles.interestCardTop}>
+                          <span className={styles.interestSectorIcon}>
+                            <Icon name={group.icon} size={18} />
+                          </span>
+                          <span className={styles.interestCheckBadge}>
+                            {isSelected ? '✓' : '+'}
+                          </span>
+                        </div>
+                        <strong className={styles.interestCardTitle}>
+                          {value}
+                        </strong>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+
+          {invalidField === 'interests' && fieldError && (
+            <small className={styles.fieldError} role="alert">
+              {fieldError}
+            </small>
+          )}
+
+          {selectedInterests.length > 0 && (
+            <div
+              className={styles.selectedInterests}
+              aria-label={tx('Intereses seleccionados', 'Selected interests')}
+            >
+              <span className={styles.selectedTitle}>
+                {tx('Sectores seleccionados', 'Selected sectors')} (
+                {selectedInterests.length}):
+              </span>
+              <div className={styles.interestChips}>
+                {selectedInterests.map((interest) => (
+                  <span key={interest} className={styles.interestChip}>
+                    {interest}
+                    <button
+                      type="button"
+                      className={styles.chipRemove}
+                      onClick={() => onRemoveInterest(interest)}
+                      aria-label={`${tx('Quitar', 'Remove')} ${interest}`}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
       {selectedInterests.map((interest) => (
         <input key={interest} type="hidden" name="interests" value={interest} />
       ))}
-
-      {selectedInterests.length > 0 && (
-        <div
-          className={styles.selectedInterests}
-          aria-label={tx('Intereses seleccionados', 'Selected interests')}
-        >
-          <span className={styles.selectedTitle}>
-            {tx('Sectores seleccionados', 'Selected sectors')} (
-            {selectedInterests.length}):
-          </span>
-          <div className={styles.interestChips}>
-            {selectedInterests.map((interest) => (
-              <span key={interest} className={styles.interestChip}>
-                {locale === 'en'
-                  ? (INTEREST_LABELS_EN[interest]?.title ?? interest)
-                  : interest}
-                <button
-                  type="button"
-                  className={styles.chipRemove}
-                  onClick={() => onRemoveInterest(interest)}
-                  aria-label={`${tx('Quitar', 'Remove')} ${interest}`}
-                >
-                  ×
-                </button>
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
 
       <div className={styles.servicesSection}>
         <span className={styles.sectionBlockTitle}>
@@ -309,7 +316,10 @@ export function PreferencesStepFields({
           )}
         </span>
         <div className={styles.servicesGrid}>
-          <label className={`${styles.check} ${styles.serviceCard}`}>
+          <label
+            className={`${styles.check} ${styles.serviceCard}`}
+            data-field="monthly_report"
+          >
             <div className={styles.serviceCardHeader}>
               <span className={styles.serviceCardIcon}>
                 <Icon name="file" size={18} />
@@ -335,7 +345,10 @@ export function PreferencesStepFields({
             </em>
           </label>
 
-          <label className={`${styles.check} ${styles.serviceCard}`}>
+          <label
+            className={`${styles.check} ${styles.serviceCard}`}
+            data-field="broker_requested"
+          >
             <div className={styles.serviceCardHeader}>
               <span className={styles.serviceCardIcon}>
                 <Icon name="users" size={18} />
@@ -361,7 +374,10 @@ export function PreferencesStepFields({
             </em>
           </label>
 
-          <label className={`${styles.check} ${styles.serviceCard}`}>
+          <label
+            className={`${styles.check} ${styles.serviceCard}`}
+            data-field="premium_requested"
+          >
             <div className={styles.serviceCardHeader}>
               <span className={styles.serviceCardIcon}>
                 <Icon name="star" size={18} />
@@ -384,6 +400,11 @@ export function PreferencesStepFields({
             </em>
           </label>
         </div>
+        {serviceInvalid && fieldError && (
+          <small className={styles.fieldError} role="alert">
+            {fieldError}
+          </small>
+        )}
       </div>
     </fieldset>
   );

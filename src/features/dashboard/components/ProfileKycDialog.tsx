@@ -1,12 +1,12 @@
 'use client';
 
 import type { FormEvent, RefObject } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { PersonalProfileForm } from './PersonalProfileForm';
-import { getInterestOptions, type PersonalProfile } from '../user-api';
+import type { PersonalProfile } from '../user-api';
 import { Icon } from '@/components/ui/Icon';
 import { countries, CustomSelect, KycFields } from '@/features/registration';
+import type { InterestOptions } from '@/features/interests';
 import { useLocale } from '@/lib/i18n';
 import {
   formatAccountStatusLabel,
@@ -26,6 +26,9 @@ export interface ProfileKycDialogProps {
   profileTab: 'info' | 'edit' | 'kyc';
   editableLevel: 'beginner' | 'experienced';
   editableInterests: string[];
+  interestOptions: InterestOptions | undefined;
+  interestOptionsPending: boolean;
+  interestOptionsError: boolean;
   savingPreferences: boolean;
   saveSuccess: string;
   saveError: string;
@@ -36,6 +39,7 @@ export interface ProfileKycDialogProps {
   onChangeProfileTab: (tab: 'info' | 'edit' | 'kyc') => void;
   onChangeEditableLevel: (level: 'beginner' | 'experienced') => void;
   onToggleInterest: (value: string) => void;
+  onRetryInterestOptions: () => void;
   onSavePreferences: (e: FormEvent) => void;
   onChangeKycStep: (step: number) => void;
   onClearKycError: () => void;
@@ -54,6 +58,9 @@ export function ProfileKycDialog({
   profileTab,
   editableLevel,
   editableInterests,
+  interestOptions,
+  interestOptionsPending,
+  interestOptionsError,
   savingPreferences,
   saveSuccess,
   saveError,
@@ -64,6 +71,7 @@ export function ProfileKycDialog({
   onChangeProfileTab,
   onChangeEditableLevel,
   onToggleInterest,
+  onRetryInterestOptions,
   onSavePreferences,
   onChangeKycStep,
   onClearKycError,
@@ -72,13 +80,20 @@ export function ProfileKycDialog({
   onPersonalProfileSaved,
 }: ProfileKycDialogProps) {
   const { locale, tx } = useLocale();
-  const catalog = useQuery({
-    queryKey: ['users', 'interest-options'],
-    queryFn: ({ signal }) => getInterestOptions(signal),
-    enabled: profileTab === 'edit',
-    staleTime: 300_000,
-    retry: false,
-  });
+  const selectedLower = new Set(
+    editableInterests.map((value) => value.toLowerCase()),
+  );
+  const catalogLower = new Set(
+    [
+      ...(interestOptions?.markets ?? []),
+      ...(interestOptions?.sectors ?? []),
+    ].map((value) => value.toLowerCase()),
+  );
+  const interestsOutsideCatalog = interestOptions
+    ? editableInterests.filter(
+        (value) => !catalogLower.has(value.toLowerCase()),
+      )
+    : [];
   const countryName = user?.country
     ? (countries.find((c) => c.code === user.country)?.name ?? user.country)
     : '—';
@@ -287,7 +302,7 @@ export function ProfileKycDialog({
         </>
       ) : profileTab === 'edit' ? (
         <div className={styles.editorSection}>
-          {catalog.isPending && (
+          {interestOptionsPending && (
             <LoadingState
               mode="compact"
               label={tx(
@@ -296,7 +311,7 @@ export function ProfileKycDialog({
               )}
             />
           )}
-          {catalog.isError && (
+          {interestOptionsError && (
             <p className={styles.profileErrorMessage} role="alert">
               {tx(
                 'No pudimos consultar los intereses.',
@@ -305,7 +320,7 @@ export function ProfileKycDialog({
               <button
                 type="button"
                 className={styles.secondary}
-                onClick={() => void catalog.refetch()}
+                onClick={onRetryInterestOptions}
               >
                 {tx('Reintentar', 'Retry')}
               </button>
@@ -380,8 +395,8 @@ export function ProfileKycDialog({
               aria-labelledby="profile-exchanges-label"
               className={`${styles.chipsGrid} ${styles.chipsGridSpaced}`}
             >
-              {(catalog.data?.markets ?? []).map((mkt) => {
-                const isSelected = editableInterests.includes(mkt);
+              {(interestOptions?.markets ?? []).map((mkt) => {
+                const isSelected = selectedLower.has(mkt.toLowerCase());
                 return (
                   <button
                     key={mkt}
@@ -413,8 +428,8 @@ export function ProfileKycDialog({
               aria-labelledby="profile-sectors-label"
               className={styles.chipsGrid}
             >
-              {(catalog.data?.sectors ?? []).map((cat) => {
-                const isSelected = editableInterests.includes(cat);
+              {(interestOptions?.sectors ?? []).map((cat) => {
+                const isSelected = selectedLower.has(cat.toLowerCase());
                 return (
                   <button
                     key={cat}
@@ -428,6 +443,40 @@ export function ProfileKycDialog({
                 );
               })}
             </div>
+
+            {interestsOutsideCatalog.length > 0 && (
+              <>
+                <span id="profile-legacy-label" className={styles.editorLabel}>
+                  {tx(
+                    'Intereses Guardados Fuera del Catálogo',
+                    'Saved Interests Outside the Catalog',
+                  )}
+                </span>
+                <span className={styles.editorHelp}>
+                  {tx(
+                    'Se conservaron de tu registro anterior y no forman parte del catálogo activo. Desmárcalos para quitarlos de tu cuenta.',
+                    'Kept from your previous registration and not part of the active catalog. Unselect them to remove them from your account.',
+                  )}
+                </span>
+                <div
+                  role="group"
+                  aria-labelledby="profile-legacy-label"
+                  className={styles.chipsGrid}
+                >
+                  {interestsOutsideCatalog.map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed
+                      className={`${styles.chipBtn} ${styles.chipBtnSelected}`}
+                      onClick={() => onToggleInterest(value)}
+                    >
+                      <span>✓</span> {value}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
 
           <div className={styles.editorActions}>

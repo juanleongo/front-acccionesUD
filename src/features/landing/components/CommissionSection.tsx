@@ -62,12 +62,6 @@ export function Benefits() {
           </article>
         ))}
       </div>
-      <p className={styles.commissionNote}>
-        {tx(
-          'El 60/40 corresponde a la distribución de la comisión, no a cargos adicionales. Revisa las condiciones y el importe definitivo en la vista previa de cada orden.',
-          'The 60/40 split distributes the commission; these are not extra charges. Review the terms and final amount in each order preview.',
-        )}
-      </p>
     </section>
   );
 }

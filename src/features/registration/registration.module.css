@@ -1171,6 +1171,15 @@
   font-size: var(--font-size-sm);
 }
 
+.fieldError {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--color-error);
+  font-weight: 600;
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+}
+
 .panel[data-kyc-edit='true'] > fieldset:not([data-kyc-fields]),
 .panel[data-kyc-edit='true'] .termsCheck {
   display: none;
