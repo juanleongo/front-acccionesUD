@@ -288,12 +288,38 @@ export function PriceChart({
                     </span>
                     <span className={styles.pageDivider}>/</span>
                     <span className={styles.pageTotal}>{options.length}</span>
-                    {totalPages > 1 ? (
-                      <small className={styles.pageBatchBadge}>
-                        · {tx('Lote', 'Batch')} {page}/{totalPages}
-                      </small>
-                    ) : null}
                   </span>
+                  {totalPages > 1 && (
+                    <div className={styles.pagePicker}>
+                      <label htmlFor="price-instrument-batch">
+                        {tx('Lote', 'Batch')}
+                      </label>
+                      <CustomSelect
+                        id="price-instrument-batch"
+                        compact
+                        ariaLabel={tx(
+                          'Lote de instrumentos',
+                          'Instrument batch',
+                        )}
+                        value={String(page)}
+                        disabled={isFetchingAny}
+                        onChange={(value) => {
+                          setPage(Number(value));
+                          setSelected('');
+                        }}
+                        options={Array.from(
+                          { length: totalPages },
+                          (_, index) => ({
+                            value: String(index + 1),
+                            label: String(index + 1),
+                          }),
+                        )}
+                      />
+                      <span className={styles.pageCount}>
+                        {tx('de', 'of')} {totalPages}
+                      </span>
+                    </div>
+                  )}
                   <button
                     type="button"
                     className={styles.pageButton}
