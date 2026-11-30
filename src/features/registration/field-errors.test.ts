@@ -39,9 +39,7 @@ describe('stepForField', () => {
 
 describe('registrationFieldMessage', () => {
   it('explains the phone format instead of echoing the value', () => {
-    expect(registrationFieldMessage('phone', 'es')).toContain(
-      '+573001234567',
-    );
+    expect(registrationFieldMessage('phone', 'es')).toContain('+573001234567');
   });
 
   it('names the interest catalog for the interests field', () => {

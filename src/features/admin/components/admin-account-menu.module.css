@@ -1,0 +1,67 @@
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-control);
+  color: var(--color-text);
+  box-shadow: var(--shadow-control);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+.trigger[aria-expanded='true'],
+.trigger:hover {
+  color: var(--color-primary);
+  border-color: var(--color-primary-border);
+}
+.menu {
+  position: fixed;
+  z-index: 70;
+  box-sizing: border-box;
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.45rem;
+  overflow-y: auto;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-modal-gradient);
+  color: var(--color-text);
+  box-shadow: var(--shadow-modal);
+  font-family: var(--font-family-body);
+}
+.menu button {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.menu button:hover,
+.menu button:focus-visible {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.menu .signOut {
+  color: var(--color-error);
+}
+.trigger:focus-visible,
+.menu button:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
+}

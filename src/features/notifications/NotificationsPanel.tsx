@@ -3,12 +3,16 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CustomSelect } from '@/components/ui/CustomSelect';
+import { DatePicker } from '@/components/ui/DatePicker';
 import { Icon } from '@/components/ui/Icon';
+import { LoadingState } from '@/components/ui/LoadingState';
 import { formatMarketDateTime } from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
 import { fetchNotices } from './notifications-api';
-import { eventLabels, fieldLabels } from './notification-labels';
+import { eventLabels } from './notification-labels';
 import { NotificationPreferences } from './NotificationPreferences';
+import { NoticeDetails } from './NoticeDetails';
+import type { NotificationAudience } from './notification-audience';
 import styles from './notifications.module.css';
 
 const colombiaDate = new Intl.DateTimeFormat('en-CA', {
@@ -20,14 +24,29 @@ const colombiaDate = new Intl.DateTimeFormat('en-CA', {
 export function noticeDate(value: string) {
   return colombiaDate.format(new Date(value));
 }
-function displayValue(value: unknown): string {
-  if (value === null || value === undefined) return '—';
-  if (typeof value === 'object')
-    return Object.values(value).map(displayValue).join(' · ');
-  return String(value);
+export function NotificationsPanel({
+  userId,
+  audience = 'account',
+}: {
+  userId: string;
+  audience?: NotificationAudience;
+}) {
+  return (
+    <NotificationWorkspace
+      key={`${userId}:${audience}`}
+      userId={userId}
+      audience={audience}
+    />
+  );
 }
 
-export function NotificationsPanel({ userId }: { userId: string }) {
+function NotificationWorkspace({
+  userId,
+  audience,
+}: {
+  userId: string;
+  audience: NotificationAudience;
+}) {
   const { locale, tx } = useLocale();
   const [tab, setTab] = useState('activity');
   const [event, setEvent] = useState('');
@@ -64,22 +83,40 @@ export function NotificationsPanel({ userId }: { userId: string }) {
   return (
     <div className={styles.workspace}>
       <div className={styles.heading}>
-        <Icon name="bell" size={26} />
+        <span className={styles.headingIcon}>
+          <Icon name="bell" size={26} />
+        </span>
         <div>
-          <h2>{tx('Centro de notificaciones', 'Notification center')}</h2>
-          <p className={styles.muted}>
+          <p className={styles.eyebrow}>
             {tx(
-              'Novedades de tus inversiones y tu cuenta.',
-              'Updates on your investments and account.',
+              'Tu actividad, en un solo lugar',
+              'Your activity, in one place',
             )}
+          </p>
+          <h2>
+            {audience === 'administration'
+              ? tx('Notificaciones de tu cuenta', 'Your account notifications')
+              : tx('Centro de notificaciones', 'Notification center')}
+          </h2>
+          <p className={styles.muted}>
+            {audience === 'administration'
+              ? tx(
+                  'Novedades de tu cuenta y de la plataforma.',
+                  'Updates on your account and the platform.',
+                )
+              : tx(
+                  'Novedades de tus inversiones y tu cuenta.',
+                  'Updates on your investments and account.',
+                )}
           </p>
         </div>
       </div>
       <div
-        className={styles.actions}
+        className={styles.tabs}
         aria-label={tx('Vistas de notificaciones', 'Notification views')}
       >
         <button
+          className={styles.button}
           type="button"
           aria-pressed={tab === 'activity'}
           onClick={() => setTab('activity')}
@@ -87,6 +124,7 @@ export function NotificationsPanel({ userId }: { userId: string }) {
           {tx('Actividad', 'Activity')}
         </button>
         <button
+          className={styles.button}
           type="button"
           aria-pressed={tab === 'preferences'}
           onClick={() => setTab('preferences')}
@@ -95,7 +133,7 @@ export function NotificationsPanel({ userId }: { userId: string }) {
         </button>
       </div>
       {tab === 'preferences' ? (
-        <NotificationPreferences userId={userId} />
+        <NotificationPreferences userId={userId} audience={audience} />
       ) : (
         <section
           className={styles.card}
@@ -112,13 +150,12 @@ export function NotificationsPanel({ userId }: { userId: string }) {
               </p>
             </div>
             <button
+              className={styles.button}
               type="button"
               disabled={query.isFetching}
               onClick={() => void query.refetch()}
             >
-              {query.isFetching
-                ? tx('Actualizando…', 'Refreshing…')
-                : tx('Actualizar', 'Refresh')}
+              <Icon name="exchange" size={16} /> {tx('Actualizar', 'Refresh')}
             </button>
           </div>
           <div className={styles.filters}>
@@ -139,7 +176,7 @@ export function NotificationsPanel({ userId }: { userId: string }) {
                     new Set(items.map((item) => item.event_type)),
                   ).map((value) => ({
                     value,
-                    label: eventLabels[value] ? title(value) : value,
+                    label: title(value),
                   })),
                 ]}
               />
@@ -148,12 +185,12 @@ export function NotificationsPanel({ userId }: { userId: string }) {
               <label className={styles.field} htmlFor="notice-from">
                 {tx('Desde', 'From')}
               </label>
-              <input
+              <DatePicker
                 id="notice-from"
-                type="date"
+                label={tx('Desde', 'From')}
                 value={from}
-                onChange={(e) => {
-                  setFrom(e.target.value);
+                onChange={(value) => {
+                  setFrom(value);
                   setPage(1);
                 }}
               />
@@ -162,17 +199,18 @@ export function NotificationsPanel({ userId }: { userId: string }) {
               <label className={styles.field} htmlFor="notice-to">
                 {tx('Hasta', 'To')}
               </label>
-              <input
+              <DatePicker
                 id="notice-to"
-                type="date"
+                label={tx('Hasta', 'To')}
                 value={to}
-                onChange={(e) => {
-                  setTo(e.target.value);
+                onChange={(value) => {
+                  setTo(value);
                   setPage(1);
                 }}
               />
             </div>
             <button
+              className={styles.button}
               type="button"
               onClick={() => {
                 setEvent('');
@@ -201,9 +239,12 @@ export function NotificationsPanel({ userId }: { userId: string }) {
             </p>
           )}
           {query.isPending ? (
-            <p role="status" className={styles.muted}>
-              {tx('Consultando notificaciones…', 'Loading notifications…')}
-            </p>
+            <LoadingState
+              label={tx(
+                'Consultando notificaciones…',
+                'Loading notifications…',
+              )}
+            />
           ) : !query.isError && !filtered.length && !invalidRange ? (
             <p className={styles.empty}>
               {items.length
@@ -219,9 +260,6 @@ export function NotificationsPanel({ userId }: { userId: string }) {
           ) : null}
           <div className={styles.list}>
             {filtered.slice((current - 1) * 10, current * 10).map((item) => {
-              const fields = Object.entries(item.payload).filter(
-                ([key]) => fieldLabels[key],
-              );
               const body =
                 item.body ?? item.payload.message ?? item.payload.body;
               const noticeTitle = item.title?.trim()
@@ -237,7 +275,12 @@ export function NotificationsPanel({ userId }: { userId: string }) {
                   data-severity={item.severity ?? 'info'}
                 >
                   <div className={styles.toolbar}>
-                    <h4>{noticeTitle}</h4>
+                    <div className={styles.noticeHeading}>
+                      <span className={styles.eventBadge}>
+                        {title(item.event_type)}
+                      </span>
+                      <h4>{noticeTitle}</h4>
+                    </div>
                     <time dateTime={item.created_at}>
                       {formatMarketDateTime(item.created_at, locale, {
                         timeZone: 'America/Bogota',
@@ -262,23 +305,7 @@ export function NotificationsPanel({ userId }: { userId: string }) {
                   )}
                   <details>
                     <summary>{tx('Ver detalle', 'View details')}</summary>
-                    {fields.length ? (
-                      <dl className={styles.details}>
-                        {fields.map(([key, value]) => (
-                          <div key={key}>
-                            <dt>{tx(...fieldLabels[key]!)}</dt>
-                            <dd>{displayValue(value)}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    ) : (
-                      <p className={styles.muted}>
-                        {tx(
-                          'Este aviso no incluye información adicional.',
-                          'This notice has no additional information.',
-                        )}
-                      </p>
-                    )}
+                    <NoticeDetails payload={item.payload} />
                   </details>
                 </article>
               );
@@ -286,6 +313,7 @@ export function NotificationsPanel({ userId }: { userId: string }) {
           </div>
           <div className={styles.pagination}>
             <button
+              className={styles.button}
               type="button"
               disabled={current === 1}
               onClick={() => setPage(current - 1)}
@@ -299,6 +327,7 @@ export function NotificationsPanel({ userId }: { userId: string }) {
               )}
             </span>
             <button
+              className={styles.button}
               type="button"
               disabled={current === pages}
               onClick={() => setPage(current + 1)}
@@ -306,12 +335,6 @@ export function NotificationsPanel({ userId }: { userId: string }) {
               {tx('Siguiente', 'Next')}
             </button>
           </div>
-          <p className={styles.muted}>
-            {tx(
-              'Actualización automática cada 30 segundos mientras esta vista está activa.',
-              'Automatically refreshes every 30 seconds while this view is active.',
-            )}
-          </p>
         </section>
       )}
     </div>

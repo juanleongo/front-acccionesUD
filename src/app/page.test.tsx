@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { afterEach, expect, it } from 'vitest';
@@ -13,14 +19,16 @@ afterEach(() => {
   setAppLocale('es');
 });
 
-it('routes market exploration through sign in', () => {
+it('keeps sign in in the header and shows the market explorer', () => {
   render(
     <Providers>
       <HomePage />
     </Providers>,
   );
   expect(
-    screen.getByRole('link', { name: 'Explorar mercados' }),
+    within(screen.getAllByRole('banner')[0]!).getAllByRole('link', {
+      name: 'Iniciar sesión',
+    })[0],
   ).toHaveAttribute('href', '/login');
   expect(
     screen.getByRole('region', { name: 'Explorador de mercados de EE. UU.' }),
@@ -38,10 +46,11 @@ it('switches the landing UI to English when clicking the header language button'
   });
   fireEvent.click(toggle);
 
-  expect(screen.getByRole('link', { name: 'Explore markets' })).toHaveAttribute(
-    'href',
-    '/login',
-  );
+  expect(
+    within(screen.getAllByRole('banner')[0]!).getAllByRole('link', {
+      name: 'Sign in',
+    })[0],
+  ).toHaveAttribute('href', '/login');
   expect(document.documentElement.lang).toBe('en');
 });
 it('keeps the provider client stable across re-renders and isolated between mounts', () => {

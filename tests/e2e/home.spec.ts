@@ -1,9 +1,19 @@
 import { test, expect } from '@playwright/test';
-test('la portada enlaza al explorador y al registro móvil', async ({
-  page,
-}) => {
+test('la cabecera enlaza al ingreso y al registro móvil', async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem('acciones_ud_locale', 'es'),
+  );
+  await page.route('**/api/**', (route) =>
+    route.fulfill({
+      status: 401,
+      json: { code: 'NOT_AUTHENTICATED' },
+    }),
+  );
   await page.goto('/');
-  await page.getByRole('link', { name: 'Explorar mercados' }).click();
+  await page
+    .getByRole('banner')
+    .getByRole('link', { name: 'Iniciar sesión', exact: true })
+    .click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto('/');
   await page.setViewportSize({ width: 375, height: 812 });

@@ -40,8 +40,8 @@ const navItems: ReadonlyArray<{
   },
   {
     id: 'notifications',
-    label: 'Notificaciones',
-    labelEn: 'Notifications',
+    label: 'Enviar comunicados',
+    labelEn: 'Send announcements',
     icon: 'bell',
   },
   {
@@ -97,6 +97,18 @@ const navItems: ReadonlyArray<{
     label: 'Bitácora de Auditoría',
     labelEn: 'Audit Log',
     icon: 'devices',
+  },
+  {
+    id: 'activity',
+    label: 'Mis notificaciones',
+    labelEn: 'My notifications',
+    icon: 'bell',
+  },
+  {
+    id: 'profile',
+    label: 'Mi perfil y seguridad',
+    labelEn: 'My profile & security',
+    icon: 'user',
   },
 ];
 

@@ -37,9 +37,10 @@ describe('PreferencesStepFields interests', () => {
 
     expect(screen.getByText('Mercados')).toBeInTheDocument();
     expect(screen.getByText('Sectores')).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'NASDAQ' }),
-    ).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'NASDAQ' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
     expect(
       screen.getByRole('button', { name: 'Tecnología' }),
     ).toBeInTheDocument();
@@ -52,13 +53,12 @@ describe('PreferencesStepFields interests', () => {
   it('sends the selected catalog value with the form', () => {
     const { props } = setup({ selectedInterests: ['NASDAQ'] });
 
-    const form = new FormData(
-      screen.getByRole('form') as HTMLFormElement,
-    );
+    const form = new FormData(screen.getByRole('form') as HTMLFormElement);
     expect(form.getAll('interests')).toEqual(['NASDAQ']);
-    expect(
-      screen.getByRole('button', { name: 'NASDAQ' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'NASDAQ' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Quitar NASDAQ' }));
     expect(props.onRemoveInterest).toHaveBeenCalledWith('NASDAQ');

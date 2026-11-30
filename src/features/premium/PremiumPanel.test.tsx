@@ -7,9 +7,13 @@ import type { JsonRequest } from '@/lib/api/http-port';
 import { PremiumPanel } from './PremiumPanel';
 import { checkoutSchema } from './premium-api';
 vi.mock('@/lib/api/client', () => ({ browserHttp: { request: vi.fn() } }));
+const navigation = vi.hoisted(() => ({ replace: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => navigation }));
 let premium = false;
 let subscribed = false;
 let canceled = false;
+let roles = ['investor'];
+const failedRequests = new Set<string>();
 const subscription = () => ({
   id: 'sub-1',
   plan: 'monthly',
@@ -25,12 +29,16 @@ beforeEach(() => {
   premium = false;
   subscribed = false;
   canceled = false;
+  roles = ['investor'];
+  failedRequests.clear();
   vi.mocked(browserHttp.request).mockImplementation(async (input) => {
     const options = input as unknown as JsonRequest<unknown>;
+    if (failedRequests.has(options.path))
+      throw new Error('Servicio no disponible');
     let data: unknown;
     switch (options.path) {
       case '/api/v1/users/me':
-        data = { user_id: 'u1', is_premium: premium, roles: ['investor'] };
+        data = { user_id: 'u1', is_premium: premium, roles };
         break;
       case '/api/v1/subscriptions/plans':
         data = [
@@ -89,6 +97,30 @@ function mount(returnStatus?: 'success' | 'cancel') {
     </QueryClientProvider>,
   );
 }
+it('redirige una cuenta solo administradora sin consultar ni mostrar funciones de inversión', async () => {
+  roles = ['administrator'];
+  premium = true;
+  subscribed = true;
+  mount('success');
+  await waitFor(() =>
+    expect(navigation.replace).toHaveBeenCalledWith('/admin'),
+  );
+  expect(screen.getByText('Abriendo administración…')).toBeInTheDocument();
+  expect(screen.queryByText('TU ESPACIO PREMIUM')).not.toBeInTheDocument();
+  expect(screen.queryByText('Herramientas Premium')).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Contratar plan' }),
+  ).not.toBeInTheDocument();
+  expect(
+    vi.mocked(browserHttp.request).mock.calls.map(([options]) => options.path),
+  ).toEqual(['/api/v1/users/me']);
+});
+it('mantiene el espacio de inversión cuando la cuenta también tiene el rol inversionista', async () => {
+  roles = ['administrator', 'investor'];
+  mount();
+  await screen.findAllByRole('button', { name: 'Contratar plan' });
+  expect(navigation.replace).not.toHaveBeenCalled();
+});
 it('volver de Stripe no concede premium ni consulta herramientas restringidas', async () => {
   mount('success');
   await screen.findByText('Cuenta estándar');
@@ -141,7 +173,7 @@ it('cancela con motivo sin quitar anticipadamente el acceso premium', async () =
     }),
   );
 });
-it('actualiza el estado con aviso visible tras el refresco', async () => {
+it('confirma la consulta del estado solo después de recibir las respuestas', async () => {
   mount();
   await screen.findByText('Cuenta estándar');
   const meCalls = () =>
@@ -151,8 +183,65 @@ it('actualiza el estado con aviso visible tras el refresco', async () => {
       .length;
   const before = meCalls();
   fireEvent.click(screen.getByRole('button', { name: 'Actualizar estado' }));
-  await screen.findByText('Estado actualizado.');
+  await screen.findByText('Estado consultado correctamente.');
   expect(meCalls()).toBeGreaterThan(before);
+  expect(screen.getByText('Cuenta estándar')).toBeInTheDocument();
+  expect(screen.queryByText('Herramientas Premium')).not.toBeInTheDocument();
+});
+it.each(['/api/v1/users/me', '/api/v1/subscriptions/me'])(
+  'no anuncia un refresco correcto si falla %s',
+  async (path) => {
+    mount();
+    const plans = await screen.findAllByRole('button', {
+      name: 'Contratar plan',
+    });
+    await waitFor(() => expect(plans[0]).toBeEnabled());
+    failedRequests.add(path);
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar estado' }));
+    await screen.findByText(
+      'No se pudo actualizar el estado. Inténtalo de nuevo.',
+    );
+    expect(
+      screen.queryByText('Estado consultado correctamente.'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Actualizar estado' }),
+    ).toBeEnabled();
+    expect(screen.queryByText('Herramientas Premium')).not.toBeInTheDocument();
+  },
+);
+it('mantiene el bloqueo hasta terminar todas las consultas aunque una falle antes', async () => {
+  mount();
+  const next = await screen.findByRole('button', { name: 'Siguiente' });
+  await waitFor(() => expect(next).toBeEnabled());
+  const original = vi.mocked(browserHttp.request).getMockImplementation()!;
+  let finishSubscription!: () => void;
+  const subscriptionResponse = new Promise<void>((resolve) => {
+    finishSubscription = resolve;
+  });
+  failedRequests.add('/api/v1/users/me');
+  vi.mocked(browserHttp.request).mockImplementation(async (options) => {
+    if (options.path === '/api/v1/subscriptions/me') await subscriptionResponse;
+    return (await original(options)) as never;
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Actualizar estado' }));
+  await screen.findByText('Servicio no disponible');
+  const refreshing = screen.getByRole('button', { name: 'Consultando…' });
+  expect(refreshing).toBeDisabled();
+  fireEvent.click(refreshing);
+  expect(
+    screen.queryByText('No se pudo actualizar el estado. Inténtalo de nuevo.'),
+  ).not.toBeInTheDocument();
+  finishSubscription();
+  await screen.findByText(
+    'No se pudo actualizar el estado. Inténtalo de nuevo.',
+  );
+  expect(
+    screen.getByRole('button', { name: 'Actualizar estado' }),
+  ).toBeEnabled();
+  expect(
+    screen.queryByText('Estado consultado correctamente.'),
+  ).not.toBeInTheDocument();
 });
 it('pagina pagos con 10 registros usando el cursor del servidor', async () => {
   mount();

@@ -43,7 +43,16 @@
   padding: 0.75rem;
   background: var(--color-control);
   color: var(--color-text);
+  box-shadow: var(--shadow-control);
   font: inherit;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+.field input:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-color: var(--color-primary);
 }
 .fields:disabled {
   opacity: 0.7;
@@ -52,4 +61,22 @@
   .fields {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.lockNotice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  margin-top: 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-primary-border);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+}
+.lockNotice svg {
+  flex-shrink: 0;
+  margin-top: 0.15rem;
 }

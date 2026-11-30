@@ -14,6 +14,8 @@ export type AdminTab =
   | 'halts'
   | 'compliance'
   | 'trail'
+  | 'profile'
+  | 'activity'
   | 'notifications';
 
 export const actionLabels: Record<string, string> = {

@@ -28,6 +28,7 @@ import {
 import { formatPersonName } from '@/lib/format-person-name';
 import { formatUsd } from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
+import { isAdministrationOnly } from '@/lib/workspace-access';
 import { toggleDocumentTheme } from '@/lib/theme';
 import { DashboardHeader } from './components/DashboardHeader';
 import { DashboardOverviewSection } from './components/DashboardOverviewSection';
@@ -167,11 +168,26 @@ export function Dashboard({
     staleTime: QUERY_STALE_TIMES.session,
     retry: false,
   });
-  const user = localUser ?? userQuery.data;
+  // Local profile edits must never override the roles resolved by the server.
+  const user =
+    localUser && userQuery.data && localUser.user_id === userQuery.data.user_id
+      ? {
+          ...localUser,
+          roles: userQuery.data.roles,
+          account_status: userQuery.data.account_status,
+        }
+      : userQuery.data;
+  const administrationOnly = Boolean(user && isAdministrationOnly(user.roles));
+  const canLoadInvestmentData = Boolean(user) && !administrationOnly;
+
+  useEffect(() => {
+    if (administrationOnly) router.replace('/admin');
+  }, [administrationOnly, router]);
 
   const kycQuery = useQuery({
     queryKey: queryKeys.kyc.status(),
     queryFn: ({ signal }) => fetchKycStatus(signal),
+    enabled: canLoadInvestmentData,
     staleTime: QUERY_STALE_TIMES.session,
     retry: false,
   });
@@ -179,6 +195,7 @@ export function Dashboard({
   const walletQuery = useQuery({
     queryKey: queryKeys.wallet.summary(),
     queryFn: ({ signal }) => fetchWalletBalance(signal),
+    enabled: canLoadInvestmentData,
     staleTime: QUERY_STALE_TIMES.realtime,
     retry: false,
   });
@@ -186,13 +203,14 @@ export function Dashboard({
   const interestCatalogQuery = useQuery({
     queryKey: interestOptionsQueryKey,
     queryFn: ({ signal }) => getInterestOptions(signal),
-    enabled: profileTab === 'edit',
+    enabled: canLoadInvestmentData && profileTab === 'edit',
     staleTime: 300_000,
     retry: false,
   });
 
   const isLoadingAccount =
-    userQuery.isPending || kycQuery.isPending || walletQuery.isPending;
+    userQuery.isPending ||
+    (canLoadInvestmentData && (kycQuery.isPending || walletQuery.isPending));
   const realWallet = walletQuery.data;
   const hasRealAccount = Boolean(kycQuery.data?.has_account || kycMsg);
   const sessionExpired =
@@ -518,6 +536,34 @@ export function Dashboard({
           queryClient.clear();
         }}
       />
+    );
+  }
+
+  if (userQuery.isPending || administrationOnly) {
+    return (
+      <LoadingState
+        label={tx('Abriendo tu espacio…', 'Opening your workspace…')}
+      />
+    );
+  }
+
+  if (!user && activeSection !== 'markets') {
+    return (
+      <section className={styles.content} role="alert">
+        <p>
+          {tx(
+            'No pudimos verificar tu cuenta.',
+            'Could not verify your account.',
+          )}
+        </p>
+        <button
+          type="button"
+          className={styles.secondary}
+          onClick={() => void userQuery.refetch()}
+        >
+          {tx('Reintentar', 'Retry')}
+        </button>
+      </section>
     );
   }
 

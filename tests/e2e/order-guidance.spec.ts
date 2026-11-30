@@ -56,7 +56,7 @@ for (const locale of ['es', 'en'] as const) {
       else if (path === '/api/v1/markets/clock')
         data = {
           is_open: marketOpen,
-          timestamp: new Date().toISOString(),
+          timestamp: instant,
           next_open: instant,
           next_close: instant,
           time_zone: 'America/New_York',
@@ -333,6 +333,13 @@ for (const locale of ['es', 'en'] as const) {
     const breakdown = page.getByRole('region', {
       name: locale === 'es' ? 'Desglose del cálculo' : 'Calculation breakdown',
     });
+    await expect(
+      breakdown.getByText(
+        locale === 'es'
+          ? 'Cantidad estimada que comprarás'
+          : 'Estimated shares you will buy',
+      ),
+    ).toBeVisible();
     await expect(
       breakdown.getByText('$100.00 USD', { exact: true }),
     ).toHaveCount(2);

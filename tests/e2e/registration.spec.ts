@@ -149,9 +149,7 @@ for (const broker of [false, true]) {
         await page
           .getByLabel('Nivel de experiencia')
           .selectOption('experienced');
-        await page
-          .getByRole('button', { name: 'NASDAQ', exact: true })
-          .click();
+        await page.getByRole('button', { name: 'NASDAQ', exact: true }).click();
         await page
           .getByRole('button', { name: 'Tecnología', exact: true })
           .click();
@@ -212,9 +210,11 @@ for (const broker of [false, true]) {
         'Ya existe una cuenta',
       );
       await submit.click();
-      await expect(page.getByRole('status')).toContainText(
-        broker ? 'pendiente de activación' : 'está activa',
-      );
+      await expect(
+        page.getByRole('status').filter({
+          hasText: broker ? 'pendiente de activación' : 'está activa',
+        }),
+      ).toBeVisible();
       expect(attempts).toBe(2);
       const code = page.getByLabel('Código del autenticador');
       await code.fill('000000');

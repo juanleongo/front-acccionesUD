@@ -148,15 +148,15 @@ export const notificationChannelSchema = z.enum([
 export type NotificationChannel = z.infer<typeof notificationChannelSchema>;
 
 export const channelDeliverySchema = z.object({
-  sent: z.number(),
-  failed: z.number(),
-  pending: z.number(),
+  sent: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+  pending: z.number().int().nonnegative(),
 });
 export type ChannelDelivery = z.infer<typeof channelDeliverySchema>;
 
 export const adminNotificationResultSchema = z.object({
-  target_user_id: z.string().nullable(),
-  recipients: z.number(),
+  target_user_id: z.uuid().nullable(),
+  recipients: z.number().int().nonnegative(),
   channels: z.array(notificationChannelSchema),
   deliveries: z.record(z.string(), channelDeliverySchema),
 });

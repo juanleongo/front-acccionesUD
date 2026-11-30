@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { z } from 'zod';
 import { Icon } from '@/components/ui/Icon';
+import { LoadingState } from '@/components/ui/LoadingState';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
 import { browserHttp } from '@/lib/api/client';
 import { ApiError } from '@/lib/api';
@@ -99,6 +100,7 @@ export function LoginForm({
   const codes = verifiedCodes ?? pendingCodes;
   const [destination, setDestination] = useState('/dashboard');
   const [busy, setBusy] = useState(false);
+  const [navigating, setNavigating] = useState(false);
   const [error, setError] = useState('');
   const [fieldError, setFieldError] = useState<
     'email' | 'password' | 'verification' | null
@@ -125,7 +127,7 @@ export function LoginForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || navigating) return;
     const form = new FormData(event.currentTarget);
     setError('');
     setFieldError(null);
@@ -209,12 +211,8 @@ export function LoginForm({
           );
           return;
         }
-        const targetPath =
-          isAdminLogin ||
-          result.user.email === 'admin@accionesud.com' ||
-          result.user.email === 'admin@example.com'
-            ? '/admin'
-            : '/dashboard';
+        // The destination verifies the authenticated roles before mounting its workspace.
+        const targetPath = isAdminLogin ? '/admin' : '/dashboard';
         setDestination(targetPath);
         if (result.recovery_codes?.length) {
           setCodes(result.recovery_codes);
@@ -222,10 +220,12 @@ export function LoginForm({
         } else if (onRegisteredUserVerified) {
           await onRegisteredUserVerified();
         } else {
+          setNavigating(true);
           router.replace(targetPath);
         }
       }
     } catch (cause) {
+      setNavigating(false);
       const status = cause instanceof ApiError && cause.metadata.status;
       if (status === 401) {
         setError(
@@ -244,6 +244,13 @@ export function LoginForm({
           tx(
             'Revisa el formato de los datos ingresados.',
             'Please check the format of your entered details.',
+          ),
+        );
+      } else if (status === 429) {
+        setError(
+          tx(
+            'Demasiados intentos de inicio de sesión. Espera unos minutos antes de volver a intentarlo.',
+            'Too many sign-in attempts. Please wait a few minutes before trying again.',
           ),
         );
       } else {
@@ -316,266 +323,296 @@ export function LoginForm({
       <main
         className={`${styles.page} ${challenge || codes ? styles.securityPage : ''}`}
       >
-        <section
-          className={`${styles.panel} ${isAdminLogin && !challenge && !codes ? styles.panelAdmin : ''}`}
-        >
-          {!challenge && !codes && (
-            <div className={styles.roleTabs}>
-              <button
-                type="button"
-                className={`${styles.roleTab} ${!isAdminLogin ? styles.roleTabActive : ''}`}
-                disabled={busy || !ready}
-                onClick={() => {
-                  setIsAdminLogin(false);
-                  setError('');
-                  setFieldError(null);
-                }}
-              >
-                <Icon name="user" size={15} />{' '}
-                {tx('Inversor / Comisionista', 'Investor / Broker')}
-              </button>
-              <button
-                type="button"
-                className={`${styles.roleTab} ${isAdminLogin ? styles.roleTabAdminActive : ''}`}
-                disabled={busy || !ready}
-                onClick={() => {
-                  setIsAdminLogin(true);
-                  setError('');
-                  setFieldError(null);
-                }}
-              >
-                <Icon name="shield" size={15} />{' '}
-                {tx('Administrador (SysAdmin)', 'Administrator (SysAdmin)')}
-              </button>
-            </div>
-          )}
-
-          {isAdminLogin && !challenge && !codes && (
-            <p className={styles.badgeAdmin}>
-              <Icon name="shield" size={14} />
-              {tx('Acceso administrativo', 'Administrative access')}
-            </p>
-          )}
-
-          <h1 className={styles.panelTitle}>
-            {codes
-              ? codes.length
-                ? tx(
-                    'Tu acceso ya está protegido',
-                    'Your access is now protected',
-                  )
-                : tx('Sesión iniciada', 'Signed in')
-              : challenge
-                ? tx('Verificación en dos pasos', 'Two-step verification')
-                : isAdminLogin
-                  ? tx('Portal de Administración', 'Admin Portal')
-                  : tx('Iniciar sesión', 'Sign in')}
-          </h1>
-
-          {error && (
-            <p className={styles.error} role="alert">
-              {error}
-            </p>
-          )}
-          {registrationStatus && (
-            <p className={styles.statusBanner} role="status">
-              {registrationStatus === 'active'
-                ? tx(
-                    'Tu cuenta de inversionista está activa.',
-                    'Your investor account is active.',
-                  )
-                : tx(
-                    'Tu cuenta de comisionista está pendiente de activación por un administrador.',
-                    'Your broker account is pending administrator activation.',
-                  )}
-            </p>
-          )}
-          {codes ? (
-            <RecoveryCodesDisplay
-              codes={codes}
-              onDismiss={async () => {
-                if (onRegisteredUserVerified) await onRegisteredUserVerified();
-                else router.replace(destination);
-                showDashboardCodes(null);
-                setCodes(null);
-              }}
-              dismissText={tx('Continuar al panel', 'Continue to dashboard')}
+        {busy || navigating ? (
+          <section className={styles.pendingPanel} aria-busy="true">
+            <LoadingState
+              label={
+                navigating
+                  ? tx('Abriendo tu panel…', 'Opening your workspace…')
+                  : challenge
+                    ? tx('Verificando tu código…', 'Verifying your code…')
+                    : tx('Validando tus datos…', 'Checking your details…')
+              }
+              detail={tx(
+                'Estamos preparando tu acceso. Espera un momento.',
+                'Preparing your access. Please wait a moment.',
+              )}
             />
-          ) : (
-            <form
-              key={challenge ? 'verify' : 'login'}
-              onSubmit={submit}
-              noValidate
-            >
-              <fieldset disabled={busy || !ready} className={styles.fieldset}>
-                {challenge ? (
-                  <>
-                    {challenge.totp_enrollment && (
-                      <TotpQrCode
-                        secret={challenge.totp_enrollment.secret}
-                        otpauthUri={challenge.totp_enrollment.otpauth_uri}
-                      />
+          </section>
+        ) : (
+          <section
+            className={`${styles.panel} ${isAdminLogin && !challenge && !codes ? styles.panelAdmin : ''}`}
+          >
+            {!challenge && !codes && (
+              <div className={styles.roleTabs}>
+                <button
+                  type="button"
+                  className={`${styles.roleTab} ${!isAdminLogin ? styles.roleTabActive : ''}`}
+                  disabled={busy || !ready}
+                  onClick={() => {
+                    setIsAdminLogin(false);
+                    setError('');
+                    setFieldError(null);
+                  }}
+                >
+                  <Icon name="user" size={15} />{' '}
+                  {tx('Inversor / Comisionista', 'Investor / Broker')}
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.roleTab} ${isAdminLogin ? styles.roleTabAdminActive : ''}`}
+                  disabled={busy || !ready}
+                  onClick={() => {
+                    setIsAdminLogin(true);
+                    setError('');
+                    setFieldError(null);
+                  }}
+                >
+                  <Icon name="shield" size={15} />{' '}
+                  {tx('Administrador (SysAdmin)', 'Administrator (SysAdmin)')}
+                </button>
+              </div>
+            )}
+
+            {isAdminLogin && !challenge && !codes && (
+              <p className={styles.badgeAdmin}>
+                <Icon name="shield" size={14} />
+                {tx('Acceso administrativo', 'Administrative access')}
+              </p>
+            )}
+
+            <h1 className={styles.panelTitle}>
+              {codes
+                ? codes.length
+                  ? tx(
+                      'Tu acceso ya está protegido',
+                      'Your access is now protected',
+                    )
+                  : tx('Sesión iniciada', 'Signed in')
+                : challenge
+                  ? tx('Verificación en dos pasos', 'Two-step verification')
+                  : isAdminLogin
+                    ? tx('Portal de Administración', 'Admin Portal')
+                    : tx('Iniciar sesión', 'Sign in')}
+            </h1>
+
+            {error && (
+              <p className={styles.error} role="alert">
+                {error}
+              </p>
+            )}
+            {registrationStatus && (
+              <p className={styles.statusBanner} role="status">
+                {registrationStatus === 'active'
+                  ? tx(
+                      'Tu cuenta de inversionista está activa.',
+                      'Your investor account is active.',
+                    )
+                  : tx(
+                      'Tu cuenta de comisionista está pendiente de activación por un administrador.',
+                      'Your broker account is pending administrator activation.',
                     )}
-                    <label
-                      htmlFor="login-verification"
-                      className={styles.fieldLabel}
-                    >
-                      {recovery
-                        ? tx('Código de recuperación', 'Recovery code')
-                        : tx('Código del autenticador', 'Authenticator code')}
-                    </label>
-                    <input
-                      id="login-verification"
-                      key={String(recovery)}
-                      name="verification"
-                      className={styles.inputControl}
-                      placeholder={
-                        recovery
-                          ? tx('Ej. ABC1234567', 'e.g. ABC1234567')
-                          : '000000'
-                      }
-                      autoComplete="one-time-code"
-                      inputMode={recovery ? 'text' : 'numeric'}
-                      pattern={recovery ? '[a-zA-Z0-9]{10}' : '[0-9]{6}'}
-                      maxLength={recovery ? 10 : 6}
-                      aria-invalid={fieldError === 'verification' || undefined}
-                      onChange={() => {
-                        if (fieldError === 'verification') {
-                          setFieldError(null);
-                          setError('');
-                        }
-                      }}
-                      required
-                    />
-                  </>
-                ) : (
-                  <>
-                    <label htmlFor="login-email" className={styles.fieldLabel}>
-                      {tx('Correo electrónico', 'Email address')}
-                    </label>
-                    <input
-                      id="login-email"
-                      type="email"
-                      name="email"
-                      className={styles.inputControl}
-                      value={emailValue}
-                      aria-invalid={fieldError === 'email' || undefined}
-                      onChange={(e) => {
-                        setEmailValue(e.target.value);
-                        if (fieldError === 'email') {
-                          setFieldError(null);
-                          setError('');
-                        }
-                      }}
-                      placeholder={tx('correo@ejemplo.com', 'name@example.com')}
-                      autoComplete="username"
-                      required
-                    />
-                    <label
-                      htmlFor="login-password"
-                      className={styles.fieldLabel}
-                    >
-                      {tx('Contraseña', 'Password')}
-                    </label>
-                    <div className={styles.passwordWrapper}>
+              </p>
+            )}
+            {codes ? (
+              <RecoveryCodesDisplay
+                codes={codes}
+                onDismiss={async () => {
+                  if (onRegisteredUserVerified)
+                    await onRegisteredUserVerified();
+                  else {
+                    setNavigating(true);
+                    router.replace(destination);
+                  }
+                  showDashboardCodes(null);
+                  setCodes(null);
+                }}
+                dismissText={tx('Continuar al panel', 'Continue to dashboard')}
+              />
+            ) : (
+              <form
+                key={challenge ? 'verify' : 'login'}
+                onSubmit={submit}
+                noValidate
+              >
+                <fieldset disabled={busy || !ready} className={styles.fieldset}>
+                  {challenge ? (
+                    <>
+                      {challenge.totp_enrollment && (
+                        <TotpQrCode
+                          secret={challenge.totp_enrollment.secret}
+                          otpauthUri={challenge.totp_enrollment.otpauth_uri}
+                        />
+                      )}
+                      <label
+                        htmlFor="login-verification"
+                        className={styles.fieldLabel}
+                      >
+                        {recovery
+                          ? tx('Código de recuperación', 'Recovery code')
+                          : tx('Código del autenticador', 'Authenticator code')}
+                      </label>
                       <input
-                        id="login-password"
-                        type={showPassword ? 'text' : 'password'}
-                        name="password"
+                        id="login-verification"
+                        key={String(recovery)}
+                        name="verification"
                         className={styles.inputControl}
-                        value={passwordValue}
-                        aria-invalid={fieldError === 'password' || undefined}
-                        onChange={(e) => {
-                          setPasswordValue(e.target.value);
-                          if (fieldError === 'password') {
+                        placeholder={
+                          recovery
+                            ? tx('Ej. ABC1234567', 'e.g. ABC1234567')
+                            : '000000'
+                        }
+                        autoComplete="one-time-code"
+                        inputMode={recovery ? 'text' : 'numeric'}
+                        pattern={recovery ? '[a-zA-Z0-9]{10}' : '[0-9]{6}'}
+                        maxLength={recovery ? 10 : 6}
+                        aria-invalid={
+                          fieldError === 'verification' || undefined
+                        }
+                        onChange={() => {
+                          if (fieldError === 'verification') {
                             setFieldError(null);
                             setError('');
                           }
                         }}
-                        placeholder={tx('Tu contraseña', 'Your password')}
-                        autoComplete="current-password"
-                        maxLength={128}
                         required
                       />
-                      <button
-                        type="button"
-                        className={styles.passwordToggle}
-                        onClick={() => setShowPassword((prev) => !prev)}
-                        aria-label={
-                          showPassword
-                            ? tx('Ocultar clave', 'Hide password')
-                            : tx('Mostrar clave', 'Show password')
-                        }
-                        title={
-                          showPassword
-                            ? tx('Ocultar clave', 'Hide password')
-                            : tx('Mostrar clave', 'Show password')
-                        }
+                    </>
+                  ) : (
+                    <>
+                      <label
+                        htmlFor="login-email"
+                        className={styles.fieldLabel}
                       >
-                        <Icon
-                          name={showPassword ? 'eyeOff' : 'eye'}
-                          size={18}
-                        />
-                      </button>
-                    </div>
-                  </>
-                )}
-                <button type="submit" className={styles.submitButton}>
-                  {busy
-                    ? tx('Enviando…', 'Submitting…')
-                    : challenge
-                      ? tx('Verificar', 'Verify')
-                      : isAdminLogin
-                        ? tx(
-                            'Ingresar al Portal Administrativo',
-                            'Enter Admin Portal',
-                          )
-                        : tx('Iniciar sesión', 'Sign in')}
-                </button>
-                {challenge && !challenge.totp_enrollment && (
-                  <button
-                    type="button"
-                    className={styles.secondaryButton}
-                    onClick={() => {
-                      setRecovery(!recovery);
-                      setError('');
-                      setFieldError(null);
-                    }}
-                  >
-                    {recovery
-                      ? tx('Usar el autenticador', 'Use authenticator app')
-                      : tx(
-                          'Usar un código de recuperación',
-                          'Use a recovery code',
+                        {tx('Correo electrónico', 'Email address')}
+                      </label>
+                      <input
+                        id="login-email"
+                        type="email"
+                        name="email"
+                        className={styles.inputControl}
+                        value={emailValue}
+                        aria-invalid={fieldError === 'email' || undefined}
+                        onChange={(e) => {
+                          setEmailValue(e.target.value);
+                          if (fieldError === 'email') {
+                            setFieldError(null);
+                            setError('');
+                          }
+                        }}
+                        placeholder={tx(
+                          'correo@ejemplo.com',
+                          'name@example.com',
                         )}
+                        autoComplete="username"
+                        required
+                      />
+                      <label
+                        htmlFor="login-password"
+                        className={styles.fieldLabel}
+                      >
+                        {tx('Contraseña', 'Password')}
+                      </label>
+                      <div className={styles.passwordWrapper}>
+                        <input
+                          id="login-password"
+                          type={showPassword ? 'text' : 'password'}
+                          name="password"
+                          className={styles.inputControl}
+                          value={passwordValue}
+                          aria-invalid={fieldError === 'password' || undefined}
+                          onChange={(e) => {
+                            setPasswordValue(e.target.value);
+                            if (fieldError === 'password') {
+                              setFieldError(null);
+                              setError('');
+                            }
+                          }}
+                          placeholder={tx('Tu contraseña', 'Your password')}
+                          autoComplete="current-password"
+                          maxLength={128}
+                          required
+                        />
+                        <button
+                          type="button"
+                          className={styles.passwordToggle}
+                          onClick={() => setShowPassword((prev) => !prev)}
+                          aria-label={
+                            showPassword
+                              ? tx('Ocultar clave', 'Hide password')
+                              : tx('Mostrar clave', 'Show password')
+                          }
+                          title={
+                            showPassword
+                              ? tx('Ocultar clave', 'Hide password')
+                              : tx('Mostrar clave', 'Show password')
+                          }
+                        >
+                          <Icon
+                            name={showPassword ? 'eyeOff' : 'eye'}
+                            size={18}
+                          />
+                        </button>
+                      </div>
+                    </>
+                  )}
+                  <button type="submit" className={styles.submitButton}>
+                    {busy
+                      ? tx('Enviando…', 'Submitting…')
+                      : challenge
+                        ? tx('Verificar', 'Verify')
+                        : isAdminLogin
+                          ? tx(
+                              'Ingresar al Portal Administrativo',
+                              'Enter Admin Portal',
+                            )
+                          : tx('Iniciar sesión', 'Sign in')}
                   </button>
+                  {challenge && !challenge.totp_enrollment && (
+                    <button
+                      type="button"
+                      className={styles.secondaryButton}
+                      onClick={() => {
+                        setRecovery(!recovery);
+                        setError('');
+                        setFieldError(null);
+                      }}
+                    >
+                      {recovery
+                        ? tx('Usar el autenticador', 'Use authenticator app')
+                        : tx(
+                            'Usar un código de recuperación',
+                            'Use a recovery code',
+                          )}
+                    </button>
+                  )}
+                  {challenge && (
+                    <button
+                      type="button"
+                      className={styles.secondaryButton}
+                      onClick={() => {
+                        setChallenge(null);
+                        setRecovery(false);
+                        setError('');
+                        setFieldError(null);
+                      }}
+                    >
+                      {tx('Volver al inicio de sesión', 'Back to sign in')}
+                    </button>
+                  )}
+                </fieldset>
+                {!challenge && !isAdminLogin && (
+                  <p className={styles.registerPrompt}>
+                    {tx('¿Aún no tienes cuenta?', "Don't have an account yet?")}{' '}
+                    <Link href="/registro">
+                      {tx('Abrir cuenta de práctica', 'Open practice account')}
+                    </Link>
+                  </p>
                 )}
-                {challenge && (
-                  <button
-                    type="button"
-                    className={styles.secondaryButton}
-                    onClick={() => {
-                      setChallenge(null);
-                      setRecovery(false);
-                      setError('');
-                      setFieldError(null);
-                    }}
-                  >
-                    {tx('Volver al inicio de sesión', 'Back to sign in')}
-                  </button>
-                )}
-              </fieldset>
-              {!challenge && !isAdminLogin && (
-                <p className={styles.registerPrompt}>
-                  {tx('¿Aún no tienes cuenta?', "Don't have an account yet?")}{' '}
-                  <Link href="/registro">
-                    {tx('Abrir cuenta de práctica', 'Open practice account')}
-                  </Link>
-                </p>
-              )}
-            </form>
-          )}
-        </section>
+              </form>
+            )}
+          </section>
+        )}
       </main>
     </div>
   );

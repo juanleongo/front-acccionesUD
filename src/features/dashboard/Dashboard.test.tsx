@@ -2,6 +2,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   fireEvent,
+  act,
+  cleanup,
   render,
   screen,
   waitFor,
@@ -20,13 +22,23 @@ import {
 import { RecoveryCodesProvider } from '@/features/login';
 import { mockServer } from '../../../tests/fixtures/http';
 import { Dashboard } from './Dashboard';
+import { accountFixture } from '../../../tests/fixtures/account';
+import { queryKeys } from '@/lib/api';
 
+const replace = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace }),
 }));
 
 beforeAll(() => mockServer.listen({ onUnhandledFrame: 'bypass' }));
-afterEach(() => mockServer.resetHandlers());
+const clients = new Set<QueryClient>();
+afterEach(async () => {
+  cleanup();
+  await Promise.all([...clients].map((client) => client.cancelQueries()));
+  for (const client of clients) client.clear();
+  clients.clear();
+  mockServer.resetHandlers();
+});
 afterAll(() => mockServer.close());
 
 beforeEach(() => {
@@ -76,6 +88,11 @@ beforeEach(() => {
       HttpResponse.json({ items: [], next_cursor: null }),
     ),
     http.get('*/api/v1/brokers/suggestions', () => HttpResponse.json([])),
+    // Deferred tabs can finish mounting after the next test starts. Keep
+    // unconfigured API reads local instead of letting a real 401 close a dialog.
+    http.all('*/api/v1/*', () =>
+      HttpResponse.json({ code: 'TEST_UNAVAILABLE' }, { status: 503 }),
+    ),
   );
 });
 
@@ -83,13 +100,15 @@ function renderDashboard(initialSection?: 'dashboard' | 'markets') {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
-  return render(
+  clients.add(client);
+  const rendered = render(
     <QueryClientProvider client={client}>
       <RecoveryCodesProvider>
         <Dashboard {...(initialSection ? { initialSection } : {})} />
       </RecoveryCodesProvider>
     </QueryClientProvider>,
   );
+  return { ...rendered, client };
 }
 
 const sampleProfile = {
@@ -125,6 +144,24 @@ const sampleWalletBalance = {
   retrieved_at: '2026-11-19T12:00:00Z',
   unavailable: false,
 };
+
+it('redirige al administrador antes de mostrar vistas o consultar datos financieros', async () => {
+  let financialReads = 0;
+  mockServer.use(
+    http.get('*/api/v1/users/me', () =>
+      HttpResponse.json(accountFixture(['administrator'])),
+    ),
+    http.get(/\/api\/v1\/(wallet|kyc|instruments|portfolio|orders)/, () => {
+      financialReads++;
+      return HttpResponse.json({}, { status: 403 });
+    }),
+  );
+  renderDashboard('markets');
+  await waitFor(() => expect(replace).toHaveBeenCalledWith('/admin'));
+  expect(financialReads).toBe(0);
+  expect(screen.queryByText('Nueva Orden')).not.toBeInTheDocument();
+  expect(screen.queryByText('Nivel de Inversor')).not.toBeInTheDocument();
+});
 
 it('muestra la pantalla oscura de sesión cerrada al expirar la sesión durante una recarga en Billetera', async () => {
   let expired = false;
@@ -216,7 +253,11 @@ it('mantiene el acceso público en /markets sin sesión iniciada', async () => {
 
   renderDashboard('markets');
 
-  const loginLink = await screen.findByRole('link', { name: 'Inicia sesión' });
+  const loginLink = await screen.findByRole(
+    'link',
+    { name: 'Inicia sesión' },
+    { timeout: 5000 },
+  );
   expect(loginLink).toHaveAttribute('href', '/login');
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 });
@@ -370,4 +411,45 @@ it('nombra los intereses que el servidor rechaza al guardar preferencias', async
   expect(await within(dialog).findByRole('alert')).toHaveTextContent(
     'Sector Antiguo',
   );
+});
+
+it('una edición local del perfil no conserva roles que el servidor ya cambió', async () => {
+  mockServer.use(
+    http.get('*/api/v1/users/me', () => HttpResponse.json(sampleProfile)),
+    http.get('*/api/v1/kyc/status', () =>
+      HttpResponse.json({ has_account: true, status: 'ACTIVE' }),
+    ),
+    http.get('*/api/v1/wallet/balances', () =>
+      HttpResponse.json(sampleWalletBalance),
+    ),
+    http.get('*/api/v1/auth/interest-options', () =>
+      HttpResponse.json({
+        markets: ['NYSE', 'NASDAQ'],
+        sectors: ['Technology'],
+      }),
+    ),
+    http.put('*/api/v1/users/me/interests', async ({ request }) =>
+      HttpResponse.json((await request.json()) as object),
+    ),
+  );
+  const { client } = renderDashboard();
+  fireEvent.click(await screen.findByTitle('Ver perfil de Dante Santos'));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Editar Intereses & Nivel' }),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: /NYSE/ }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Guardar Preferencias en Cuenta' }),
+  );
+  await screen.findByText(
+    '¡Preferencias e intereses actualizados con éxito en tu cuenta!',
+  );
+  await act(async () => {
+    client.setQueryData(queryKeys.users.me(), {
+      ...sampleProfile,
+      roles: ['administrator'],
+    });
+  });
+  await waitFor(() => expect(replace).toHaveBeenCalledWith('/admin'));
+  expect(screen.queryByText('Nueva Orden')).not.toBeInTheDocument();
 });

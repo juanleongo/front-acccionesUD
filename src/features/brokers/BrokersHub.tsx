@@ -463,6 +463,20 @@ export function BrokersHub({
         )}
         {role === 'investor' && activeTab === 'history' && (
           <div className={styles.card}>
+            <header>
+              <h2 className={styles.controlTitle}>
+                {tx(
+                  'Tu historial con comisionistas',
+                  'Your broker relationship history',
+                )}
+              </h2>
+              <p className={styles.controlHint}>
+                {tx(
+                  'Consulta tus solicitudes de asesoría y vínculos anteriores o actuales: con quién te vinculaste, cuándo lo solicitaste y si fue aceptado, rechazado o finalizado. No es el historial de compras de acciones.',
+                  'Review advisory requests and past or current relationships: the broker, request date and whether it was accepted, declined or ended. This is separate from your stock trading history.',
+                )}
+              </p>
+            </header>
             <HistoryFilters
               states={Object.fromEntries(
                 Object.keys(linkStatusLabels).map((status) => [

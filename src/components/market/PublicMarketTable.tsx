@@ -10,11 +10,12 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { useLocale } from '@/lib/i18n';
 import { formatDecimalNumber, formatPercent } from '@/lib/formatters';
 import {
-  getPublicMarketPage,
+  getMarketExplorerPage,
   type PublicMarketAsset,
 } from '@/lib/market-explorer';
 import styles from './public-market-table.module.css';
 
+/** Dashboard-only authenticated explorer. */
 export function PublicMarketTable({
   exchange = '',
   onSelect,
@@ -29,9 +30,9 @@ export function PublicMarketTable({
   const [selectedExchange, setExchange] = useState(exchange);
   const [page, setPage] = useState(1);
   const query = useQuery({
-    queryKey: ['public-market-explorer', q, selectedExchange, page],
+    queryKey: ['market-explorer', q, selectedExchange, page],
     queryFn: ({ signal }) =>
-      getPublicMarketPage(q, selectedExchange, page, signal),
+      getMarketExplorerPage(q, selectedExchange, page, signal),
     staleTime: 30_000,
     refetchInterval: 30_000,
     refetchOnWindowFocus: 'always',
@@ -45,14 +46,6 @@ export function PublicMarketTable({
     !exchanges.some((market) => market.code === selectedExchange)
       ? [...exchanges, { code: selectedExchange, name: selectedExchange }]
       : exchanges;
-  const checkedAt = data
-    ? new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'es-CO', {
-        timeZone: 'America/New_York',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      }).format(new Date(data.retrieved_at))
-    : '';
   const pages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
   return (
     <div className={styles.panel} aria-busy={query.isFetching}>
@@ -184,21 +177,6 @@ export function PublicMarketTable({
       ) : (
         data && (
           <>
-            <div className={styles.syncBar} role="status" aria-live="off">
-              <span className={styles.syncLabel}>
-                <span className={styles.sessionDot} />
-                {query.isFetching
-                  ? tx('Consultando el mercado…', 'Checking market data…')
-                  : tx(
-                      'Consulta automática cada 30 s',
-                      'Automatic check every 30 s',
-                    )}
-              </span>
-              <span>
-                {tx('Última consulta', 'Last checked')} ·{' '}
-                <time dateTime={data.retrieved_at}>{checkedAt} ET</time>
-              </span>
-            </div>
             {query.isError && (
               <div className={styles.notice} data-tone="warning" role="status">
                 <Icon name="info" size={20} />
@@ -213,25 +191,6 @@ export function PublicMarketTable({
                     {tx(
                       'Conservamos la última información recibida y su hora de cotización. Reintenta en unos instantes.',
                       'The last received data and quote timestamps are retained. Try again shortly.',
-                    )}
-                  </p>
-                </div>
-              </div>
-            )}
-            {data.market_open === false && !query.isError && (
-              <div className={styles.notice} data-tone="neutral">
-                <Icon name="moon" size={20} />
-                <div>
-                  <strong>
-                    {tx(
-                      'Mercado cerrado · última cotización disponible',
-                      'Market closed · latest available quote',
-                    )}
-                  </strong>
-                  <p>
-                    {tx(
-                      'Seguimos consultando cada 30 segundos. La fecha del precio cambia cuando el proveedor entrega una nueva cotización.',
-                      'We keep checking every 30 seconds. The quote timestamp changes when the provider delivers a new quote.',
                     )}
                   </p>
                 </div>
@@ -417,9 +376,7 @@ export function PublicMarketTable({
               </button>
               {pages > 1 && (
                 <div className={styles.pagePicker}>
-                  <label htmlFor={`${id}-page`}>
-                    {tx('Lote', 'Batch')}
-                  </label>
+                  <label htmlFor={`${id}-page`}>{tx('Lote', 'Batch')}</label>
                   <CustomSelect
                     id={`${id}-page`}
                     compact
@@ -445,15 +402,6 @@ export function PublicMarketTable({
               >
                 {tx('Siguiente', 'Next')}
               </button>
-            </div>
-            <div className={styles.coverageNote}>
-              <Icon name="shield" size={18} />
-              <p>
-                {tx(
-                  'Precios en USD. La cobertura y los retrasos dependen del feed contratado con Alpaca; la hora de cada cotización se muestra en ET.',
-                  'Prices in USD. Coverage and delays depend on the Alpaca feed subscription; each quote timestamp is shown in ET.',
-                )}
-              </p>
             </div>
           </>
         )

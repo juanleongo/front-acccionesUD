@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { accountFixture } from '../fixtures/account';
 
 for (const locale of ['es', 'en'] as const) {
   test(`administración M07 consulta datos y revisa operaciones sin aplicarlas (${locale})`, async ({
@@ -32,6 +33,9 @@ for (const locale of ['es', 'en'] as const) {
       trading_halts: [],
     };
     let writes = 0;
+    await page.route('**/api/v1/users/me', (route) =>
+      route.fulfill({ json: accountFixture(['administrator']) }),
+    );
     await page.addInitScript((value) => {
       localStorage.setItem('acciones_ud_locale', value);
       localStorage.setItem('acciones_ud_theme', 'light');
@@ -64,6 +68,13 @@ for (const locale of ['es', 'en'] as const) {
               value: 12,
               unit: 'users',
               definition: 'kpi-v1.registered_users',
+            },
+            users_by_type: {
+              value: 14,
+              unit: 'users',
+              definition: 'kpi-v1.users_by_type',
+              by_level: { beginner: 8, experienced: 6 },
+              by_broker: { without_broker: 14 },
             },
             traded_volume_usd: {
               value: '5000.25',
@@ -125,6 +136,52 @@ for (const locale of ['es', 'en'] as const) {
     await expect(
       page.getByText('$5,000.25 USD', { exact: true }),
     ).toBeVisible();
+    const breakdowns = page.getByRole('button', {
+      name: locale === 'es' ? 'Ver desglose' : 'View breakdown',
+      exact: true,
+    });
+    await expect(breakdowns).toHaveCount(3);
+    for (let index = 0; index < 3; index++) {
+      await breakdowns.nth(index).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+      if (index === 1) {
+        await expect(
+          dialog.getByRole('rowheader', {
+            name: locale === 'es' ? /Principiante/ : /Beginner/,
+          }),
+        ).toBeVisible();
+        await expect(
+          dialog.getByRole('rowheader', {
+            name: locale === 'es' ? /Sin comisionista/ : /Without a broker/,
+          }),
+        ).toBeVisible();
+      } else {
+        await expect(
+          dialog.getByText(
+            locale === 'es'
+              ? /El servidor no proporciona categorías/
+              : /The server does not provide additional categories/,
+          ),
+        ).toBeVisible();
+      }
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(breakdowns.nth(index)).toBeFocused();
+    }
+    await expect(page.locator('main')).not.toContainText('by_level');
+    for (const width of [320, 390, 1440, 2560]) {
+      await page.setViewportSize({ width, height: 1000 });
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+    }
+    await page.locator('main').screenshot({
+      path: testInfo.outputPath('kpi-breakdowns.png'),
+      animations: 'disabled',
+    });
     const tabs =
       locale === 'es'
         ? [

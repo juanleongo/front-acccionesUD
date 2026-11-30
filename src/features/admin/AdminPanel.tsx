@@ -1,11 +1,25 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { SessionClosedOverlay } from '@/components/ui/SessionClosedOverlay';
-import { ApiError, subscribeSessionExpired } from '@/lib/api';
+import {
+  ApiError,
+  subscribeSessionExpired,
+  queryKeys,
+  QUERY_STALE_TIMES,
+} from '@/lib/api';
+import {
+  getCurrentUser,
+  logoutCurrentSession,
+  type UserProfile,
+} from '@/lib/api/session-account';
+import { AccountProfilePanel } from '@/features/dashboard/client';
+import { accountHome, hasInvestmentWorkspace } from '@/lib/workspace-access';
 import { formatPersonName } from '@/lib/format-person-name';
 import { useLocale } from '@/lib/i18n';
 import { toggleDocumentTheme } from '@/lib/theme';
@@ -43,6 +57,24 @@ import styles from './admin.module.css';
 const RealKpis = dynamic(() =>
   import('./operations/FinanceOperations').then((module) => module.RealKpis),
 );
+const PersonalNotifications = dynamic(
+  () =>
+    import('@/features/notifications').then(
+      (module) => module.NotificationsPanel,
+    ),
+  {
+    loading: () => <AdminLoading />,
+  },
+);
+
+function AdminLoading() {
+  const { tx } = useLocale();
+  return (
+    <LoadingState
+      label={tx('Abriendo administración…', 'Opening administration…')}
+    />
+  );
+}
 const CommissionOperations = dynamic(() =>
   import('./operations/FinanceOperations').then(
     (module) => module.CommissionOperations,
@@ -89,6 +121,73 @@ interface AuditState {
 
 export function AdminPanel() {
   const { tx } = useLocale();
+  const router = useRouter();
+  const client = useQueryClient();
+  const account = useQuery({
+    queryKey: queryKeys.users.me(),
+    queryFn: ({ signal }) => getCurrentUser(signal),
+    staleTime: QUERY_STALE_TIMES.session,
+    retry: false,
+  });
+  const allowed = Boolean(account.data?.roles.includes('administrator'));
+  useEffect(() => {
+    if (account.data && !allowed)
+      router.replace(accountHome(account.data.roles));
+  }, [account.data, allowed, router]);
+  if (
+    account.error instanceof ApiError &&
+    account.error.metadata.status === 401
+  )
+    return <SessionClosedOverlay onBeforeNavigate={() => client.clear()} />;
+  if (account.isError && !account.data)
+    return (
+      <section className={styles.contentArea} role="alert">
+        <p>
+          {tx(
+            'No pudimos verificar el acceso administrativo.',
+            'Could not verify administrative access.',
+          )}
+        </p>
+        <button
+          type="button"
+          className={styles.btnSecondary}
+          onClick={() => void account.refetch()}
+        >
+          {tx('Reintentar', 'Retry')}
+        </button>
+      </section>
+    );
+  if (!account.data || !allowed) return <AdminLoading />;
+  return <AdminWorkspace key={account.data.user_id} user={account.data} />;
+}
+
+function AdminWorkspace({ user }: { user: UserProfile }) {
+  const { tx } = useLocale();
+  const router = useRouter();
+  const client = useQueryClient();
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
+  const logoutLock = useRef(false);
+  async function handleLogout() {
+    if (logoutLock.current) return;
+    logoutLock.current = true;
+    setLoggingOut(true);
+    setLogoutError('');
+    try {
+      await logoutCurrentSession();
+      client.clear();
+      router.replace('/login');
+    } catch {
+      setLogoutError(
+        tx(
+          'No pudimos cerrar la sesión. Vuelve a intentarlo.',
+          'Could not sign out. Try again.',
+        ),
+      );
+      logoutLock.current = false;
+      setLoggingOut(false);
+    }
+  }
   const [marketLoadedFor, setMarketLoadedFor] = useState<string | null>(null);
   const [marketError, setMarketError] = useState(false);
   const [auditError, setAuditError] = useState(false);
@@ -127,7 +226,7 @@ export function AdminPanel() {
 
   useEffect(() => {
     const unsubscribe = subscribeSessionExpired((path) => {
-      if (path.startsWith('/api/v1/admin')) {
+      if (path.startsWith('/api/v1/')) {
         setSessionClosed(true);
       }
     });
@@ -566,12 +665,19 @@ export function AdminPanel() {
   const auditLoading = auditState.loadedForFilter !== auditFilterAction;
 
   if (sessionClosed) {
-    return <SessionClosedOverlay />;
+    return <SessionClosedOverlay onBeforeNavigate={() => client.clear()} />;
   }
 
   return (
     <div className={styles.container}>
-      <AdminHeader onToggleTheme={toggleDocumentTheme} />
+      <AdminHeader
+        onToggleTheme={toggleDocumentTheme}
+        canOpenInvestments={hasInvestmentWorkspace(user.roles)}
+        onOpenProfile={() => setActiveTab('profile')}
+        onOpenNotifications={() => setActiveTab('activity')}
+        onLogout={() => void handleLogout()}
+        loggingOut={loggingOut}
+      />
 
       <div className={styles.mainLayout}>
         <AdminSidebar
@@ -581,6 +687,32 @@ export function AdminPanel() {
         />
 
         <main className={styles.contentArea}>
+          {logoutError && activeTab !== 'profile' && (
+            <p role="alert" className={styles.alertError}>
+              {logoutError}
+            </p>
+          )}
+          {activeTab === 'profile' && (
+            <AccountProfilePanel
+              key={user.user_id}
+              user={user}
+              onSaved={(profile) =>
+                client.setQueryData(queryKeys.users.me(), {
+                  ...user,
+                  ...profile,
+                })
+              }
+              onLogout={() => void handleLogout()}
+              loggingOut={loggingOut}
+              error={logoutError}
+            />
+          )}
+          {activeTab === 'activity' && (
+            <PersonalNotifications
+              userId={user.user_id}
+              audience="administration"
+            />
+          )}
           {successMsg && (
             <div className={styles.alertSuccess} role="status">
               <div className={styles.alertBody}>
@@ -693,7 +825,12 @@ export function AdminPanel() {
             !directoryError && (
               <AdminNotificationsSection
                 users={users}
-                onSent={(message) => showNotification(message)}
+                onSent={() => {
+                  // The section presents per-channel results, including partial failures.
+                  // Avoid duplicating them as a global green success notification.
+                  setSuccessMsg('');
+                  setErrorMsg('');
+                }}
               />
             )}
 

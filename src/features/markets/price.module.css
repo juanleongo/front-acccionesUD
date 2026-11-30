@@ -177,7 +177,8 @@
 .pageCount {
   color: var(--color-text-subtle);
   white-space: nowrap;
-}.plot {
+}
+.plot {
   min-height: 16rem;
   padding: 0.75rem clamp(0.35rem, 1vw, 1rem);
 }

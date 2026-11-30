@@ -251,6 +251,17 @@ export function AuditOperations() {
                 <Evidence
                   title={tx('Ver detalle', 'View details')}
                   value={row.details}
+                  context={{
+                    source: row.source,
+                    action: row.action,
+                    occurred_at: row.occurred_at,
+                    actor_type: row.actor_type,
+                    actor_id: row.actor_id,
+                    entity_type: row.entity_type,
+                    entity_id: row.entity_id,
+                    from_state: row.from_state,
+                    to_state: row.to_state,
+                  }}
                 />
               ),
             },

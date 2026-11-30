@@ -56,6 +56,44 @@ export function RealKpis() {
     revenue_by_source: ['Ingresos por fuente', 'Revenue by source'],
     users_by_type: ['Inversionistas por perfil', 'Investors by profile'],
   };
+  const descriptions: Record<string, [string, string]> = {
+    registered_users: [
+      'Total de cuentas registradas en el sistema.',
+      'Total accounts registered in the system.',
+    ],
+    new_registrations: [
+      'Cuentas creadas durante el período seleccionado, agrupadas según los datos disponibles.',
+      'Accounts created in the selected period, grouped by available profile data.',
+    ],
+    active_users: [
+      'Cuentas activas según el criterio de actividad del servidor.',
+      'Active accounts according to the server activity criteria.',
+    ],
+    traded_volume_usd: [
+      'Valor negociado en las ejecuciones del período, en USD.',
+      'Traded value of executions in the period, in USD.',
+    ],
+    executions_count: [
+      'Operaciones ejecutadas durante el período seleccionado.',
+      'Orders filled during the selected period.',
+    ],
+    platform_commissions_usd: [
+      'Participación de la plataforma en las comisiones calculables del período.',
+      'Platform share of calculable commissions in the period.',
+    ],
+    active_subscriptions: [
+      'Suscripciones activas registradas por el servidor.',
+      'Active subscriptions recorded by the server.',
+    ],
+    revenue_by_source: [
+      'Ingresos por comisiones y suscripciones. Una cifra parcial puede excluir operaciones sin tarifa histórica.',
+      'Commission and subscription revenue. A partial figure may exclude orders without historical fees.',
+    ],
+    users_by_type: [
+      'Inversionistas agrupados por experiencia y vínculo con un comisionista.',
+      'Investors grouped by experience and broker relationship.',
+    ],
+  };
   return (
     <Panel
       title={tx('Indicadores de actividad', 'Activity indicators')}
@@ -96,7 +134,7 @@ export function RealKpis() {
               </span>
             )}
           </p>
-          <div className={styles.grid}>
+          <div className={styles.metricsGrid}>
             {Object.entries(query.data.metrics).map(([key, metric]) => (
               <article className={styles.metric} key={key}>
                 <span className={styles.hint}>
@@ -105,7 +143,9 @@ export function RealKpis() {
                 <strong>
                   {metric.unit === 'USD'
                     ? moneyValue(metric.value)
-                    : new Intl.NumberFormat().format(Number(metric.value))}
+                    : new Intl.NumberFormat(
+                        locale === 'en' ? 'en-US' : 'es-CO',
+                      ).format(Number(metric.value))}
                 </strong>
                 {metric.complete === false && (
                   <span className={styles.badge}>
@@ -114,6 +154,15 @@ export function RealKpis() {
                 )}
                 <Evidence
                   title={tx('Ver desglose', 'View breakdown')}
+                  description={
+                    descriptions[key]
+                      ? tx(...descriptions[key])
+                      : tx(
+                          'Detalle del indicador seleccionado.',
+                          'Details of the selected indicator.',
+                        )
+                  }
+                  unit={metric.unit}
                   value={Object.fromEntries(
                     Object.entries(metric).filter(
                       ([name]) =>

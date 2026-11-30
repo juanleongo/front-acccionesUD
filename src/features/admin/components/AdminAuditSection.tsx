@@ -6,6 +6,8 @@ import { formatMarketDateTime } from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
 import type { AuditEntry, ManagedUserItem } from '../admin-api';
 import { formatActionLabel } from '../admin-labels';
+import { AdminDetailsButton } from './AdminDetailsDialog';
+import { adminDetailLabel } from './admin-detail-format';
 import styles from '../admin.module.css';
 
 export interface AdminAuditSectionProps {
@@ -132,19 +134,39 @@ export function AdminAuditSection({
                   <td data-label={tx('Responsable', 'Actor')}>
                     <span>
                       {users.find((user) => user.userId === entry.actor_user_id)
-                        ?.fullName ?? tx('Administrador', 'Administrator')}
+                        ?.fullName ??
+                        tx('Nombre no disponible', 'Name unavailable')}
                     </span>
                   </td>
                   <td data-label={tx('Objetivo', 'Target')}>
-                    <strong>{entry.target_type}:</strong>{' '}
+                    <strong>
+                      {adminDetailLabel(entry.target_type, locale)}:
+                    </strong>{' '}
                     <code className={styles.codeTag}>
                       {entry.target_id.slice(0, 12)}…
                     </code>
                   </td>
                   <td data-label={tx('Detalles', 'Details')}>
-                    <code className={styles.payloadCode}>
-                      {JSON.stringify(entry.payload)}
-                    </code>
+                    <AdminDetailsButton
+                      title={tx('Ver detalle', 'View details')}
+                      description={tx(
+                        'Información completa del evento de auditoría.',
+                        'Full audit event information.',
+                      )}
+                      value={entry.payload}
+                      context={{
+                        action: entry.action,
+                        occurred_at: entry.occurred_at,
+                        id: entry.id,
+                        actor_name:
+                          users.find(
+                            (user) => user.userId === entry.actor_user_id,
+                          )?.fullName ?? null,
+                        actor_user_id: entry.actor_user_id,
+                        target_type: entry.target_type,
+                        target_id: entry.target_id,
+                      }}
+                    />
                   </td>
                 </tr>
               ))}

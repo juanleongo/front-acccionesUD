@@ -10,6 +10,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { setAppLocale } from '@/lib/i18n';
 import { applyTheme } from '@/lib/theme';
 import { MarketExplorer } from './MarketExplorer';
+import { browserHttp } from '@/lib/api/client';
+vi.mock('@/lib/api/client', () => ({ browserHttp: { request: vi.fn() } }));
 
 afterEach(() => {
   vi.useRealTimers();
@@ -42,6 +44,7 @@ it('embeds the official U.S. screener with search tools and sends stock links th
   fireEvent.load(frame);
   expect(screen.queryByText('Cargando mercados…')).not.toBeInTheDocument();
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  expect(browserHttp.request).not.toHaveBeenCalled();
 });
 
 it('updates the external document when language or the current-tab theme changes', async () => {

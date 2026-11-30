@@ -166,25 +166,6 @@ export function MarketExplorer() {
               {tx('Buscar y analizar', 'Search and analyze')}
             </button>
           </div>
-          <p className={styles.hint}>
-            {view === 'chart'
-              ? tx(
-                  'Pulsa el símbolo en la parte superior del gráfico para buscar una empresa o acción.',
-                  'Select the symbol at the top of the chart to search for a company or stock.',
-                )
-              : tx(
-                  'Usa «Filtros» para explorar por bolsa, sector y otras características.',
-                  'Use Filters to explore by exchange, sector and other criteria.',
-                )}
-            {view === 'screener' && (
-              <span className={styles.mobileHint}>
-                {tx(
-                  'Desliza la tabla para consultar precios y más columnas.',
-                  'Swipe the table to see prices and more columns.',
-                )}
-              </span>
-            )}
-          </p>
         </div>
         <div
           ref={host}
@@ -205,12 +186,10 @@ export function MarketExplorer() {
             />
           ) : (
             <div className={styles.feedback}>
-              <p>
-                {tx(
-                  'Explora las acciones del mercado estadounidense.',
-                  'Explore U.S. stock markets.',
-                )}
-              </p>
+              <LoadingState
+                mode="compact"
+                label={tx('Cargando mercados…', 'Loading markets…')}
+              />
             </div>
           )}
         </div>
@@ -245,13 +224,6 @@ export function MarketExplorer() {
           </button>
         </div>
         <footer className={landing.marketNote}>
-          <span className={landing.marketNoteText}>
-            <Icon name="info" size={16} />
-            {tx(
-              'Cotizaciones con demora según la bolsa. Consulta la información del proveedor antes de operar.',
-              'Quotes may be delayed depending on the exchange. Check provider information before trading.',
-            )}
-          </span>
           <Link href="/login" className={landing.liveMarketsLink}>
             {tx('Operar en Acciones UD →', 'Trade on Acciones UD →')}
           </Link>

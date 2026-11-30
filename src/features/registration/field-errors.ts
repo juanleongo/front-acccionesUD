@@ -34,10 +34,7 @@ export function normalizeFieldPath(path: string): string {
  * Explains what to fix. The backend names the field but never echoes the
  * submitted value, so this message is derived from the field alone.
  */
-export function registrationFieldMessage(
-  name: string,
-  locale: Locale,
-): string {
+export function registrationFieldMessage(name: string, locale: Locale): string {
   switch (name) {
     case 'first_names':
       return t(locale, 'Ingresa tus nombres.', 'Enter your first name(s).');
@@ -68,7 +65,11 @@ export function registrationFieldMessage(
         'Password must be at least 8 characters long, including letters and numbers.',
       );
     case 'firm_name':
-      return t(locale, 'Ingresa el nombre de tu firma.', 'Enter your firm name.');
+      return t(
+        locale,
+        'Ingresa el nombre de tu firma.',
+        'Enter your firm name.',
+      );
     case 'license_number':
       return t(
         locale,

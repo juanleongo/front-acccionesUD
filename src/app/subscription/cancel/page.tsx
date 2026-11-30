@@ -1,10 +1,4 @@
-import Link from 'next/link';
-import { PremiumPanel } from '@/features/premium';
+import { SubscriptionReturnPage } from '@/features/premium';
 export default function SubscriptionReturn() {
-  return (
-    <main style={{ padding: '1rem' }}>
-      <Link href="/dashboard">Dashboard</Link>
-      <PremiumPanel returnStatus="cancel" />
-    </main>
-  );
+  return <SubscriptionReturnPage status="cancel" />;
 }

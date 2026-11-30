@@ -1,8 +1,19 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
+import { Icon } from '@/components/ui/Icon';
+import { LoadingState } from '@/components/ui/LoadingState';
+import {
+  PremiumSubscription,
+  PremiumPlans,
+  PremiumPayments,
+} from './PremiumBilling';
+import { PremiumBadge, PremiumDialog, PremiumMoney } from './PremiumUi';
+import { premiumErrorMessage } from './premium-errors';
 import { useLocale } from '@/lib/i18n';
+import { isAdministrationOnly } from '@/lib/workspace-access';
 import * as api from './premium-api';
 import { PremiumTools } from './PremiumTools';
 import styles from './premium.module.css';
@@ -12,7 +23,8 @@ export function PremiumPanel({
 }: {
   returnStatus?: 'success' | 'cancel';
 }) {
-  const { tx, locale } = useLocale();
+  const { tx } = useLocale();
+  const router = useRouter();
   const client = useQueryClient();
   const lock = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -42,13 +54,18 @@ export function PremiumPanel({
     retry: false,
     refetchInterval: (query) =>
       returnStatus === 'success' &&
+      !isAdministrationOnly(query.state.data?.roles ?? []) &&
       !query.state.data?.is_premium &&
       query.state.dataUpdateCount < 12
         ? 5000
         : false,
   });
   const uid = user.data?.user_id;
+  const administrationOnly = isAdministrationOnly(user.data?.roles ?? []);
   const investor = Boolean(user.data?.roles.includes('investor'));
+  useEffect(() => {
+    if (administrationOnly) router.replace('/admin');
+  }, [administrationOnly, router]);
   const plans = useQuery({
     queryKey: ['premium', uid, 'plans'],
     queryFn: ({ signal }) =>
@@ -124,19 +141,45 @@ export function PremiumPanel({
       : code === 'annual'
         ? tx('Anual', 'Annual')
         : code;
-  const date = (value: string | null | undefined) =>
-    value ? new Date(value).toLocaleString(locale) : '—';
-  const statusName = (status: string) =>
-    ({
-      active: tx('Activa', 'Active'),
-      trialing: tx('En prueba', 'Trialing'),
-      past_due: tx('Pago pendiente', 'Past due'),
-      pending_checkout: tx('Pago por completar', 'Checkout pending'),
-      canceled: tx('Cancelada', 'Canceled'),
-      unpaid: tx('Sin pagar', 'Unpaid'),
-      incomplete: tx('Incompleta', 'Incomplete'),
-      incomplete_expired: tx('Expirada', 'Expired'),
-    })[status] ?? status;
+  async function refreshStatus() {
+    if (lock.current) return;
+    lock.current = true;
+    setRefreshing(true);
+    setError('');
+    setNotice('');
+    try {
+      // Query invalidation normally swallows refetch errors. Wait for every
+      // active request and require successful responses before confirming it.
+      const queries = client.getQueryCache().findAll({
+        type: 'active',
+        predicate: ({ queryKey }) =>
+          queryKey[0] === 'premium' || queryKey[0] === 'users',
+      });
+      const results = await Promise.allSettled(
+        queries.map(({ queryKey }) =>
+          client.invalidateQueries(
+            { queryKey, exact: true, refetchType: 'active' },
+            { throwOnError: true },
+          ),
+        ),
+      );
+      const failed = results.find((result) => result.status === 'rejected');
+      if (failed?.status === 'rejected') throw failed.reason;
+      setNotice(
+        tx('Estado consultado correctamente.', 'Status checked successfully.'),
+      );
+    } catch {
+      setError(
+        tx(
+          'No se pudo actualizar el estado. Inténtalo de nuevo.',
+          'Could not refresh the status. Please try again.',
+        ),
+      );
+    } finally {
+      setRefreshing(false);
+      lock.current = false;
+    }
+  }
   async function execute() {
     if (lock.current) return;
     lock.current = true;
@@ -163,414 +206,313 @@ export function PremiumPanel({
       await client.invalidateQueries({ queryKey: ['premium'] });
       await client.invalidateQueries({ queryKey: ['users'] });
     } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : tx(
-              'No se pudo completar la operación.',
-              'Could not complete the operation.',
-            ),
-      );
+      setError(premiumErrorMessage(e, tx));
     } finally {
       setBusy(false);
       lock.current = false;
     }
   }
-  async function refreshStatus() {
-    if (refreshing) return;
-    setRefreshing(true);
-    setError('');
-    setNotice('');
-    try {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ['premium'] }),
-        client.invalidateQueries({ queryKey: ['users'] }),
-      ]);
-      setNotice(tx('Estado actualizado.', 'Status refreshed.'));
-    } catch {
-      setError(
-        tx(
-          'No se pudo actualizar el estado. Inténtalo de nuevo.',
-          'Could not refresh the status. Please try again.',
-        ),
-      );
-    } finally {
-      setRefreshing(false);
-    }
-  }
-  function closeConfirm() {
-    setConfirm(null);
-    setConsent(false);
-    setError('');
+
+  const selected = plans.data?.find((plan) => plan.code === selectedPlan);
+  if (user.isPending || administrationOnly) {
+    return (
+      <LoadingState
+        label={
+          administrationOnly
+            ? tx('Abriendo administración…', 'Opening administration…')
+            : tx('Consultando tu cuenta…', 'Loading your account…')
+        }
+      />
+    );
   }
   return (
     <section className={styles.container} aria-label="Premium">
-      <div className={styles.card}>
-        <div className={styles.row}>
-          <h2 className={styles.title}>
-            {tx('Mi cuenta Premium', 'My Premium account')}
-          </h2>
-          {user.data && (
-            <span className={styles.badge}>
-              {user.data.is_premium
-                ? 'Premium'
-                : tx('Cuenta estándar', 'Standard account')}
+      <header className={styles.hero}>
+        <div className={styles.heading}>
+          <span className={styles.iconTile}>
+            <Icon name="star" size={26} />
+          </span>
+          <div className={styles.headingText}>
+            <span className={styles.eyebrow}>
+              {tx('TU ESPACIO PREMIUM', 'YOUR PREMIUM WORKSPACE')}
             </span>
-          )}
+            <h2 className={styles.heroTitle}>
+              <span>{tx('Mi cuenta', 'My')}</span>{' '}
+              <em>{tx('Premium', 'Premium account')}</em>
+            </h2>
+            <p className={styles.note}>
+              {tx(
+                'Organiza tus ideas, sigue tus acciones y gestiona tu suscripción.',
+                'Organize your ideas, follow stocks and manage your subscription.',
+              )}
+            </p>
+          </div>
         </div>
-        <p className={styles.note}>
-          {tx(
-            'Gestiona tu suscripción, tus listas de seguimiento y alertas de precio. Los pagos se procesan en Stripe sandbox.',
-            'Manage your subscription, watchlists and price alerts. Payments use Stripe sandbox.',
+        <div className={styles.heroActions}>
+          {user.data && (
+            <PremiumBadge
+              status={user.data.is_premium ? 'premium' : 'standard'}
+            />
           )}
-        </p>
-        {returnStatus && (
-          <p className={styles.note}>
-            {returnStatus === 'success'
-              ? tx(
-                  'Has regresado de Stripe. El acceso premium solo se activa cuando el servidor confirma el pago.',
-                  'You returned from Stripe. Premium access activates only after server confirmation.',
-                )
-              : tx(
-                  'Saliste del proceso de pago. Consulta el estado antes de iniciar otro intento.',
-                  'You left checkout. Check the status before starting another attempt.',
-                )}
-          </p>
-        )}
-        <div className={styles.row}>
           <button
             type="button"
-            className={styles.button}
-            disabled={refreshing}
+            className={styles.secondaryButton}
+            disabled={busy || refreshing || user.isPending || Boolean(confirm)}
+            aria-busy={refreshing}
             onClick={() => void refreshStatus()}
           >
+            <Icon name="exchange" size={17} />
             {refreshing
-              ? tx('Actualizando…', 'Refreshing…')
+              ? tx('Consultando…', 'Checking…')
               : tx('Actualizar estado', 'Refresh status')}
           </button>
-          {notice && (
-            <p role="status" className={styles.note}>
-              {notice}
-            </p>
-          )}
         </div>
-        {!confirm && error && (
-          <p role="alert" className={styles.error}>
-            {error}
-          </p>
-        )}
-      </div>
-      {[user, plans, current, payments, detail]
-        .filter((q) => q.isError)
-        .map((q, i) => (
+      </header>
+      {returnStatus && (
+        <div className={styles.returnNotice} role="status">
+          <span className={styles.iconTile}>
+            <Icon name={returnStatus === 'success' ? 'shield' : 'info'} />
+          </span>
+          <div>
+            <strong>
+              {returnStatus === 'success'
+                ? tx('Estado de tu suscripción', 'Your subscription status')
+                : tx(
+                    'Has vuelto del proceso de pago',
+                    'You returned from checkout',
+                  )}
+            </strong>
+            <p className={styles.note}>
+              {returnStatus === 'success'
+                ? tx(
+                    'Has regresado de Stripe. El acceso premium solo se activa cuando el servidor confirma el pago.',
+                    'You returned from Stripe. Premium access activates only after server confirmation.',
+                  )
+                : tx(
+                    'Saliste del proceso de pago. Consulta el estado antes de iniciar otro intento.',
+                    'You left checkout. Check the status before starting another attempt.',
+                  )}
+            </p>
+          </div>
+        </div>
+      )}
+      {[user, plans, current, payments]
+        .filter((query) => query.isError)
+        .map((query, i) => (
           <div key={i} role="alert" className={styles.error}>
-            {q.error?.message}
-            <button className={styles.button} onClick={() => void q.refetch()}>
+            <span>{premiumErrorMessage(query.error, tx)}</span>
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              onClick={() => void query.refetch()}
+            >
               {tx('Reintentar', 'Retry')}
             </button>
           </div>
         ))}
-      {user.isPending && (
-        <p className={styles.note}>
-          {tx('Consultando tu cuenta…', 'Loading your account…')}
-        </p>
-      )}
       {user.isSuccess && !investor && (
-        <p className={styles.note}>
+        <p className={styles.info}>
           {tx(
             'La contratación de planes requiere un perfil de inversionista.',
             'Subscription management requires an investor role.',
           )}
         </p>
       )}
+      {error && !confirm && (
+        <p role="alert" className={styles.error}>
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className={styles.success}>
+          {notice}
+        </p>
+      )}
       {investor && (
         <>
-          <div className={styles.card}>
-            <h3 className={styles.title}>
-              {tx('Suscripción actual', 'Current subscription')}
-            </h3>
-            {current.isPending ? (
-              <p className={styles.note}>{tx('Cargando…', 'Loading…')}</p>
-            ) : subscription ? (
-              <>
-                <p className={styles.note}>
-                  {planName(subscription.plan)} ·{' '}
-                  {statusName(subscription.status)}
-                </p>
-                <p className={styles.note}>
-                  {tx('Período contratado', 'Billing period')}:{' '}
-                  {date(subscription.current_period_start)} —{' '}
-                  {date(subscription.current_period_end)}
-                </p>
-                <p className={styles.note}>
-                  {subscription.cancel_at_period_end
-                    ? tx(
-                        'Renovación cancelada. Fin del período:',
-                        'Renewal canceled. Period ends:',
-                      )
-                    : tx('Próximo cobro:', 'Next charge:')}{' '}
-                  {date(
-                    subscription.cancel_at_period_end
-                      ? subscription.current_period_end
-                      : current.data?.next_charge_at,
-                  )}
-                </p>
-                {active && !subscription.cancel_at_period_end && (
-                  <button
-                    type="button"
-                    className={styles.button}
-                    disabled={busy}
-                    onClick={() => {
-                      setError('');
-                      setConfirm('cancel');
-                      setConsent(false);
-                    }}
-                  >
-                    {tx('Cancelar renovación', 'Cancel renewal')}
-                  </button>
-                )}
-              </>
-            ) : current.isSuccess ? (
-              <p className={styles.note}>
-                {tx(
-                  'No tienes una suscripción contratada.',
-                  'No subscription purchased yet.',
-                )}
-              </p>
-            ) : null}
-          </div>
-          <div className={styles.grid}>
-            {plans.data?.map((plan) => (
-              <article key={plan.code} className={styles.card}>
-                <h3 className={styles.title}>Premium {planName(plan.code)}</h3>
-                <strong className={styles.price}>
-                  {Number(plan.price).toLocaleString(locale)} {plan.currency}
-                </strong>
-                <p className={styles.note}>
-                  {tx(
-                    'Listas de seguimiento y alertas de precios.',
-                    'Watchlists and price alerts.',
-                  )}
-                </p>
-                <button
-                  type="button"
-                  className={styles.button}
-                  disabled={busy || !current.isSuccess || active}
-                  onClick={() => {
-                    setError('');
-                    setSelectedPlan(plan.code);
-                    setConfirm('checkout');
-                    setConsent(false);
-                    setCheckoutUrl('');
-                  }}
-                >
-                  {tx('Contratar plan', 'Subscribe')}
-                </button>
-              </article>
-            ))}
-          </div>
-          {confirm && (
-            <dialog
-              className={styles.dialog}
-              aria-labelledby="premium-confirm-title"
-              onClose={closeConfirm}
-              ref={(node) => {
-                if (!node || node.open) return;
-                if (typeof node.showModal === 'function') node.showModal();
-                else node.setAttribute('open', '');
+          <div className={styles.billingLayout}>
+            <PremiumSubscription
+              subscription={subscription}
+              nextChargeAt={current.data?.next_charge_at}
+              loading={current.isPending}
+              available={current.isSuccess}
+              canCancel={active && !subscription?.cancel_at_period_end}
+              busy={busy || refreshing}
+              onCancel={() => {
+                setConfirm('cancel');
+                setConsent(false);
+                setError('');
               }}
-            >
-              <form
-                className={styles.dialogCard}
-                noValidate
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!consent || (confirm === 'cancel' && !reason.trim()))
-                    return;
-                  void execute();
-                }}
-              >
-                <h3 id="premium-confirm-title" className={styles.title}>
-                  {confirm === 'checkout'
-                    ? tx('Confirmar contratación', 'Confirm subscription')
-                    : tx('Confirmar cancelación', 'Confirm cancellation')}
-                </h3>
-                <p className={styles.note}>
-                  {confirm === 'checkout'
-                    ? `${planName(selectedPlan)} · ${plans.data?.find((p) => p.code === selectedPlan)?.price} ${plans.data?.find((p) => p.code === selectedPlan)?.currency}. ${tx('Se renueva automáticamente hasta que canceles.', 'Renews automatically until canceled.')}`
-                    : tx(
-                        'La cancelación detiene la siguiente renovación; no termina anticipadamente el período actual.',
-                        'Cancellation stops the next renewal; it does not end the current period early.',
-                      )}
-                </p>
-                {confirm === 'cancel' && (
-                  <label className={styles.field}>
-                    {tx('Motivo', 'Reason')}
-                    <textarea
-                      className={styles.input}
-                      maxLength={500}
-                      value={reason}
-                      onChange={(e) => setReason(e.target.value)}
-                    />
-                  </label>
-                )}
-                <label className={styles.row}>
-                  <input
-                    type="checkbox"
-                    checked={consent}
-                    onChange={(e) => setConsent(e.target.checked)}
-                  />
-                  {tx(
-                    'Confirmo que he leído las condiciones anteriores.',
-                    'I confirm I have read the conditions above.',
-                  )}
-                </label>
-                {error && (
-                  <p role="alert" className={styles.error}>
-                    {error}
-                  </p>
-                )}
-                <div className={styles.row}>
-                  <button
-                    type="submit"
-                    className={styles.button}
-                    disabled={
-                      busy ||
-                      !consent ||
-                      (confirm === 'cancel' && !reason.trim())
-                    }
-                  >
-                    {busy
-                      ? tx('Procesando…', 'Processing…')
-                      : tx('Confirmar', 'Confirm')}
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.button}
-                    disabled={busy}
-                    onClick={closeConfirm}
-                  >
-                    {tx('Volver', 'Back')}
-                  </button>
-                </div>
-              </form>
-            </dialog>
-          )}
-          {checkoutUrl && (
-            <a className={styles.button} href={checkoutUrl}>
-              {tx('Continuar en Stripe', 'Continue to Stripe')}
-            </a>
-          )}
-          <div className={styles.card}>
-            <h3 className={styles.title}>
-              {tx('Historial de pagos', 'Payment history')}
-            </h3>
-            {payments.isPending && (
-              <p className={styles.note}>{tx('Cargando…', 'Loading…')}</p>
-            )}
-            {payments.data?.items.length === 0 && (
-              <p className={styles.note}>
-                {tx(
-                  'Aún no hay pagos registrados.',
-                  'No payments recorded yet.',
-                )}
-              </p>
-            )}
-            <div className={styles.tableWrap}>
-              <table className={styles.table}>
-                <thead>
-                  <tr>
-                    {[
-                      tx('Fecha', 'Date'),
-                      tx('Plan', 'Plan'),
-                      tx('Importe', 'Amount'),
-                      tx('Resultado', 'Result'),
-                      tx('Detalle', 'Details'),
-                    ].map((label) => (
-                      <th key={label}>{label}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {payments.data?.items.map((p) => (
-                    <tr key={p.id}>
-                      <td>{date(p.occurred_at)}</td>
-                      <td>{planName(p.plan)}</td>
-                      <td>
-                        {p.amount} {p.currency}
-                      </td>
-                      <td>
-                        {p.result === 'paid'
-                          ? tx('Pagado', 'Paid')
-                          : tx('Fallido', 'Failed')}
-                      </td>
-                      <td>
-                        <button
-                          className={styles.button}
-                          onClick={() => setPaymentId(p.id)}
-                        >
-                          {tx('Ver detalle', 'View details')}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className={styles.row}>
-              <button
-                className={styles.button}
-                disabled={cursors.length === 1 || payments.isFetching}
-                onClick={() => {
-                  setCursors((c) => c.slice(0, -1));
-                  setPaymentId('');
-                }}
-              >
-                {tx('Anterior', 'Previous')}
-              </button>
-              <span className={styles.note}>
-                {tx('Página', 'Page')} {cursors.length}
-              </span>
-              <button
-                className={styles.button}
-                disabled={!payments.data?.next_cursor || payments.isFetching}
-                onClick={() => {
-                  setCursors((c) => [...c, payments.data!.next_cursor!]);
-                  setPaymentId('');
-                }}
-              >
-                {tx('Siguiente', 'Next')}
-              </button>
-            </div>
-            {detail.data && (
-              <div className={styles.card}>
-                <h4 className={styles.title}>
-                  {tx('Detalle del pago', 'Payment details')}
-                </h4>
-                <p className={styles.note}>
-                  {detail.data.stripe_invoice_id} · {detail.data.amount}{' '}
-                  {detail.data.currency} · {detail.data.result}
-                </p>
-                <p className={styles.note}>
-                  {date(detail.data.period_start)} —{' '}
-                  {date(detail.data.period_end)}
-                </p>
-              </div>
-            )}
+            />
+            <PremiumPlans
+              plans={plans.data}
+              loading={plans.isPending}
+              canSubscribe={current.isSuccess && !active}
+              busy={busy || refreshing}
+              onChoose={(code) => {
+                setSelectedPlan(code);
+                setConfirm('checkout');
+                setConsent(false);
+                setCheckoutUrl('');
+                setError('');
+              }}
+            />
           </div>
+          <PremiumPayments
+            items={payments.data?.items}
+            loading={payments.isPending}
+            pageNumber={cursors.length}
+            fetching={payments.isFetching}
+            hasNext={Boolean(payments.data?.next_cursor)}
+            onPrevious={() => {
+              setCursors((values) => values.slice(0, -1));
+              setPaymentId('');
+            }}
+            onNext={() => {
+              setCursors((values) => [...values, payments.data!.next_cursor!]);
+              setPaymentId('');
+            }}
+            onInspect={setPaymentId}
+            detail={paymentId ? detail.data : undefined}
+            detailLoading={Boolean(paymentId) && detail.isPending}
+            detailError={
+              paymentId && detail.isError
+                ? premiumErrorMessage(detail.error, tx)
+                : ''
+            }
+            onCloseDetail={() => setPaymentId('')}
+            onRetryDetail={() => void detail.refetch()}
+          />
         </>
       )}
       {user.data?.is_premium ? (
         <PremiumTools userId={user.data.user_id} />
       ) : (
         user.isSuccess && (
-          <p className={styles.note}>
-            {tx(
-              'Las listas y alertas se habilitan al confirmar tu acceso premium.',
-              'Watchlists and alerts become available after premium access is confirmed.',
-            )}
-          </p>
+          <div className={styles.accessNote}>
+            <Icon name="lock" />
+            <p className={styles.note}>
+              {tx(
+                'Las listas y alertas se habilitan al confirmar tu acceso premium.',
+                'Watchlists and alerts become available after premium access is confirmed.',
+              )}
+            </p>
+          </div>
         )
+      )}
+      {confirm && (
+        <PremiumDialog
+          title={
+            confirm === 'checkout'
+              ? tx('Confirmar contratación', 'Confirm subscription')
+              : tx('Confirmar cancelación', 'Confirm cancellation')
+          }
+          hint={
+            confirm === 'checkout'
+              ? tx(
+                  'Revisa tu plan antes de continuar al pago seguro.',
+                  'Review your plan before continuing to secure checkout.',
+                )
+              : tx(
+                  'La cancelación detiene la siguiente renovación; no termina anticipadamente el período actual.',
+                  'Cancellation stops the next renewal; it does not end the current period early.',
+                )
+          }
+          busy={busy}
+          onClose={() => {
+            setConfirm(null);
+            setError('');
+          }}
+        >
+          <form
+            className={styles.confirmForm}
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!consent || (confirm === 'cancel' && !reason.trim())) return;
+              void execute();
+            }}
+          >
+            {confirm === 'checkout' && selected && (
+              <div className={styles.selectedPlan}>
+                <strong>{planName(selectedPlan)}</strong>
+                <div className={styles.price}>
+                  <PremiumMoney
+                    amount={selected.price}
+                    currency={selected.currency}
+                  />
+                </div>
+                <p className={styles.note}>
+                  {tx(
+                    'Se renueva automáticamente hasta que canceles.',
+                    'Renews automatically until canceled.',
+                  )}
+                </p>
+              </div>
+            )}
+            {confirm === 'cancel' && (
+              <label className={styles.field}>
+                {tx('Motivo', 'Reason')}
+                <textarea
+                  className={styles.input}
+                  maxLength={500}
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                  disabled={busy}
+                />
+              </label>
+            )}
+            <label className={styles.consent}>
+              <input
+                type="checkbox"
+                checked={consent}
+                disabled={busy}
+                onChange={(event) => setConsent(event.target.checked)}
+              />
+              <span>
+                {tx(
+                  'Confirmo que he leído las condiciones anteriores.',
+                  'I confirm I have read the conditions above.',
+                )}
+              </span>
+            </label>
+            {error && (
+              <p role="alert" className={styles.error}>
+                {error}
+              </p>
+            )}
+            <div className={styles.row}>
+              <button
+                className={
+                  confirm === 'cancel' ? styles.dangerButton : styles.button
+                }
+                disabled={
+                  busy || !consent || (confirm === 'cancel' && !reason.trim())
+                }
+              >
+                {busy
+                  ? tx('Procesando…', 'Processing…')
+                  : tx('Confirmar', 'Confirm')}
+              </button>
+              <button
+                type="button"
+                className={styles.secondaryButton}
+                disabled={busy}
+                onClick={() => {
+                  setConfirm(null);
+                  setError('');
+                }}
+              >
+                {tx('Volver', 'Back')}
+              </button>
+            </div>
+          </form>
+        </PremiumDialog>
+      )}
+      {checkoutUrl && (
+        <a className={styles.secondaryButton} href={checkoutUrl}>
+          {tx('Continuar en Stripe', 'Continue to Stripe')}
+        </a>
       )}
     </section>
   );

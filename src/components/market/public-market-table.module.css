@@ -159,32 +159,7 @@
   border-radius: 50%;
   background: currentColor;
 }
-.syncBar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  margin: 0 1.25rem 0.9rem;
-  padding: 0.8rem 1rem;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 0.8rem;
-  background: var(--color-surface-raised);
-  color: var(--color-text-subtle);
-  font-size: var(--font-size-xs);
-}
-.syncBar time {
-  color: var(--color-text-secondary);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-.syncLabel {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--color-primary);
-  font-weight: 700;
-}
+
 .scroll {
   max-width: 100%;
   overflow-x: auto;
@@ -442,27 +417,7 @@
 .notice[data-tone='warning'] > svg {
   color: var(--color-warning);
 }
-.coverageNote {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.65rem;
-  padding: 1rem 1.25rem;
-  margin: 0.2rem 1.25rem 1.25rem;
-  border-radius: 1rem;
-  border: 1px solid var(--color-primary-border);
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-}
-.coverageNote svg {
-  flex: none;
-  margin-top: 0.1rem;
-}
-.coverageNote p {
-  margin: 0;
-  font-size: var(--font-size-xs);
-  line-height: 1.65;
-  color: var(--color-text-muted);
-}
+
 .feedback {
   display: flex;
   flex-direction: column;
@@ -542,14 +497,10 @@
   .table td {
     padding: 0.5rem 0.6rem;
   }
-  .syncBar,
   .notice {
     margin-inline: 1rem;
   }
-  .coverageNote {
-    margin-inline: 1rem;
-    padding: 0.85rem;
-  }
+
   .pagination {
     padding: 1rem;
   }
