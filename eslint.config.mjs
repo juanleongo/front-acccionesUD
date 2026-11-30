@@ -38,6 +38,8 @@ export default defineConfig([
     'coverage/**',
     'playwright-report/**',
     'test-results/**',
+    '.playwright-cli/**',
+    'output/playwright/**',
     'next-env.d.ts',
     'src/lib/api/generated.ts',
   ]),
