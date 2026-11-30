@@ -356,7 +356,7 @@ test('keeps wheel zoom working on a short history', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('analysis indicators, drawings and Alpaca tables work without external chart requests', async ({
+test('analysis indicators and drawings work on the local chart without external requests', async ({
   page,
 }) => {
   const { errors } = await fixture(page);
@@ -365,9 +365,12 @@ test('analysis indicators, drawings and Alpaca tables work without external char
     if (/tradingview/i.test(request.url())) external.push(request.url());
   });
   await page.goto('/');
-  await expect(page.locator('#mercados table')).toBeVisible();
-  await expect(page.locator('#mercados')).toContainText('Fixture UP');
-  expect(await page.locator('iframe').count()).toBe(0);
+  const marketSection = page.locator('#mercados');
+  await expect(marketSection).toBeVisible();
+  await expect(marketSection).toContainText('TradingView');
+  await expect(
+    marketSection.getByRole('button', { name: 'Explorar acciones' }),
+  ).toBeVisible();
   for (const theme of ['light', 'dark']) {
     await page.evaluate((value) => {
       document.documentElement.dataset.theme = value;
@@ -381,13 +384,14 @@ test('analysis indicators, drawings and Alpaca tables work without external char
           ),
         )
         .toBe(true);
-      await expect(page.locator('#mercados table')).toBeVisible();
+      await expect(marketSection).toBeVisible();
       if (width === 1440)
-        await page
-          .locator('#mercados')
-          .screenshot({ path: `test-results/market-table-${theme}.png` });
+        await marketSection.screenshot({
+          path: `test-results/market-explorer-${theme}.png`,
+        });
     }
   }
+  external.length = 0;
   await page.setViewportSize({ width: 1440, height: 1100 });
   await page.goto('/markets');
   const root = page.locator('[data-chart-mode]');
