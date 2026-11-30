@@ -222,14 +222,20 @@ export function NotificationsPanel({ userId }: { userId: string }) {
               const fields = Object.entries(item.payload).filter(
                 ([key]) => fieldLabels[key],
               );
-              const body = item.payload.message ?? item.payload.body;
-              const noticeTitle =
-                typeof item.payload.title === 'string' &&
-                item.payload.title.trim()
+              const body =
+                item.body ?? item.payload.message ?? item.payload.body;
+              const noticeTitle = item.title?.trim()
+                ? item.title
+                : typeof item.payload.title === 'string' &&
+                    item.payload.title.trim()
                   ? item.payload.title
                   : title(item.event_type);
               return (
-                <article className={styles.notice} key={item.id}>
+                <article
+                  className={styles.notice}
+                  key={item.id}
+                  data-severity={item.severity ?? 'info'}
+                >
                   <div className={styles.toolbar}>
                     <h4>{noticeTitle}</h4>
                     <time dateTime={item.created_at}>
@@ -241,7 +247,17 @@ export function NotificationsPanel({ userId }: { userId: string }) {
                   {typeof body === 'string' && (
                     <p className={styles.muted}>{body}</p>
                   )}
-                  {typeof item.payload.symbol === 'string' && (
+                  {item.action_url && (
+                    <a
+                      className={styles.action}
+                      href={item.action_url}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {tx('Abrir Acciones UD', 'Open Acciones UD')}
+                    </a>
+                  )}
+                  {!item.body && typeof item.payload.symbol === 'string' && (
                     <p className={styles.symbol}>{item.payload.symbol}</p>
                   )}
                   <details>

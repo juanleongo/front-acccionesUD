@@ -22,6 +22,10 @@ const noticeSchema = z.object({
   event_type: z.string(),
   payload: z.record(z.string(), z.unknown()),
   created_at: z.string().datetime({ offset: true }),
+  title: z.string().optional(),
+  body: z.string().optional(),
+  severity: z.enum(['info', 'success', 'warning', 'error']).optional(),
+  action_url: z.string().nullable().optional(),
 });
 const preferenceSchema = z.object({
   event_type: z.enum(eventNames),

@@ -85,6 +85,35 @@ it('pagina diez avisos, filtra y muestra el detalle sin estados de lectura inven
   });
   expect(screen.getByRole('alert')).toHaveTextContent('La fecha inicial');
 });
+
+it('usa el título, cuerpo y severidad renderizados por el backend', async () => {
+  vi.mocked(fetchNotices).mockResolvedValue([
+    {
+      id: 'rendered-1',
+      event_type: 'order_executions',
+      payload: { instrument: 'AAPL' },
+      created_at: '2026-11-30T15:15:00Z',
+      title: 'Orden ejecutada: compra de AAPL',
+      body: 'Se ejecutaron 10 AAPL a 200.15 USD.',
+      severity: 'success',
+      action_url: 'https://front-acccionesud.onrender.com/dashboard',
+    },
+  ]);
+  show();
+  expect(
+    await screen.findByText('Orden ejecutada: compra de AAPL'),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText('Se ejecutaron 10 AAPL a 200.15 USD.'),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('link', { name: 'Abrir Acciones UD' }),
+  ).toHaveAttribute('href', 'https://front-acccionesud.onrender.com/dashboard');
+  expect(screen.getByRole('article')).toHaveAttribute(
+    'data-severity',
+    'success',
+  );
+});
 it('permite reintentar errores y distingue el estado vacío', async () => {
   vi.mocked(fetchNotices)
     .mockRejectedValueOnce(new Error('offline'))
