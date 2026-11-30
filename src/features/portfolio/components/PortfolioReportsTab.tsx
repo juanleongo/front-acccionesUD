@@ -2,7 +2,7 @@
 
 import type { FormEvent } from 'react';
 import { DatePicker } from '@/components/ui/DatePicker';
-import { formatMarketDateTime } from '@/lib/formatters';
+import { formatMarketDateTime, formatShareQuantity } from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
 import {
   formatOwnerRole,
@@ -119,7 +119,7 @@ export function PortfolioExecutionsTab({
                     className={styles.monoCell}
                     data-label={tx('Cantidad', 'Qty')}
                   >
-                    {ex.qty}
+                    {formatShareQuantity(ex.qty)}
                   </td>
                   <td
                     className={styles.monoCell}

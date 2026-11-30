@@ -1,7 +1,7 @@
 'use client';
 
 import { LoadingState } from '@/components/ui/LoadingState';
-import { formatDecimalNumber, formatMarketDateTime } from '@/lib/formatters';
+import { formatMarketDateTime, formatShareQuantity } from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
 import styles from '../trading.module.css';
 
@@ -88,19 +88,19 @@ export function PositionsCard({
                       className={styles.tabularNum}
                       data-label={tx('Cantidad', 'Qty')}
                     >
-                      {position.qty}
+                      {formatShareQuantity(position.qty)}
                     </td>
                     <td
                       className={styles.tabularNum}
                       data-label={tx('Reservada', 'Reserved')}
                     >
-                      {position.reserved_qty}
+                      {formatShareQuantity(position.reserved_qty)}
                     </td>
                     <td
                       className={styles.tabularNum}
                       data-label={tx('Disponible', 'Available')}
                     >
-                      <strong>{formatDecimalNumber(available, locale)}</strong>
+                      <strong>{formatShareQuantity(available)}</strong>
                     </td>
                   </tr>
                 );

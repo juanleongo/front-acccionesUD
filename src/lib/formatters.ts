@@ -5,6 +5,17 @@ const decimalFormatterCache = new Map<string, Intl.NumberFormat>();
 const percentFormatterCache = new Map<string, Intl.NumberFormat>();
 const dateTimeFormatterCache = new Map<string, Intl.DateTimeFormat>();
 
+/** Whole shares have no decimals; fractional shares show three, for display only. */
+export function formatShareQuantity(value: number | string): string {
+  const numeric = toFiniteNumber(value);
+  if (numeric === null) return '—';
+  return new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: Number.isInteger(numeric) ? 0 : 3,
+    maximumFractionDigits: 3,
+    useGrouping: false,
+  }).format(numeric);
+}
+
 function getUsdFormatter(
   minDigits: number,
   maxDigits: number,

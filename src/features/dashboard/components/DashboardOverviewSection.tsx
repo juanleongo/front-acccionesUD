@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchPortfolioPositions } from '@/features/portfolio';
 import { AdvisorSummaryCard } from '@/features/brokers';
 import { formatPersonName } from '@/lib/format-person-name';
-import { formatUsd } from '@/lib/formatters';
+import { formatUsd, formatShareQuantity } from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
 import type { Locale } from '@/lib/i18n/locale';
 import { Icon } from '@/components/ui/Icon';
@@ -124,7 +124,7 @@ export function DashboardOverviewSection({
       return {
         symbol: position.symbol,
         name: position.symbol,
-        sector: `${position.qty} ${tx('acciones', 'shares')} · ${position.sector ?? tx('Sector no informado', 'Sector unavailable')}`,
+        sector: `${formatShareQuantity(position.qty)} ${tx('acciones', 'shares')} · ${position.sector ?? tx('Sector no informado', 'Sector unavailable')}`,
         exchange: position.exchange,
         price: formatUsd(Number(position.price), { withCode: true }),
         negative: pnl < 0,

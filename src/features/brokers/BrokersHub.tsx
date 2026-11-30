@@ -1,4 +1,6 @@
 'use client';
+
+import { formatShareQuantity } from '@/lib/formatters';
 import { useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -608,7 +610,7 @@ export function BrokersHub({
             onApproveOrder={(order) =>
               setConfirmation({
                 title: tx('Aprobar y enviar orden', 'Approve and submit order'),
-                description: `${order.side} · ${order.qty} ${order.symbol}`,
+                description: `${order.side} · ${formatShareQuantity(order.qty)} ${order.symbol}`,
                 action: () =>
                   api.brokerRequest(
                     `broker/order-reviews/${order.id}/approve`,

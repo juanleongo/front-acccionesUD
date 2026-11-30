@@ -1,4 +1,6 @@
 'use client';
+
+import { formatShareQuantity } from '@/lib/formatters';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocale } from '@/lib/i18n';
@@ -314,8 +316,8 @@ export function ProposalsWorkspace({
               </summary>
               {detail.data.versions.map((v) => (
                 <p key={v.version} className={styles.controlHint}>
-                  v{v.version} · {v.symbol} · {v.qty} · {v.estimated_cost} USD ·{' '}
-                  {v.created_at}
+                  v{v.version} · {v.symbol} · {formatShareQuantity(v.qty)} ·{' '}
+                  {v.estimated_cost} USD · {v.created_at}
                 </p>
               ))}
               {detail.data.decisions.map((d) => (

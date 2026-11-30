@@ -1,12 +1,13 @@
 import { expect, it } from 'vitest';
 import { collectAdminDetails, formatAdminDetail } from './admin-detail-format';
 
-it('preserva la precisión de identificadores, cantidades fraccionarias y conteos grandes', () => {
+it('preserva identificadores y conteos grandes y muestra acciones enteras', () => {
   expect(
     formatAdminDetail('001234567890123456789', ['user_id'], 'es', 'USD'),
   ).toBe('001234567890123456789');
+  expect(formatAdminDetail('3.000000000', ['quantity'], 'en', 'USD')).toBe('3');
   expect(formatAdminDetail('0.273328595', ['quantity'], 'en', 'USD')).toBe(
-    '0.273328595',
+    '0.273',
   );
   expect(formatAdminDetail('12345678901234567890', ['count'], 'en')).toBe(
     '12,345,678,901,234,567,890',

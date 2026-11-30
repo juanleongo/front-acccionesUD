@@ -1,6 +1,10 @@
 'use client';
 
-import { formatMarketDateTime, formatUsd } from '@/lib/formatters';
+import {
+  formatMarketDateTime,
+  formatUsd,
+  formatShareQuantity,
+} from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
 import type { ApiOrder } from './trading-api';
 import {
@@ -78,7 +82,8 @@ export function ActiveOrdersTable({
                   className={styles.tabularNum}
                   data-label={tx('Cantidad / ejecutada', 'Qty / filled')}
                 >
-                  {order.qty} / {order.filled_qty}
+                  {formatShareQuantity(order.qty)} /{' '}
+                  {formatShareQuantity(order.filled_qty)}
                 </td>
                 <td data-label={tx('Estado', 'Status')}>
                   <span

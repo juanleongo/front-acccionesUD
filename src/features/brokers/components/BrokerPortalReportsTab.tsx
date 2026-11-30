@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import type { BrokerDirectoryItem } from '../brokers-types';
 import type { ProfileInput } from '../brokers-schemas';
 import { Icon } from '@/components/ui/Icon';
-import { formatUsd } from '@/lib/formatters';
+import { formatUsd, formatShareQuantity } from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
 import styles from '../brokers.module.css';
 
@@ -69,7 +69,7 @@ export function BrokerPortalReviewsTab({
                       : tx('Venta', 'Sell')}
                   </span>
                   <strong className={styles.proposalSymbol}>
-                    {ord.qty} {ord.symbol}
+                    {formatShareQuantity(ord.qty)} {ord.symbol}
                   </strong>
                 </div>
                 <span className={styles.badgeWarning}>

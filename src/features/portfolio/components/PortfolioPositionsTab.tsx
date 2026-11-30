@@ -1,6 +1,6 @@
 'use client';
 
-import { formatPercent } from '@/lib/formatters';
+import { formatPercent, formatShareQuantity } from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
 import { formatPortfolioUsd, formatSectorLabel } from '../portfolio-formatters';
 import type { PortfolioPositionsData } from '../portfolio-mock';
@@ -76,9 +76,9 @@ export function PortfolioPositionsTab({
                       </span>
                     </td>
                     <td className={styles.monoCell}>
-                      {pos.qty}{' '}
+                      {formatShareQuantity(pos.qty)}{' '}
                       {Number(pos.reserved_qty) > 0
-                        ? `(${tx('Reservadas', 'Reserved')}: ${pos.reserved_qty})`
+                        ? `(${tx('Reservadas', 'Reserved')}: ${formatShareQuantity(pos.reserved_qty)})`
                         : ''}
                     </td>
                     <td className={styles.monoCell}>
@@ -143,7 +143,7 @@ export function PortfolioPositionsTab({
                       {tx('Cantidad', 'Quantity')}
                     </span>
                     <span className={styles.metricBoxVal}>
-                      {pos.qty} {tx('títulos', 'shares')}
+                      {formatShareQuantity(pos.qty)} {tx('títulos', 'shares')}
                     </span>
                   </div>
                   <div className={styles.metricBox}>

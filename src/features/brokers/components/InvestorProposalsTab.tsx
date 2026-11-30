@@ -2,7 +2,11 @@
 
 import { useState, type FormEvent } from 'react';
 import { Icon } from '@/components/ui/Icon';
-import { formatMarketDateTime, formatUsd } from '@/lib/formatters';
+import {
+  formatMarketDateTime,
+  formatUsd,
+  formatShareQuantity,
+} from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
 import type { ProposalChatMessage, ProposalItem } from '../brokers-types';
 import { formatProposalStatus, getProposalStatusTone } from '../broker-labels';
@@ -155,7 +159,7 @@ export function InvestorProposalsTab({
                           : tx('Venta', 'Sell')}
                       </span>
                       <strong className={styles.proposalSymbol}>
-                        {prop.qty} {prop.symbol}
+                        {formatShareQuantity(prop.qty)} {prop.symbol}
                       </strong>
                       <span className={styles.certChip}>
                         {prop.type === 'limit'
@@ -206,8 +210,8 @@ export function InvestorProposalsTab({
                       {selectedProposal.side === 'buy'
                         ? tx('Compra de', 'Buy')
                         : tx('Venta de', 'Sell')}{' '}
-                      {selectedProposal.qty} {selectedProposal.symbol} (
-                      {tx('Versión', 'Version')}{' '}
+                      {formatShareQuantity(selectedProposal.qty)}{' '}
+                      {selectedProposal.symbol} ({tx('Versión', 'Version')}{' '}
                       {selectedProposal.current_version})
                     </div>
                     <div className={styles.controlHint}>

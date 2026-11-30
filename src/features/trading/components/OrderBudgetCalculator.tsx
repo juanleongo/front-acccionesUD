@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { LoadingState } from '@/components/ui/LoadingState';
-import { formatUsd } from '@/lib/formatters';
+import { formatUsd, formatShareQuantity } from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
 import {
   automaticBudgetPrice,
@@ -326,8 +326,8 @@ export function OrderBudgetCalculator({
             >
               <p role="status" className={styles.hint}>
                 {tx(
-                  `${result.draft.qty} acciones · Total estimado ${formatUsd(result.preview.estimated_amount, { withCode: true })}, incluida la comisión. Revisa y confirma abajo.`,
-                  `${result.draft.qty} shares · Estimated total ${formatUsd(result.preview.estimated_amount, { withCode: true })}, including commission. Review and confirm below.`,
+                  `${formatShareQuantity(result.draft.qty)} acciones · Total estimado ${formatUsd(result.preview.estimated_amount, { withCode: true })}, incluida la comisión. Revisa y confirma abajo.`,
+                  `${formatShareQuantity(result.draft.qty)} shares · Estimated total ${formatUsd(result.preview.estimated_amount, { withCode: true })}, including commission. Review and confirm below.`,
                 )}
               </p>
               <OrderCostBreakdown

@@ -1,5 +1,7 @@
 'use client';
 
+import { formatShareQuantity } from '@/lib/formatters';
+
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CustomSelect } from '@/components/ui/CustomSelect';
@@ -62,7 +64,8 @@ function Custody({ id }: { id: string }) {
             {tx('Cantidad ejecutada', 'Filled quantity')}
           </span>
           <strong>
-            {textValue(data.order.filled_qty)} / {textValue(data.order.qty)}
+            {formatShareQuantity(textValue(data.order.filled_qty))} /{' '}
+            {formatShareQuantity(textValue(data.order.qty))}
           </strong>
         </div>
         <div className={styles.metric}>

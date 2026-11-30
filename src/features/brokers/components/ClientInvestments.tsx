@@ -1,4 +1,6 @@
 'use client';
+
+import { formatShareQuantity } from '@/lib/formatters';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CustomSelect } from '@/components/ui/CustomSelect';
@@ -133,7 +135,9 @@ export function ClientInvestments({
                           <strong>{p.symbol}</strong>
                         </span>
                       </td>
-                      <td data-label={tx('Cantidad', 'Quantity')}>{p.qty}</td>
+                      <td data-label={tx('Cantidad', 'Quantity')}>
+                        {formatShareQuantity(p.qty)}
+                      </td>
                       <td data-label={tx('Valor de mercado', 'Market value')}>
                         {formatUsd(p.market_value, { withCode: true })}
                       </td>
@@ -206,7 +210,9 @@ export function ClientInvestments({
                             : tx('Venta', 'Sell')}
                         </span>
                       </td>
-                      <td data-label={tx('Cantidad', 'Quantity')}>{o.qty}</td>
+                      <td data-label={tx('Cantidad', 'Quantity')}>
+                        {formatShareQuantity(o.qty)}
+                      </td>
                       <td data-label={tx('Estado', 'Status')}>
                         <span className={ui.badge}>
                           {formatOrderStatus(o.status, false, locale)}

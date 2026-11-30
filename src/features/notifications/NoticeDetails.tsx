@@ -5,6 +5,7 @@ import {
   formatDecimalNumber,
   formatMarketDateTime,
   formatUsd,
+  formatShareQuantity,
 } from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
 import { fieldLabels, valueLabels } from './notification-labels';
@@ -43,6 +44,11 @@ export function NoticeDetails({
 
   function render(value: unknown, key: string, depth = 0): ReactNode {
     if (value == null) return tx('No informado', 'Not provided');
+    if (
+      /(^|_)(qty|quantity)$/.test(key) &&
+      (typeof value === 'string' || typeof value === 'number')
+    )
+      return formatShareQuantity(value);
     if (depth > 6) return tx('Detalle no disponible', 'Detail unavailable');
     if (Array.isArray(value))
       return value.length ? (
