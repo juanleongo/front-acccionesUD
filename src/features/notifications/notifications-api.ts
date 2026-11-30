@@ -14,6 +14,7 @@ export const eventNames = [
   'order_updates',
   'broker_link_updates',
   'proposal_updates',
+  'market_schedule_changes',
 ] as const;
 export const channelNames = ['in_app', 'email', 'sms', 'telegram'] as const;
 const noticeSchema = z.object({
@@ -27,7 +28,9 @@ const preferenceSchema = z.object({
   channel: z.enum(channelNames),
   enabled: z.boolean(),
 });
-const preferencesSchema = z.object({ preferences: z.array(preferenceSchema) });
+export const preferencesSchema = z.object({
+  preferences: z.array(preferenceSchema),
+});
 const telegramSchema = z.object({ chat_id: z.string().max(100).nullable() });
 export type Notice = z.infer<typeof noticeSchema>;
 export type Preference = z.infer<typeof preferenceSchema>;
@@ -64,5 +67,13 @@ export function saveTelegram(chatId: string | null) {
     body: telegramSchema.parse({ chat_id: chatId }),
     response: 'json',
     parse: telegramSchema.parse,
+  });
+}
+export function fetchTelegram(signal?: AbortSignal) {
+  return browserHttp.request({
+    path: '/api/v1/users/me/telegram',
+    response: 'json',
+    parse: telegramSchema.parse,
+    ...(signal ? { signal } : {}),
   });
 }

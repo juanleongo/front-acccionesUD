@@ -14,6 +14,10 @@ export const eventLabels: Record<string, readonly [string, string]> = {
   order_updates: ['Actualización de orden', 'Order update'],
   broker_link_updates: ['Vínculo con comisionista', 'Broker link'],
   proposal_updates: ['Actualización de propuesta', 'Proposal update'],
+  market_schedule_changes: [
+    'Cambios en horarios bursátiles',
+    'Market schedule changes',
+  ],
 };
 export const fieldLabels: Record<string, readonly [string, string]> = {
   symbol: ['Instrumento', 'Instrument'],

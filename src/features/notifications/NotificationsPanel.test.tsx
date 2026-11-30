@@ -1,12 +1,21 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { NotificationsPanel, noticeDate } from './NotificationsPanel';
 import type * as NotificationApi from './notifications-api';
 import {
+  channelNames,
+  eventNames,
   fetchNotices,
   fetchPreferences,
+  fetchTelegram,
   savePreferences,
   saveTelegram,
 } from './notifications-api';
@@ -14,6 +23,7 @@ vi.mock('./notifications-api', async (importOriginal) => ({
   ...(await importOriginal<typeof NotificationApi>()),
   fetchNotices: vi.fn(),
   fetchPreferences: vi.fn(),
+  fetchTelegram: vi.fn(),
   savePreferences: vi.fn(),
   saveTelegram: vi.fn(),
 }));
@@ -37,6 +47,7 @@ beforeEach(() => {
     ],
   });
   vi.mocked(saveTelegram).mockResolvedValue({ chat_id: '12345' });
+  vi.mocked(fetchTelegram).mockResolvedValue({ chat_id: null });
 });
 function show() {
   return render(
@@ -109,8 +120,67 @@ it('guarda únicamente las preferencias cambiadas y vincula Telegram con el cont
   fireEvent.click(screen.getByRole('button', { name: 'Vincular chat' }));
   await waitFor(() => expect(saveTelegram).toHaveBeenCalledWith('12345'));
   await screen.findByText('Chat de Telegram vinculado.');
+  expect(await screen.findByText('Chat ID vinculado: 12345')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Desvincular chat' }));
   await waitFor(() => expect(saveTelegram).toHaveBeenCalledWith(null));
+});
+it('lista las preferencias activas debajo del botón de guardar', async () => {
+  vi.mocked(fetchPreferences).mockResolvedValue({
+    preferences: eventNames.flatMap((event_type) =>
+      channelNames.map((channel) => ({
+        event_type,
+        channel,
+        enabled:
+          channel === 'in_app' ||
+          (event_type === 'price_changes' && channel === 'email'),
+      })),
+    ),
+  });
+  show();
+  fireEvent.click(screen.getByRole('button', { name: 'Preferencias' }));
+  const summary = await screen.findByRole('region', {
+    name: 'Preferencias activas',
+  });
+  const price = within(summary).getByText('Alerta de precio').closest('li');
+  expect(price).toHaveTextContent('En la aplicación');
+  expect(price).toHaveTextContent('Correo');
+  expect(price).not.toHaveTextContent('SMS');
+  const order = within(summary)
+    .getByText('Actualización de orden')
+    .closest('li');
+  expect(order).toHaveTextContent('En la aplicación');
+  expect(order).not.toHaveTextContent('Correo');
+  fireEvent.click(screen.getByRole('checkbox', { name: 'SMS' }));
+  expect(
+    within(summary).getByText('Alerta de precio').closest('li'),
+  ).toHaveTextContent('SMS');
+  expect(savePreferences).not.toHaveBeenCalled();
+});
+it('explica cómo obtener el Chat ID con @getidsbot', async () => {
+  show();
+  fireEvent.click(screen.getByRole('button', { name: 'Preferencias' }));
+  expect(
+    await screen.findByText(/Abre Telegram, escribe al bot/),
+  ).toBeVisible();
+  expect(screen.getByRole('link', { name: '@getidsbot' })).toHaveAttribute(
+    'href',
+    'https://t.me/getidsbot',
+  );
+  expect(screen.getByText(/pulsa «Iniciar»/)).toBeVisible();
+});
+it('avisa cuando no hay Chat ID de Telegram vinculado', async () => {
+  show();
+  fireEvent.click(screen.getByRole('button', { name: 'Preferencias' }));
+  expect(await screen.findByText('Sin Chat ID vinculado')).toBeVisible();
+});
+it('muestra el Chat ID de Telegram vinculado y el aviso cuando no hay ninguno', async () => {
+  vi.mocked(fetchTelegram).mockResolvedValue({ chat_id: '99887766' });
+  show();
+  fireEvent.click(screen.getByRole('button', { name: 'Preferencias' }));
+  expect(await screen.findByText('Chat ID vinculado: 99887766')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Desvincular chat' }));
+  expect(await screen.findByText('Sin Chat ID vinculado')).toBeVisible();
+  expect(saveTelegram).toHaveBeenCalledWith(null);
 });
 it('filtra fechas en Colombia incluso cuando UTC corresponde al día siguiente', () => {
   expect(noticeDate('2026-11-30T02:00:00Z')).toBe('2026-11-29');
