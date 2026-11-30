@@ -17,7 +17,7 @@ async function fixture(page: Page) {
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
     let json: unknown = {};
-    if (url.pathname === '/api/v1/public/market-explorer')
+    if (url.pathname === '/api/v1/instruments/explorer')
       json = {
         results: [
           {
