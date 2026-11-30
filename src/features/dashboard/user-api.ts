@@ -51,17 +51,7 @@ export function updatePersonalProfile(body: Partial<PersonalProfile>) {
     parse: personalProfileSchema.parse,
   });
 }
-export function getInterestOptions(signal: AbortSignal) {
-  return browserHttp.request({
-    path: '/api/v1/auth/interest-options',
-    signal,
-    response: 'json',
-    parse: z.object({
-      markets: z.array(z.string()),
-      sectors: z.array(z.string()),
-    }).parse,
-  });
-}
+export { getInterestOptions } from '@/features/interests/api';
 
 export function getCurrentUser(signal: AbortSignal) {
   return browserHttp.request({
