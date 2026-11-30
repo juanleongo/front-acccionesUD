@@ -401,9 +401,6 @@ export function PublicMarketTable({
             )}
             <div className={styles.pagination}>
               <span>
-                <strong>
-                  {tx('Página', 'Page')} {page} / {pages}
-                </strong>
                 <small>
                   {data.results.length
                     ? `${tx('Mostrando', 'Showing')} ${(page - 1) * data.page_size + 1}–${(page - 1) * data.page_size + data.results.length} ${tx('de', 'of')} ${data.total.toLocaleString(locale === 'en' ? 'en-US' : 'es-CO')}`
@@ -418,6 +415,28 @@ export function PublicMarketTable({
               >
                 {tx('Anterior', 'Previous')}
               </button>
+              {pages > 1 && (
+                <div className={styles.pagePicker}>
+                  <label htmlFor={`${id}-page`}>
+                    {tx('Lote', 'Batch')}
+                  </label>
+                  <CustomSelect
+                    id={`${id}-page`}
+                    compact
+                    ariaLabel={tx('Lote de resultados', 'Results batch')}
+                    value={String(page)}
+                    disabled={query.isFetching}
+                    onChange={(value) => setPage(Number(value))}
+                    options={Array.from({ length: pages }, (_, index) => ({
+                      value: String(index + 1),
+                      label: String(index + 1),
+                    }))}
+                  />
+                  <span className={styles.pageCount}>
+                    {tx('de', 'of')} {pages}
+                  </span>
+                </div>
+              )}
               <button
                 className={styles.button}
                 type="button"
