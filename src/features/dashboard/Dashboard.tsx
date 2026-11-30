@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { LiveNotifications } from '@/features/notifications';
 import { useRouter } from 'next/navigation';
 import {
   useEffect,
@@ -572,6 +573,12 @@ export function Dashboard({
       <a className={styles.skip} href="#dashboard-content">
         {tx('Saltar al contenido', 'Skip to content')}
       </a>
+      {user && !loggingOut && (
+        <LiveNotifications
+          userId={user.user_id}
+          onOpen={() => navigateToSection('notifications')}
+        />
+      )}
       {mobileOpen && (
         <button
           className={styles.backdrop}
