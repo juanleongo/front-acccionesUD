@@ -97,13 +97,13 @@ export function Markets() {
                 }
                 initialName={asset?.exchange === current.code ? asset.name : ''}
               />
+              <MarketClock />
               <PublicMarketTable
                 onSelect={(item) => {
                   setAsset(item);
                   setSelected(item.exchange);
                 }}
               />
-              <MarketClock />
               <MarketSchedule code={current.code} />
             </>
           ) : (
