@@ -40,11 +40,13 @@ export function OrderForm({
   editing,
   onOrderCreated,
   onStopEditing,
+  initialOrderType = 'market',
 }: {
   initialSymbol?: string | undefined;
   editing?: OrderDetail | undefined;
   onOrderCreated: (order: OrderDetail) => void;
   onStopEditing?: () => void;
+  initialOrderType?: OrderInput['type'];
 }) {
   const { locale, tx } = useLocale();
   const typeLabels = getOrderTypeLabels(locale);
@@ -83,7 +85,7 @@ export function OrderForm({
           symbol: initialSymbol ?? '',
           side: 'buy',
           qty: '1',
-          type: 'market',
+          type: initialOrderType,
           order_class: 'simple',
           time_in_force: 'day',
           schedule_if_closed: false,

@@ -9,6 +9,7 @@ import {
 } from '../dashboard-constants';
 import type { PersonalProfile, UserProfile } from '../user-api';
 import { PersonalProfileForm } from './PersonalProfileForm';
+import { RecoveryCodesManager } from './RecoveryCodesManager';
 import styles from './account-profile.module.css';
 
 export interface AccountProfilePanelProps {
@@ -113,6 +114,10 @@ export function AccountProfilePanel({
         </div>
 
         <aside className={styles.side}>
+          <RecoveryCodesManager
+            key={user.user_id}
+            enrolled={user.mfa_enrolled}
+          />
           <section className={styles.card}>
             <header className={styles.cardHeader}>
               <span className={styles.cardIcon}>

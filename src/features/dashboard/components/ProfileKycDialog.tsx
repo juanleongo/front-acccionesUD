@@ -3,6 +3,7 @@
 import type { FormEvent, RefObject } from 'react';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { PersonalProfileForm } from './PersonalProfileForm';
+import { RecoveryCodesManager } from './RecoveryCodesManager';
 import type { PersonalProfile } from '../user-api';
 import { Icon } from '@/components/ui/Icon';
 import { countries, CustomSelect, KycFields } from '@/features/registration';
@@ -162,6 +163,12 @@ export function ProfileKycDialog({
 
       {profileTab === 'info' ? (
         <>
+          {user && (
+            <RecoveryCodesManager
+              key={user.user_id}
+              enrolled={user.mfa_enrolled}
+            />
+          )}
           {user && (
             <PersonalProfileForm
               user={user}

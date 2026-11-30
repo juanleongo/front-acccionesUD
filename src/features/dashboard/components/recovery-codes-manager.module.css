@@ -1,0 +1,88 @@
+.card {
+  padding: 1rem;
+  margin-block: 1rem;
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-card);
+  color: var(--color-text);
+  font-family: var(--font-family-body);
+}
+.card h3 {
+  font-size: var(--font-size-md);
+  font-weight: 800;
+  margin: 0;
+}
+.card p {
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+  color: var(--color-text-muted);
+}
+.card .warning {
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-border);
+  padding: 0.8rem;
+  border-radius: var(--radius-md);
+}
+.card .error {
+  color: var(--color-error);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-block: 0.8rem;
+}
+.card button {
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-control);
+  color: var(--color-primary);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+.card button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.card :is(button, input):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  list-style: none;
+  padding: 0;
+  gap: 0.6rem;
+}
+.codes li {
+  padding: 0.7rem;
+  background: var(--color-control);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  text-align: center;
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-md);
+}
+.saved {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-block: 1rem;
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+}
+.saved input {
+  flex-shrink: 0;
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.confirm {
+  min-width: 0;
+}

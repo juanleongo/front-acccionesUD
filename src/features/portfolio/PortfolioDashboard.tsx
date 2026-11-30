@@ -10,6 +10,12 @@ import { PortfolioDateFilters } from './components/PortfolioDateFilters';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { useLocale } from '@/lib/i18n';
 import {
+  PortfolioPreferencesEditor,
+  usePortfolioPreferences,
+  savePortfolioPreferences,
+  preferenceKey,
+} from '@/features/view-preferences';
+import {
   PortfolioRiskTab,
   PortfolioStatisticsTab,
 } from './components/PortfolioAnalyticsTab';
@@ -43,9 +49,34 @@ export function PortfolioDashboard({
     month: '2-digit',
     day: '2-digit',
   }).format(new Date());
-  const [viewMode, setViewMode] = useState<'table' | 'cards' | 'chart'>(
-    'table',
-  );
+  const preferences = usePortfolioPreferences();
+  const [savingView, setSavingView] = useState(false);
+  const [viewError, setViewError] = useState('');
+  const viewFlight = useRef(false);
+  async function setViewMode(view_type: 'table' | 'cards' | 'chart') {
+    if (!preferences.data || viewFlight.current) return;
+    viewFlight.current = true;
+    setSavingView(true);
+    setViewError('');
+    try {
+      const saved = await savePortfolioPreferences({
+        ...preferences.data,
+        view_type,
+      });
+      client.setQueryData(preferenceKey('portfolio'), saved);
+      await client.invalidateQueries({ queryKey: ['portfolio', 'positions'] });
+    } catch {
+      setViewError(
+        tx(
+          'No se pudo guardar la vista. Inténtalo de nuevo.',
+          'Could not save the view. Please retry.',
+        ),
+      );
+    } finally {
+      viewFlight.current = false;
+      setSavingView(false);
+    }
+  }
   const [symbolFilter, setSymbolFilter] = useState('');
   const [periodFrom, setPeriodFrom] = useState(today.slice(0, 7) + '-01');
   const [periodTo, setPeriodTo] = useState(today);
@@ -123,6 +154,8 @@ export function PortfolioDashboard({
     retry: false,
   });
   const positionsData = positionQuery.data;
+  const viewMode =
+    preferences.data?.view_type ?? positionsData?.view_type ?? 'table';
   const riskProfile = riskQuery.data;
   const statistics = statisticsQuery.data;
   const executions = executionsQuery.data?.items ?? [];
@@ -174,6 +207,7 @@ export function PortfolioDashboard({
   if (!positionsData)
     return (
       <div className={styles.panelCard}>
+        <PortfolioPreferencesEditor />
         <h2 className={styles.headerTitle}>
           {tx('Mi portafolio', 'My portfolio')}
         </h2>
@@ -222,6 +256,12 @@ export function PortfolioDashboard({
 
   return (
     <div className={styles.container}>
+      <PortfolioPreferencesEditor />
+      {viewError && (
+        <p role="alert" className={styles.errorText}>
+          {viewError}
+        </p>
+      )}
       <div className={styles.headerBanner}>
         <div className={styles.headerTitleGroup}>
           <h2 className={styles.headerTitle}>
@@ -434,21 +474,24 @@ export function PortfolioDashboard({
             <button
               type="button"
               className={`${styles.viewBtn} ${viewMode === 'table' ? styles.viewBtnActive : ''}`}
-              onClick={() => setViewMode('table')}
+              disabled={savingView || !preferences.data}
+              onClick={() => void setViewMode('table')}
             >
               {tx('Tabla', 'Table')}
             </button>
             <button
               type="button"
               className={`${styles.viewBtn} ${viewMode === 'cards' ? styles.viewBtnActive : ''}`}
-              onClick={() => setViewMode('cards')}
+              disabled={savingView || !preferences.data}
+              onClick={() => void setViewMode('cards')}
             >
               {tx('Tarjetas', 'Cards')}
             </button>
             <button
               type="button"
               className={`${styles.viewBtn} ${viewMode === 'chart' ? styles.viewBtnActive : ''}`}
-              onClick={() => setViewMode('chart')}
+              disabled={savingView || !preferences.data}
+              onClick={() => void setViewMode('chart')}
             >
               {tx('Participación %', 'Allocation %')}
             </button>

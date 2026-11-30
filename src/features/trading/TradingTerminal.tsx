@@ -7,6 +7,10 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { QUERY_STALE_TIMES, queryKeys } from '@/lib/api';
 import { useLocale } from '@/lib/i18n';
+import {
+  OrdersPreferencesEditor,
+  useOrderPreferences,
+} from '@/features/view-preferences';
 import { ActiveOrdersTable } from './ActiveOrdersTable';
 import { PositionsCard } from './components/PositionsCard';
 import { OrderDetails } from './OrderDetails';
@@ -21,6 +25,7 @@ export function TradingTerminal({
   const { locale, tx } = useLocale();
   const statusOptions = getOrderStatusOptions(locale);
   const client = useQueryClient();
+  const preferences = useOrderPreferences();
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<OrderDetail | undefined>();
   const [status, setStatus] = useState('');
@@ -57,17 +62,29 @@ export function TradingTerminal({
 
   return (
     <div className={styles.tradingContainer}>
+      <OrdersPreferencesEditor />
       <div className={styles.terminalGrid}>
-        <OrderForm
-          key={editing?.id ?? initialSymbol ?? 'new'}
-          initialSymbol={initialSymbol}
-          {...(editing ? { editing } : {})}
-          onStopEditing={() => setEditing(undefined)}
-          onOrderCreated={(order) => {
-            refresh();
-            setSelected(order.id);
-          }}
-        />
+        {preferences.isPending ? (
+          <LoadingState
+            mode="compact"
+            label={tx(
+              'Cargando preferencias de órdenes…',
+              'Loading order preferences…',
+            )}
+          />
+        ) : (
+          <OrderForm
+            key={editing?.id ?? initialSymbol ?? 'new'}
+            initialSymbol={initialSymbol}
+            initialOrderType={preferences.data?.default_order_type ?? 'market'}
+            {...(editing ? { editing } : {})}
+            onStopEditing={() => setEditing(undefined)}
+            onOrderCreated={(order) => {
+              refresh();
+              setSelected(order.id);
+            }}
+          />
+        )}
         <PositionsCard
           positions={positions.data?.positions ?? []}
           positionsAsOf={positions.data?.positions_as_of}
