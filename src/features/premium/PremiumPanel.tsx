@@ -16,6 +16,7 @@ export function PremiumPanel({
   const client = useQueryClient();
   const lock = useRef(false);
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [selectedPlan, setSelectedPlan] = useState<'monthly' | 'annual'>(
@@ -175,6 +176,33 @@ export function PremiumPanel({
       lock.current = false;
     }
   }
+  async function refreshStatus() {
+    if (refreshing) return;
+    setRefreshing(true);
+    setError('');
+    setNotice('');
+    try {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['premium'] }),
+        client.invalidateQueries({ queryKey: ['users'] }),
+      ]);
+      setNotice(tx('Estado actualizado.', 'Status refreshed.'));
+    } catch {
+      setError(
+        tx(
+          'No se pudo actualizar el estado. Inténtalo de nuevo.',
+          'Could not refresh the status. Please try again.',
+        ),
+      );
+    } finally {
+      setRefreshing(false);
+    }
+  }
+  function closeConfirm() {
+    setConfirm(null);
+    setConsent(false);
+    setError('');
+  }
   return (
     <section className={styles.container} aria-label="Premium">
       <div className={styles.card}>
@@ -209,15 +237,28 @@ export function PremiumPanel({
                 )}
           </p>
         )}
-        <button
-          className={styles.button}
-          onClick={() => {
-            void client.invalidateQueries({ queryKey: ['premium'] });
-            void client.invalidateQueries({ queryKey: ['users'] });
-          }}
-        >
-          {tx('Actualizar estado', 'Refresh status')}
-        </button>
+        <div className={styles.row}>
+          <button
+            type="button"
+            className={styles.button}
+            disabled={refreshing}
+            onClick={() => void refreshStatus()}
+          >
+            {refreshing
+              ? tx('Actualizando…', 'Refreshing…')
+              : tx('Actualizar estado', 'Refresh status')}
+          </button>
+          {notice && (
+            <p role="status" className={styles.note}>
+              {notice}
+            </p>
+          )}
+        </div>
+        {!confirm && error && (
+          <p role="alert" className={styles.error}>
+            {error}
+          </p>
+        )}
       </div>
       {[user, plans, current, payments, detail]
         .filter((q) => q.isError)
@@ -240,16 +281,6 @@ export function PremiumPanel({
             'La contratación de planes requiere un perfil de inversionista.',
             'Subscription management requires an investor role.',
           )}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className={styles.error}>
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p role="status" className={styles.note}>
-          {notice}
         </p>
       )}
       {investor && (
@@ -286,9 +317,11 @@ export function PremiumPanel({
                 </p>
                 {active && !subscription.cancel_at_period_end && (
                   <button
+                    type="button"
                     className={styles.button}
                     disabled={busy}
                     onClick={() => {
+                      setError('');
                       setConfirm('cancel');
                       setConsent(false);
                     }}
@@ -320,9 +353,11 @@ export function PremiumPanel({
                   )}
                 </p>
                 <button
+                  type="button"
                   className={styles.button}
                   disabled={busy || !current.isSuccess || active}
                   onClick={() => {
+                    setError('');
                     setSelectedPlan(plan.code);
                     setConfirm('checkout');
                     setConsent(false);
@@ -335,72 +370,91 @@ export function PremiumPanel({
             ))}
           </div>
           {confirm && (
-            <form
-              className={styles.card}
-              noValidate
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!consent || (confirm === 'cancel' && !reason.trim()))
-                  return;
-                void execute();
+            <dialog
+              className={styles.dialog}
+              aria-labelledby="premium-confirm-title"
+              onClose={closeConfirm}
+              ref={(node) => {
+                if (!node || node.open) return;
+                if (typeof node.showModal === 'function') node.showModal();
+                else node.setAttribute('open', '');
               }}
             >
-              <h3 className={styles.title}>
-                {confirm === 'checkout'
-                  ? tx('Confirmar contratación', 'Confirm subscription')
-                  : tx('Confirmar cancelación', 'Confirm cancellation')}
-              </h3>
-              <p className={styles.note}>
-                {confirm === 'checkout'
-                  ? `${planName(selectedPlan)} · ${plans.data?.find((p) => p.code === selectedPlan)?.price} ${plans.data?.find((p) => p.code === selectedPlan)?.currency}. ${tx('Se renueva automáticamente hasta que canceles.', 'Renews automatically until canceled.')}`
-                  : tx(
-                      'La cancelación detiene la siguiente renovación; no termina anticipadamente el período actual.',
-                      'Cancellation stops the next renewal; it does not end the current period early.',
-                    )}
-              </p>
-              {confirm === 'cancel' && (
-                <label className={styles.field}>
-                  {tx('Motivo', 'Reason')}
-                  <textarea
-                    className={styles.input}
-                    maxLength={500}
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                  />
-                </label>
-              )}
-              <label className={styles.row}>
-                <input
-                  type="checkbox"
-                  checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
-                />
-                {tx(
-                  'Confirmo que he leído las condiciones anteriores.',
-                  'I confirm I have read the conditions above.',
+              <form
+                className={styles.dialogCard}
+                noValidate
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!consent || (confirm === 'cancel' && !reason.trim()))
+                    return;
+                  void execute();
+                }}
+              >
+                <h3 id="premium-confirm-title" className={styles.title}>
+                  {confirm === 'checkout'
+                    ? tx('Confirmar contratación', 'Confirm subscription')
+                    : tx('Confirmar cancelación', 'Confirm cancellation')}
+                </h3>
+                <p className={styles.note}>
+                  {confirm === 'checkout'
+                    ? `${planName(selectedPlan)} · ${plans.data?.find((p) => p.code === selectedPlan)?.price} ${plans.data?.find((p) => p.code === selectedPlan)?.currency}. ${tx('Se renueva automáticamente hasta que canceles.', 'Renews automatically until canceled.')}`
+                    : tx(
+                        'La cancelación detiene la siguiente renovación; no termina anticipadamente el período actual.',
+                        'Cancellation stops the next renewal; it does not end the current period early.',
+                      )}
+                </p>
+                {confirm === 'cancel' && (
+                  <label className={styles.field}>
+                    {tx('Motivo', 'Reason')}
+                    <textarea
+                      className={styles.input}
+                      maxLength={500}
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                    />
+                  </label>
                 )}
-              </label>
-              <div className={styles.row}>
-                <button
-                  className={styles.button}
-                  disabled={
-                    busy || !consent || (confirm === 'cancel' && !reason.trim())
-                  }
-                >
-                  {busy
-                    ? tx('Procesando…', 'Processing…')
-                    : tx('Confirmar', 'Confirm')}
-                </button>
-                <button
-                  type="button"
-                  className={styles.button}
-                  disabled={busy}
-                  onClick={() => setConfirm(null)}
-                >
-                  {tx('Volver', 'Back')}
-                </button>
-              </div>
-            </form>
+                <label className={styles.row}>
+                  <input
+                    type="checkbox"
+                    checked={consent}
+                    onChange={(e) => setConsent(e.target.checked)}
+                  />
+                  {tx(
+                    'Confirmo que he leído las condiciones anteriores.',
+                    'I confirm I have read the conditions above.',
+                  )}
+                </label>
+                {error && (
+                  <p role="alert" className={styles.error}>
+                    {error}
+                  </p>
+                )}
+                <div className={styles.row}>
+                  <button
+                    type="submit"
+                    className={styles.button}
+                    disabled={
+                      busy ||
+                      !consent ||
+                      (confirm === 'cancel' && !reason.trim())
+                    }
+                  >
+                    {busy
+                      ? tx('Procesando…', 'Processing…')
+                      : tx('Confirmar', 'Confirm')}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.button}
+                    disabled={busy}
+                    onClick={closeConfirm}
+                  >
+                    {tx('Volver', 'Back')}
+                  </button>
+                </div>
+              </form>
+            </dialog>
           )}
           {checkoutUrl && (
             <a className={styles.button} href={checkoutUrl}>

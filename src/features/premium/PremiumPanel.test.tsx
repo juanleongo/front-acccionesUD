@@ -124,6 +124,7 @@ it('cancela con motivo sin quitar anticipadamente el acceso premium', async () =
   fireEvent.click(
     await screen.findByRole('button', { name: 'Cancelar renovación' }),
   );
+  expect(await screen.findByRole('dialog')).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Motivo'), {
     target: { value: 'Fin de prueba' },
   });
@@ -139,6 +140,19 @@ it('cancela con motivo sin quitar anticipadamente el acceso premium', async () =
       body: { reason: 'Fin de prueba' },
     }),
   );
+});
+it('actualiza el estado con aviso visible tras el refresco', async () => {
+  mount();
+  await screen.findByText('Cuenta estándar');
+  const meCalls = () =>
+    vi
+      .mocked(browserHttp.request)
+      .mock.calls.filter(([options]) => options.path === '/api/v1/users/me')
+      .length;
+  const before = meCalls();
+  fireEvent.click(screen.getByRole('button', { name: 'Actualizar estado' }));
+  await screen.findByText('Estado actualizado.');
+  expect(meCalls()).toBeGreaterThan(before);
 });
 it('pagina pagos con 10 registros usando el cursor del servidor', async () => {
   mount();
