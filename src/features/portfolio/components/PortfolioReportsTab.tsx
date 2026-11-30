@@ -300,6 +300,10 @@ export function PortfolioReportsTab({
               {tx('Titular:', 'Holder:')}{' '}
               {formatOwnerRole(selectedReport.owner_role, locale)}
             </div>
+            <p className={styles.kpiHint}>
+              {tx('ID del reporte', 'Report ID')}{' '}
+              <code className={styles.reportId}>{selectedReport.id}</code>
+            </p>
             <div className={styles.factorsGrid}>
               <div className={styles.factorCard}>
                 <span className={styles.factorName}>

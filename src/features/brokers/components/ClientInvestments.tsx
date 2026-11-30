@@ -14,6 +14,7 @@ import { brokerRequest } from '../brokers-api';
 import { positionsSchema, pageSchema, orderSchema } from '../brokers-schemas';
 import type { BrokerClientItem } from '../brokers-types';
 import { Pager } from './HistoryFilters';
+import { ClientReportLookup } from './ClientReportLookup';
 import styles from '../brokers.module.css';
 export function ClientInvestments({
   clients,
@@ -236,6 +237,7 @@ export function ClientInvestments({
             onPrevious={() => setCursors((c) => c.slice(0, -1))}
             onNext={() => setCursors((c) => [...c, orders.data!.next_cursor!])}
           />
+          <ClientReportLookup key={id} investorId={id} userId={userId} />
         </>
       )}
     </div>

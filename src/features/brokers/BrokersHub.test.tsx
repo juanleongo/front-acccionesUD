@@ -23,6 +23,57 @@ const broker = INITIAL_BROKERS_DIRECTORY[0]!;
 let link: unknown;
 let proposal = INITIAL_PROPOSALS[0]!;
 let failDecision = false;
+let hasReportClient = false;
+const reportId = 'a1b2c3d4-1234-4321-8123-0123456789ab';
+const investorId = 'a1b2c3d4-1234-4321-8123-0123456789ac';
+const period = { from: '2026-11-01', to: '2026-11-30' };
+const timestamp = '2026-11-30T19:00:00Z';
+const reportAmounts = {
+  market_value: '200.00',
+  cost_basis: '190.00',
+  volume: '190.00',
+  realized_pnl: { gross: '0.00', net: '0.00' },
+  unrealized_pnl: '10.00',
+  commissions: '1.00',
+  profitability: '5.2632',
+};
+const clientContent = {
+  ...reportAmounts,
+  positions_as_of: timestamp,
+  positions: [
+    {
+      symbol: 'TSLA',
+      qty: '1',
+      market_value: '200.00',
+      unrealized_pnl: '10.00',
+    },
+  ],
+  executions: [],
+};
+const brokerReport = {
+  id: reportId,
+  owner_id: 'a1b2c3d4-1234-4321-8123-0123456789ad',
+  owner_role: 'broker',
+  type: 'broker',
+  period,
+  positions_as_of: timestamp,
+  generated_at: timestamp,
+  notified_at: null,
+  content: {
+    totals: {
+      ...reportAmounts,
+      commissions_attributed: '1.00',
+      client_count: 1,
+    },
+    clients: [
+      {
+        ...clientContent,
+        investor_id: investorId,
+        commissions_attributed: '1.00',
+      },
+    ],
+  },
+};
 const calls = () =>
   vi.mocked(browserHttp.request).mock.calls.map(([options]) => options);
 function detail() {
@@ -40,6 +91,38 @@ function detail() {
 }
 function fixture(options: RequestOptions): unknown {
   const path = options.path.replace('/api/v1/', '');
+  if (path === 'portfolio/broker/reports') {
+    if (options.method === 'POST') return brokerReport;
+    return options.query?.cursor
+      ? { items: [], next_cursor: null }
+      : { items: [brokerReport], next_cursor: 'next-reports' };
+  }
+  if (path === `portfolio/broker/reports/${reportId}`) return brokerReport;
+  if (path === `portfolio/broker/clients/${investorId}/reports/${reportId}`)
+    return {
+      ...brokerReport,
+      owner_id: investorId,
+      owner_role: 'investor',
+      type: 'on_demand',
+      content: clientContent,
+    };
+  if (path === `portfolio/broker/clients/${investorId}/positions`)
+    return { currency: 'USD', positions: [] };
+  if (path === `broker/clients/${investorId}/orders`)
+    return { items: [], next_cursor: null };
+  if (path === 'broker/clients')
+    return hasReportClient
+      ? [
+          {
+            investor_id: investorId,
+            name: 'Cliente de prueba',
+            link_id: 'link-1',
+            since: timestamp,
+            trading_authorized: false,
+            order_review_enabled: false,
+          },
+        ]
+      : [];
   if (path === 'broker-links/current')
     return {
       link,
@@ -58,11 +141,7 @@ function fixture(options: RequestOptions): unknown {
     return link;
   }
   if (path === 'broker-links') return { items: [], next_cursor: null };
-  if (
-    path === 'broker/link-requests' ||
-    path === 'broker/clients' ||
-    path === 'broker/order-reviews'
-  )
+  if (path === 'broker/link-requests' || path === 'broker/order-reviews')
     return [];
   if (path === `brokers/${broker.id}` || path === 'brokers/me/profile')
     return { ...broker, ...(options.body ?? {}) };
@@ -108,6 +187,7 @@ beforeEach(() => {
   link = null;
   proposal = { ...INITIAL_PROPOSALS[0]!, current_version: 3 };
   failDecision = false;
+  hasReportClient = false;
   HTMLDialogElement.prototype.showModal = vi.fn(function (
     this: HTMLDialogElement,
   ) {
@@ -308,4 +388,78 @@ it('el broker aprueba con evidencia y la versión vigente, sin firma MFA inventa
       .filter((c) => c.path.endsWith('/decision'))
       .every((c) => !('totp_code' in (c.body as object))),
   ).toBe(true);
+});
+
+it('pagina el historial de reportes del comisionista, abre el detalle y genera por período', async () => {
+  hasReportClient = true;
+  mount(['broker']);
+  fireEvent.click(screen.getByRole('tab', { name: 'Reportes' }));
+  const first = await screen.findByRole('button', { name: 'Ver detalle' });
+  fireEvent.click(first);
+  await screen.findByRole('heading', { name: /Resumen del período/ });
+  fireEvent.click(
+    screen.getByText('Cliente de prueba', { selector: 'summary' }),
+  );
+  expect(screen.getByText('TSLA')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+  await screen.findByText('Aún no hay reportes en esta página.');
+  expect(calls()).toContainEqual(
+    expect.objectContaining({
+      path: '/api/v1/portfolio/broker/reports',
+      query: { page_size: '10', cursor: 'next-reports' },
+    }),
+  );
+  const submit = screen.getByRole('button', { name: 'Generar reporte' });
+  fireEvent.click(submit);
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'Selecciona un período válido',
+  );
+  expect(
+    calls().some(
+      (call) => call.path.endsWith('/reports') && call.method === 'POST',
+    ),
+  ).toBe(false);
+  fireEvent.change(screen.getByLabelText('Desde', { selector: 'input' }), {
+    target: { value: period.from },
+  });
+  fireEvent.change(screen.getByLabelText('Hasta', { selector: 'input' }), {
+    target: { value: period.to },
+  });
+  fireEvent.click(submit);
+  await screen.findByText('Reporte guardado.');
+  expect(calls()).toContainEqual(
+    expect.objectContaining({
+      method: 'POST',
+      path: '/api/v1/portfolio/broker/reports',
+      body: period,
+    }),
+  );
+});
+
+it('consulta un reporte individual desde la cartera del cliente seleccionado', async () => {
+  hasReportClient = true;
+  mount(['broker']);
+  await screen.findByText('Inversiones y órdenes del cliente');
+  fireEvent.change(document.getElementById('broker-client-inspect')!, {
+    target: { value: investorId },
+  });
+  const input = screen.getByLabelText('ID del reporte');
+  const submit = screen.getByRole('button', { name: 'Consultar reporte' });
+  fireEvent.change(input, { target: { value: 'incorrecto' } });
+  fireEvent.click(submit);
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'Ingresa un ID de reporte válido',
+  );
+  fireEvent.change(input, { target: { value: reportId } });
+  fireEvent.click(submit);
+  expect(await screen.findByText('TSLA')).toBeVisible();
+  expect(calls()).toContainEqual(
+    expect.objectContaining({
+      path:
+        '/api/v1/portfolio/broker/clients/' +
+        investorId +
+        '/reports/' +
+        reportId,
+    }),
+  );
 });

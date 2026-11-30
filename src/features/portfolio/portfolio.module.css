@@ -961,3 +961,6 @@
     min-height: var(--size-control-min);
   }
 }
+.reportId {
+  overflow-wrap: anywhere;
+}

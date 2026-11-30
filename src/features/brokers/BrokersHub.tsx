@@ -28,6 +28,7 @@ import {
 import { ProposalsWorkspace } from './components/ProposalsWorkspace';
 import { BrokerProfileDialog } from './components/BrokerProfileDialog';
 import { ClientInvestments } from './components/ClientInvestments';
+import { BrokerReports } from './components/BrokerReports';
 import { HistoryFilters, Pager } from './components/HistoryFilters';
 import styles from './brokers.module.css';
 export interface BrokersHubProps {
@@ -191,6 +192,7 @@ export function BrokersHub({
           ['create', tx('Emitir propuesta', 'Create proposal')],
           ['proposals', tx('Propuestas y chat', 'Proposals & chat')],
           ['reviews', tx('Revisión de órdenes', 'Order reviews')],
+          ['reports', tx('Reportes', 'Reports')],
           ['profile', tx('Mi perfil profesional', 'My professional profile')],
         ];
   return (
@@ -633,6 +635,13 @@ export function BrokersHub({
                   ),
               })
             }
+          />
+        )}
+        {role === 'broker' && activeTab === 'reports' && userId && (
+          <BrokerReports
+            key={userId}
+            userId={userId}
+            clients={clients.data ?? []}
           />
         )}
         {role === 'broker' && activeTab === 'profile' && profile.isSuccess && (

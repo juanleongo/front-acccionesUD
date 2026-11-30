@@ -1211,6 +1211,65 @@
   margin: 0;
 }
 
+.reportForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-block: 1rem;
+}
+
+.reportForm .fieldGroup {
+  flex: 1 1 13rem;
+}
+
+.reportForm button[type='submit'] {
+  align-self: flex-start;
+  margin-top: 1.4rem;
+}
+
+.reportDetail {
+  margin-top: 1rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.reportMetrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.75rem;
+}
+
+.reportMetrics > div,
+.reportClient {
+  padding: 0.75rem;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.reportMetrics dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.reportMetrics dd {
+  margin: 0.25rem 0 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.reportClient {
+  margin-block: 0.75rem;
+}
+
+.reportClient > summary {
+  cursor: pointer;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
 .previewStrip {
   display: flex;
   flex-wrap: wrap;
