@@ -13,7 +13,8 @@ export type AdminTab =
   | 'fees'
   | 'halts'
   | 'compliance'
-  | 'trail';
+  | 'trail'
+  | 'notifications';
 
 export const actionLabels: Record<string, string> = {
   administrator_created: 'Administrador creado',
@@ -22,6 +23,7 @@ export const actionLabels: Record<string, string> = {
   role_assignment_created: 'Rol asignado',
   role_assignment_revoked: 'Rol revocado',
   kyc_reconciled: 'Verificación de identidad actualizada',
+  admin_notification_sent: 'Notificación enviada',
 };
 
 const ACTION_LABELS_EN: Record<string, string> = {
@@ -31,6 +33,7 @@ const ACTION_LABELS_EN: Record<string, string> = {
   role_assignment_created: 'Role assigned',
   role_assignment_revoked: 'Role revoked',
   kyc_reconciled: 'Identity verification reconciled',
+  admin_notification_sent: 'Notification sent',
 };
 
 export function formatActionLabel(

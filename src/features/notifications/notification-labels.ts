@@ -18,6 +18,7 @@ export const eventLabels: Record<string, readonly [string, string]> = {
     'Cambios en horarios bursátiles',
     'Market schedule changes',
   ],
+  admin_announcement: ['Comunicado de Acciones UD', 'Acciones UD announcement'],
 };
 export const fieldLabels: Record<string, readonly [string, string]> = {
   symbol: ['Instrumento', 'Instrument'],

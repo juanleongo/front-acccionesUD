@@ -223,10 +223,15 @@ export function NotificationsPanel({ userId }: { userId: string }) {
                 ([key]) => fieldLabels[key],
               );
               const body = item.payload.message ?? item.payload.body;
+              const noticeTitle =
+                typeof item.payload.title === 'string' &&
+                item.payload.title.trim()
+                  ? item.payload.title
+                  : title(item.event_type);
               return (
                 <article className={styles.notice} key={item.id}>
                   <div className={styles.toolbar}>
-                    <h4>{title(item.event_type)}</h4>
+                    <h4>{noticeTitle}</h4>
                     <time dateTime={item.created_at}>
                       {formatMarketDateTime(item.created_at, locale, {
                         timeZone: 'America/Bogota',

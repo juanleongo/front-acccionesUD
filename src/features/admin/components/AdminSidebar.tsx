@@ -39,6 +39,12 @@ const navItems: ReadonlyArray<{
     icon: 'user',
   },
   {
+    id: 'notifications',
+    label: 'Notificaciones',
+    labelEn: 'Notifications',
+    icon: 'bell',
+  },
+  {
     id: 'rbac',
     label: 'Roles & Permisos (RBAC)',
     labelEn: 'Roles & Permissions',

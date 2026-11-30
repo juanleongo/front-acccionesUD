@@ -34,6 +34,7 @@ import { AdminCreateAdminSection } from './components/AdminCreateAdminSection';
 import { AdminHeader } from './components/AdminHeader';
 import { AdminKpiSection } from './components/AdminKpiSection';
 import { AdminMarketsSection } from './components/AdminMarketsSection';
+import { AdminNotificationsSection } from './components/AdminNotificationsSection';
 import { AdminRbacSection } from './components/AdminRbacSection';
 import { AdminSidebar } from './components/AdminSidebar';
 import { AdminUsersSection } from './components/AdminUsersSection';
@@ -620,14 +621,18 @@ export function AdminPanel() {
           )}
 
           {directoryLoading &&
-            ['kpi', 'users', 'brokers'].includes(activeTab) && (
+            ['kpi', 'users', 'brokers', 'notifications'].includes(
+              activeTab,
+            ) && (
               <LoadingState
                 mode="compact"
                 label={tx('Consultando cuentas…', 'Loading accounts…')}
               />
             )}
           {directoryError &&
-            ['kpi', 'users', 'brokers'].includes(activeTab) && (
+            ['kpi', 'users', 'brokers', 'notifications'].includes(
+              activeTab,
+            ) && (
               <p className={styles.alertError} role="alert">
                 {tx(
                   'No pudimos consultar el directorio. Vuelve a abrir el panel para reintentar.',
@@ -682,6 +687,15 @@ export function AdminPanel() {
               onReconcileKyc={handleReconcileKyc}
             />
           )}
+
+          {activeTab === 'notifications' &&
+            !directoryLoading &&
+            !directoryError && (
+              <AdminNotificationsSection
+                users={users}
+                onSent={(message) => showNotification(message)}
+              />
+            )}
 
           {activeTab === 'rbac' && <AdminRbacSection />}
 
