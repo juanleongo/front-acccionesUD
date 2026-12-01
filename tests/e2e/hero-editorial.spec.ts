@@ -1,51 +1,75 @@
 import { expect, test } from '@playwright/test';
 import { accountFixture } from '../fixtures/account';
 
-test('el carrusel avanza al estar visible y se puede pausar', async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.addInitScript(() =>
-    localStorage.setItem('acciones_ud_locale', 'es'),
-  );
-  await page.setViewportSize({ width: 390, height: 900 });
-  await page.route('https://www.tradingview-widget.com/**', (route) =>
-    route.abort(),
-  );
-  await page.goto('/');
-  const track = page.getByRole('group', { name: 'Perfiles de comisionistas' });
-  await track.scrollIntoViewIfNeeded();
-  await page.mouse.move(195, 20);
-  await expect
-    .poll(() =>
-      track.evaluate((node) => ({
-        ready: node.scrollWidth > node.clientWidth,
-        hovered: node.closest('section')?.matches(':hover'),
-        focused: node.closest('section')?.matches(':focus-within'),
-        visibleTab: !document.hidden,
-        visibleTrack:
-          node.getBoundingClientRect().bottom > 0 &&
-          node.getBoundingClientRect().top < innerHeight,
-      })),
-    )
-    .toEqual({
-      ready: true,
-      hovered: false,
-      focused: false,
-      visibleTab: true,
-      visibleTrack: true,
+for (const { width, theme, locale } of [
+  { width: 320, theme: 'light', locale: 'es' },
+  { width: 390, theme: 'dark', locale: 'en' },
+  { width: 768, theme: 'light', locale: 'en' },
+  { width: 1366, theme: 'dark', locale: 'es' },
+  { width: 1440, theme: 'light', locale: 'es' },
+  { width: 2560, theme: 'dark', locale: 'en' },
+])
+  test(`el carrusel reanuda con el control enfocado en ${width}px ${theme}/${locale}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.addInitScript(
+      ({ locale, theme }) => {
+        localStorage.setItem('acciones_ud_locale', locale);
+        localStorage.setItem('acciones_ud_theme', theme);
+      },
+      { locale, theme },
+    );
+    await page.setViewportSize({ width, height: 900 });
+    await page.route('https://www.tradingview-widget.com/**', (route) =>
+      route.abort(),
+    );
+    await page.goto('/');
+    const track = page.getByRole('group', {
+      name: locale === 'es' ? 'Perfiles de comisionistas' : 'Broker profiles',
     });
-  await expect(
-    page.getByRole('button', { name: 'Pausar carrusel' }),
-  ).toBeVisible();
-  await expect
-    .poll(() => track.evaluate((node) => node.scrollLeft), { timeout: 12_000 })
-    .toBeGreaterThan(0);
-  await page.getByRole('button', { name: 'Pausar carrusel' }).click();
-  await expect(
-    page.getByRole('button', { name: 'Reanudar carrusel' }),
-  ).toBeVisible();
-});
+    await track.scrollIntoViewIfNeeded();
+    const pause = page.getByRole('button', {
+      name: locale === 'es' ? 'Pausar carrusel' : 'Pause carousel',
+    });
+    await pause.click();
+    const resume = page.getByRole('button', {
+      name: locale === 'es' ? 'Reanudar carrusel' : 'Resume carousel',
+    });
+    await expect(resume).toBeVisible();
+    await resume.click();
+    // WebKit does not focus buttons on pointer click; cover keyboard focus too.
+    await pause.focus();
+    await expect(pause).toBeFocused();
+    // Keep the pointer and focus on the control while the carousel resumes.
+    await expect
+      .poll(() => track.evaluate((node) => node.scrollLeft), {
+        timeout: 12_000,
+      })
+      .toBeGreaterThan(0);
+    await pause.click();
+    const last = page
+      .getByRole('group', {
+        name:
+          locale === 'es' ? 'Diapositivas de comisionistas' : 'Broker slides',
+      })
+      .getByRole('button')
+      .last();
+    await last.click();
+    await expect
+      .poll(() =>
+        track.evaluate((node) =>
+          Math.abs(node.scrollLeft - (node.scrollWidth - node.clientWidth)),
+        ),
+      )
+      .toBeLessThan(2);
+    await expect(last).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  });
 
 for (const locale of ['es', 'en'] as const)
   for (const theme of ['light', 'dark'] as const) {
