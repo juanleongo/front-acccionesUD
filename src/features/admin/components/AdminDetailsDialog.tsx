@@ -1,6 +1,13 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/components/ui/Icon';
 import { useLocale } from '@/lib/i18n';
@@ -14,7 +21,8 @@ import styles from './admin-details.module.css';
 export interface AdminDetailsProps {
   title: string;
   dialogTitle?: string | undefined;
-  value: Record<string, unknown>;
+  value?: Record<string, unknown>;
+  children?: ReactNode;
   description?: string | undefined;
   unit?: string | undefined;
   context?: Record<string, unknown> | undefined;
@@ -24,6 +32,7 @@ function AdminDetailsDialog({
   title,
   dialogTitle,
   value,
+  children,
   description,
   unit,
   context,
@@ -36,7 +45,7 @@ function AdminDetailsDialog({
   const { locale, tx } = useLocale();
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const details = collectAdminDetails(value);
+  const details = collectAdminDetails(value ?? {});
   const contextRows = collectAdminDetails(context ?? {}, false).rows;
   const fieldPath = (path: string[]) =>
     path
@@ -222,7 +231,7 @@ function AdminDetailsDialog({
             </div>
           </section>
         )}
-        {!Object.keys(value).length && (
+        {value && !Object.keys(value).length && (
           <p className={styles.empty}>
             {tx(
               'El servidor no proporciona categorías adicionales para este indicador.',
@@ -230,6 +239,7 @@ function AdminDetailsDialog({
             )}
           </p>
         )}
+        {children}
       </div>
       <footer className={styles.footer}>
         <button type="button" className={styles.closeButton} onClick={onClose}>

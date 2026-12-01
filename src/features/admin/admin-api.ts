@@ -352,12 +352,28 @@ export async function updateMarketOverride(
 
 export async function getAdminUsersDirectory(
   signal?: AbortSignal,
+  filters?: {
+    account_status?: 'active';
+    q?: string;
+    limit: number;
+    offset: number;
+  },
 ): Promise<UserDirectoryPage> {
   return browserHttp.request({
     path: '/api/v1/admin/users',
     method: 'GET',
     response: 'json',
     parse: userDirectoryPageSchema.parse,
+    ...(filters && {
+      query: {
+        limit: String(filters.limit),
+        offset: String(filters.offset),
+        ...(filters.q && { q: filters.q }),
+        ...(filters.account_status && {
+          account_status: filters.account_status,
+        }),
+      },
+    }),
     ...(signal ? { signal } : {}),
   });
 }

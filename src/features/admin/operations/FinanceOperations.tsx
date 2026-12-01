@@ -10,6 +10,7 @@ import { CustomSelect } from '@/components/ui/CustomSelect';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { useLocale } from '@/lib/i18n';
 import { formatAdminDetail } from '../components/admin-detail-format';
+import { AdminDetailsButton } from '../components/AdminDetailsDialog';
 import {
   adminRead,
   adminWrite,
@@ -34,6 +35,7 @@ import {
   type Column,
 } from './OperationsUi';
 import styles from './operations.module.css';
+import { UserDirectoryBreakdown } from './UserDirectoryBreakdown';
 
 export function RealKpis() {
   const { tx, locale } = useLocale();
@@ -166,25 +168,47 @@ export function RealKpis() {
                         {tx('Cifra parcial', 'Partial figure')}
                       </span>
                     )}
-                    <Evidence
-                      title={tx('Ver desglose', 'View breakdown')}
-                      dialogTitle={label}
-                      description={
-                        descriptions[key]
-                          ? tx(...descriptions[key])
-                          : tx(
-                              'Detalle del indicador seleccionado.',
-                              'Details of the selected indicator.',
-                            )
-                      }
-                      unit={unit}
-                      context={{
-                        value,
-                        ...period,
-                        as_of: data.as_of,
-                      }}
-                      value={breakdown}
-                    />
+                    {key === 'registered_users' || key === 'active_users' ? (
+                      <AdminDetailsButton
+                        title={tx('Ver desglose', 'View breakdown')}
+                        dialogTitle={label}
+                        description={
+                          key === 'active_users'
+                            ? tx(
+                                'Cuentas con estado activo en el directorio.',
+                                'Accounts marked active in the directory.',
+                              )
+                            : tx(
+                                'Todas las cuentas del directorio, cualquiera sea su estado.',
+                                'All accounts in the directory, regardless of status.',
+                              )
+                        }
+                      >
+                        <UserDirectoryBreakdown
+                          activeOnly={key === 'active_users'}
+                        />
+                      </AdminDetailsButton>
+                    ) : (
+                      <Evidence
+                        title={tx('Ver desglose', 'View breakdown')}
+                        dialogTitle={label}
+                        description={
+                          descriptions[key]
+                            ? tx(...descriptions[key])
+                            : tx(
+                                'Detalle del indicador seleccionado.',
+                                'Details of the selected indicator.',
+                              )
+                        }
+                        unit={unit}
+                        context={{
+                          value,
+                          ...period,
+                          as_of: data.as_of,
+                        }}
+                        value={breakdown}
+                      />
+                    )}
                   </article>
                 );
               })}

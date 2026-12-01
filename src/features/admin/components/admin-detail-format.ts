@@ -53,6 +53,7 @@ const labels: Record<string, readonly [string, string]> = {
   effective_from: ['Vigente desde', 'Effective from'],
   pending: ['Pendiente', 'Pending'],
   active: ['Activo', 'Active'],
+  pending_broker_activation: ['Pendiente de activación', 'Pending activation'],
   inactive: ['Inactivo', 'Inactive'],
   disabled: ['Suspendido', 'Disabled'],
   failed: ['Fallidos', 'Failed'],
