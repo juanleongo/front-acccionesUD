@@ -85,7 +85,10 @@ for (const locale of ['es', 'en'] as const) {
           unavailable: false,
         };
       else if (path === '/api/v1/markets')
-        data = [{ code: 'NASDAQ', name: 'Nasdaq' }];
+        data = [
+          { code: 'NASDAQ', name: 'Nasdaq' },
+          { code: 'NYSE', name: 'New York Stock Exchange' },
+        ];
       else if (path === '/api/v1/markets/clock')
         data = {
           is_open: marketOpen,
@@ -96,9 +99,9 @@ for (const locale of ['es', 'en'] as const) {
         };
       else if (path.endsWith('/status'))
         data = {
-          market: 'NASDAQ',
+          market: path.includes('/NYSE/') ? 'NYSE' : 'NASDAQ',
           date: '2026-11-26',
-          open: marketOpen,
+          open: marketOpen && !path.includes('/NYSE/'),
           open_at: instant,
           close_at: '2026-11-26T21:00:00Z',
           override: false,
@@ -107,7 +110,7 @@ for (const locale of ['es', 'en'] as const) {
         data = {
           results: [
             { symbol: 'AAPL', name: 'Apple Inc.', exchange: 'NASDAQ' },
-            { symbol: 'NVDA', name: 'NVIDIA Corporation', exchange: 'NASDAQ' },
+            { symbol: 'NVDA', name: 'NVIDIA Corporation', exchange: 'NYSE' },
           ],
           total: 2,
           page_size: 20,
@@ -125,7 +128,7 @@ for (const locale of ['es', 'en'] as const) {
           as_of: instant,
           currency: 'USD',
           source: 'Alpaca',
-          is_delayed: true,
+          is_delayed: false,
           is_stale: staleQuote,
         };
       else if (/\/api\/v1\/instruments\/(AAPL|NVDA)$/.test(path))
@@ -133,7 +136,7 @@ for (const locale of ['es', 'en'] as const) {
           symbol: path.split('/').at(-1),
           tradable: true,
           fractionable: true,
-          exchange: 'NASDAQ',
+          exchange: path.endsWith('/NVDA') ? 'NYSE' : 'NASDAQ',
         };
       else if (path === '/api/v1/portfolio/positions')
         data = {
@@ -209,7 +212,15 @@ for (const locale of ['es', 'en'] as const) {
     const quote = page.getByRole('region', {
       name: locale === 'es' ? 'Precio de AAPL' : 'AAPL price',
     });
+    const schedule = orderPanel.getByRole('checkbox', {
+      name:
+        locale === 'es'
+          ? 'Programar para la próxima apertura si el mercado está cerrado'
+          : 'Schedule for next market open if market is closed',
+    });
     await expect(quote.getByText('$100.00 USD', { exact: true })).toBeVisible();
+    await expect(schedule).toBeDisabled();
+    await expect(schedule).not.toBeChecked();
     await quote
       .getByRole('button', {
         name: locale === 'es' ? 'Actualizar precio' : 'Refresh price',
@@ -230,6 +241,7 @@ for (const locale of ['es', 'en'] as const) {
     await expect(
       quote.getByText(locale === 'es' ? /^Mercado cerrado/ : /^Market closed/),
     ).toBeVisible();
+    await expect(schedule).toBeChecked();
     staleQuote = false;
     marketOpen = true;
     await quote
@@ -237,6 +249,7 @@ for (const locale of ['es', 'en'] as const) {
         name: locale === 'es' ? 'Actualizar precio' : 'Refresh price',
       })
       .click();
+    await expect(schedule).not.toBeChecked();
     const apple = page.locator('[data-instrument="AAPL"]');
     const assertLogo = async (
       image: ReturnType<typeof page.locator>,
@@ -269,6 +282,7 @@ for (const locale of ['es', 'en'] as const) {
     );
     await page.getByRole('option', { name: /NVDA/ }).click();
     await expect(page.locator('#order-symbol-select')).toHaveValue('NVDA');
+    await expect(schedule).toBeChecked();
     await assertLogo(
       page
         .getByRole('region', {
@@ -279,6 +293,7 @@ for (const locale of ['es', 'en'] as const) {
     );
     await apple.click();
     await expect(page.locator('#order-symbol-select')).toHaveValue('AAPL');
+    await expect(schedule).not.toBeChecked();
     await page
       .getByRole('button', {
         name:

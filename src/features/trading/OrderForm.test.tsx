@@ -19,6 +19,14 @@ import {
   getInstrumentDetails,
   type OrderDetail,
 } from './trading-api';
+const session = vi.hoisted(() => ({
+  state: 'open' as 'open' | 'closed' | 'unknown',
+  checking: false,
+  refresh: vi.fn(),
+}));
+vi.mock('./use-instrument-session', () => ({
+  useInstrumentSession: () => session,
+}));
 vi.mock('./trading-api', () => ({
   previewOrder: vi.fn(),
   submitOrder: vi.fn(),
@@ -38,9 +46,15 @@ const preview = {
   requires_extra_authorization: false,
   authorization_method: 'none' as const,
   market_open: true,
-  scheduled_for: null,
+  scheduled_for: null as string | null,
+};
+const closedPreview = {
+  ...preview,
+  market_open: false,
+  scheduled_for: '2026-11-27T14:30:00Z',
 };
 beforeEach(() => {
+  session.state = 'open';
   vi.mocked(getInstrumentDetails).mockResolvedValue({
     symbol: 'AAPL',
     tradable: true,
@@ -156,8 +170,15 @@ it('rechaza cantidades con más precisión que el contrato sin redondearlas ni e
   expect(submitOrder).not.toHaveBeenCalled();
 });
 
-it('retira la revisión anterior al recalcular y conserva la programación elegida', async () => {
+it('calcula el presupuesto con programación automática cuando la bolsa está cerrada', async () => {
+  session.state = 'closed';
+  vi.mocked(previewOrder).mockResolvedValue(closedPreview);
   setup(true);
+  const schedule = screen.getByRole('checkbox', {
+    name: /Programar para la próxima apertura/,
+  });
+  expect(schedule).toBeChecked();
+  expect(schedule).toBeDisabled();
   const calculate = await screen.findByRole('button', {
     name: 'Calcular compra',
   });
@@ -171,34 +192,75 @@ it('retira la revisión anterior al recalcular y conserva la programación elegi
     resolve = done;
   });
   vi.mocked(previewOrder).mockImplementation(() => pending);
-  const schedule = screen.getByRole('checkbox', {
-    name: /Programar para la próxima apertura/,
-  });
-  expect(schedule).toBeEnabled();
-  fireEvent.click(schedule);
-  expect(schedule).toBeChecked();
   fireEvent.click(calculate);
-  expect(
-    screen.queryByRole('checkbox', {
-      name: /Programar para la próxima apertura/,
-    }),
-  ).not.toBeInTheDocument();
+  expect(schedule).toBeChecked();
   expect(
     screen.queryByRole('button', { name: 'Consultar vista previa' }),
   ).not.toBeInTheDocument();
-  await act(async () => resolve(preview));
-  await waitFor(() =>
-    expect(
-      screen.getByRole('checkbox', {
-        name: /Programar para la próxima apertura/,
-      }),
-    ).toBeChecked(),
-  );
+  await act(async () => resolve(closedPreview));
+  await screen.findByRole('button', { name: 'Consultar vista previa' });
   expect(previewOrder).toHaveBeenLastCalledWith(
     expect.objectContaining({ schedule_if_closed: true }),
     expect.any(AbortSignal),
   );
   expect(submitOrder).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['open', preview],
+  ['closed', closedPreview],
+] as const)(
+  'aplica el estado %s a la vista previa y al envío de una compra por cantidad',
+  async (state, result) => {
+    session.state = state;
+    vi.mocked(previewOrder).mockResolvedValue(result);
+    setup();
+    const schedule = screen.getByRole('checkbox', {
+      name: /Programar para la próxima apertura/,
+    });
+    expect(schedule).toBeDisabled();
+    expect(schedule).toHaveProperty('checked', state === 'closed');
+    await showPreview();
+    const expected = expect.objectContaining({
+      side: 'buy',
+      schedule_if_closed: state === 'closed',
+    });
+    expect(previewOrder).toHaveBeenCalledWith(expected);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Confirmar y enviar orden' }),
+    );
+    await waitFor(() =>
+      expect(submitOrder).toHaveBeenCalledWith(expected, expect.any(String)),
+    );
+  },
+);
+
+it('actualiza una compra programada si la bolsa abre antes de confirmar', async () => {
+  session.state = 'closed';
+  vi.mocked(previewOrder)
+    .mockResolvedValueOnce(closedPreview)
+    .mockResolvedValue(preview);
+  setup();
+  await showPreview();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Confirmar y enviar orden' }),
+  );
+  await screen.findByText(/La sesión de la bolsa cambió/);
+  expect(submitOrder).not.toHaveBeenCalled();
+  expect(
+    screen.getByRole('checkbox', {
+      name: /Programar para la próxima apertura/,
+    }),
+  ).not.toBeChecked();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Confirmar y enviar orden' }),
+  );
+  await waitFor(() =>
+    expect(submitOrder).toHaveBeenCalledWith(
+      expect.objectContaining({ schedule_if_closed: false }),
+      expect.any(String),
+    ),
+  );
 });
 it('no anuncia cero resultados ni un catálogo vacío mientras carga los instrumentos', async () => {
   let resolve!: (value: Awaited<ReturnType<typeof searchAssets>>) => void;

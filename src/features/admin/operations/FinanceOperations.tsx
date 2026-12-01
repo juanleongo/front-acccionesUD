@@ -48,6 +48,9 @@ export function RealKpis() {
     retry: false,
   });
   const { data } = query;
+  const visibleMetrics = Object.entries(data?.metrics ?? {}).filter(
+    ([key]) => key !== 'active_subscriptions',
+  );
   const labels: Record<string, [string, string]> = {
     registered_users: ['Usuarios registrados', 'Registered users'],
     new_registrations: ['Nuevos registros', 'New registrations'],
@@ -58,7 +61,6 @@ export function RealKpis() {
       'Comisiones de la plataforma',
       'Platform commissions',
     ],
-    active_subscriptions: ['Suscripciones activas', 'Active subscriptions'],
     revenue_by_source: ['Ingresos por fuente', 'Revenue by source'],
     users_by_type: ['Inversionistas por perfil', 'Investors by profile'],
   };
@@ -86,10 +88,6 @@ export function RealKpis() {
     platform_commissions_usd: [
       'Participación de la plataforma en las comisiones calculables del período.',
       'Platform share of calculable commissions in the period.',
-    ],
-    active_subscriptions: [
-      'Suscripciones activas registradas por el servidor.',
-      'Active subscriptions recorded by the server.',
     ],
     revenue_by_source: [
       'Ingresos por comisiones y suscripciones. Una cifra parcial puede excluir operaciones sin tarifa histórica.',
@@ -142,7 +140,7 @@ export function RealKpis() {
               )}
             </p>
             <div className={styles.metricsGrid}>
-              {Object.entries(data.metrics).map(([key, metric]) => {
+              {visibleMetrics.map(([key, metric]) => {
                 const label = labels[key]
                   ? tx(...labels[key])
                   : key.replaceAll('_', ' ');

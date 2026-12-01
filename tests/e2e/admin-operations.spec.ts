@@ -125,6 +125,31 @@ for (const locale of ['es', 'en'] as const) {
               unit: 'USD',
               definition: 'kpi-v1.traded_volume_usd',
             },
+            active_subscriptions: {
+              value: 2,
+              unit: 'subscriptions',
+              definition: 'kpi-v1.active_subscriptions',
+            },
+            new_registrations: {
+              value: 5,
+              unit: 'users',
+              definition: 'kpi-v1.new_registrations',
+            },
+            executions_count: {
+              value: 12,
+              unit: 'executions',
+              definition: 'kpi-v1.executions_count',
+            },
+            platform_commissions_usd: {
+              value: '15.42',
+              unit: 'USD',
+              definition: 'kpi-v1.platform_commissions_usd',
+            },
+            revenue_by_source: {
+              value: '75.42',
+              unit: 'USD',
+              definition: 'kpi-v1.revenue_by_source',
+            },
           },
         };
       } else if (path === '/api/v1/admin/fee-schedules')
@@ -184,7 +209,13 @@ for (const locale of ['es', 'en'] as const) {
       name: locale === 'es' ? 'Ver desglose' : 'View breakdown',
       exact: true,
     });
-    await expect(breakdowns).toHaveCount(4);
+    await expect(breakdowns).toHaveCount(8);
+    await expect(
+      page.getByText(
+        locale === 'es' ? 'Suscripciones activas' : 'Active subscriptions',
+        { exact: true },
+      ),
+    ).toHaveCount(0);
     expect(
       directoryReads.filter((params) => params.has('offset')),
     ).toHaveLength(0);
@@ -264,8 +295,24 @@ for (const locale of ['es', 'en'] as const) {
       await expect(breakdowns.nth(index)).toBeFocused();
     }
     await expect(page.locator('main')).not.toContainText('by_level');
-    for (const width of [320, 390, 1440, 2560]) {
+    for (const [width, columns] of [
+      [320, 1],
+      [390, 1],
+      [1024, 2],
+      [1280, 4],
+      [1440, 4],
+      [2560, 4],
+    ] as const) {
       await page.setViewportSize({ width, height: 1000 });
+      const rows = await breakdowns.evaluateAll((buttons) => {
+        const cardsPerRow = new Map<number, number>();
+        for (const button of buttons) {
+          const top = button.closest('article')!.getBoundingClientRect().top;
+          cardsPerRow.set(top, (cardsPerRow.get(top) ?? 0) + 1);
+        }
+        return [...cardsPerRow.values()];
+      });
+      expect(rows).toEqual(Array.from({ length: 8 / columns }, () => columns));
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
