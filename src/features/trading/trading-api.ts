@@ -4,8 +4,8 @@ import { browserHttp } from '@/lib/api/client';
 
 const decimal = z
   .string()
-  .regex(/^-?\d+(?:\.\d+)?$/)
-  .refine((value) => Number.isFinite(Number(value)));
+  .regex(/^[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/)
+  .refine((value) => Number.isFinite(Number(value)), 'Decimal fuera de rango');
 export const orderSchema = z.object({
   id: z.string(),
   status: z.string(),
