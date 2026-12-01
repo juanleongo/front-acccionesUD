@@ -105,6 +105,7 @@ export function getInstrumentDetails(symbol: string, signal: AbortSignal) {
       symbol: z.string(),
       tradable: z.boolean(),
       fractionable: z.boolean(),
+      name: z.string().optional(),
       exchange: z.string().optional(),
     }).parse,
   });

@@ -8,14 +8,16 @@ import styles from '../brokers.module.css';
 export function HistoryFilters({
   states,
   onApply,
+  initialStatus,
 }: {
   states: Record<string, string>;
   onApply: (filters: Filters) => void;
+  initialStatus?: string | undefined;
 }) {
   const { tx } = useLocale();
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState(initialStatus ?? '');
   const [error, setError] = useState('');
   return (
     <form

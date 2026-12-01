@@ -1,8 +1,12 @@
 'use client';
 
 import { LoadingState } from '@/components/ui/LoadingState';
-import { formatMarketDateTime, formatShareQuantity } from '@/lib/formatters';
+import { formatMarketDateTime } from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
+import {
+  availableShareQuantity,
+  formatShareQuantity,
+} from '@/lib/share-quantity';
 import styles from '../trading.module.css';
 
 export interface PositionRow {
@@ -75,9 +79,9 @@ export function PositionsCard({
             </thead>
             <tbody>
               {positions.map((position) => {
-                const available = Math.max(
-                  0,
-                  Number(position.qty) - Number(position.reserved_qty),
+                const available = availableShareQuantity(
+                  position.qty,
+                  position.reserved_qty,
                 );
                 return (
                   <tr key={position.symbol}>
@@ -88,19 +92,19 @@ export function PositionsCard({
                       className={styles.tabularNum}
                       data-label={tx('Cantidad', 'Qty')}
                     >
-                      {formatShareQuantity(position.qty)}
+                      {formatShareQuantity(position.qty, locale)}
                     </td>
                     <td
                       className={styles.tabularNum}
                       data-label={tx('Reservada', 'Reserved')}
                     >
-                      {formatShareQuantity(position.reserved_qty)}
+                      {formatShareQuantity(position.reserved_qty, locale)}
                     </td>
                     <td
                       className={styles.tabularNum}
                       data-label={tx('Disponible', 'Available')}
                     >
-                      <strong>{formatShareQuantity(available)}</strong>
+                      <strong>{formatShareQuantity(available, locale)}</strong>
                     </td>
                   </tr>
                 );

@@ -1,11 +1,8 @@
 'use client';
 
-import {
-  formatMarketDateTime,
-  formatUsd,
-  formatShareQuantity,
-} from '@/lib/formatters';
+import { formatMarketDateTime, formatUsd } from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
+import { formatShareQuantity } from '@/lib/share-quantity';
 import type { OrderDetail } from '../trading-api';
 import { formatOrderCause, formatOrderStatus } from '../trading-labels';
 import styles from '../trading.module.css';
@@ -35,7 +32,7 @@ export function OrderHistoryPanels({ order }: { order: OrderDetail }) {
                 className={styles.detailsItem}
               >
                 <strong className={styles.tabularNum}>
-                  {formatShareQuantity(item.qty)}{' '}
+                  {formatShareQuantity(item.qty, locale)}{' '}
                   {tx('acciones a', 'shares at')}{' '}
                   {formatUsd(item.price, {
                     withCode: true,

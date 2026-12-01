@@ -9,6 +9,7 @@ export default defineConfig({
     'registration.spec.ts',
     'profile-brokers-polish.spec.ts',
     'landing-pricing.spec.ts',
+    'account-preferences.spec.ts',
   ],
   workers: 2,
   outputDir: 'test-results/integration',

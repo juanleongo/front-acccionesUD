@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { LiveNotifications } from '@/features/notifications';
+import { LiveNotifications, type Notice } from '@/features/notifications';
 import { useRouter } from 'next/navigation';
 import {
   useEffect,
@@ -14,6 +14,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { SessionClosedOverlay } from '@/components/ui/SessionClosedOverlay';
 import { DashboardRecoveryCodes } from '@/features/login/client';
+import {
+  type BrokerEntryTab,
+  type BrokerEntryContext,
+  useBrokerSummary,
+} from '@/features/brokers';
+import { MarketSessionSummary } from '@/features/markets/client';
 import {
   formatKycSubmissionError,
   readKyc,
@@ -29,7 +35,13 @@ import {
 import { formatPersonName } from '@/lib/format-person-name';
 import { formatUsd } from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
-import { isAdministrationOnly } from '@/lib/workspace-access';
+import {
+  isAdministrationOnly,
+  hasInvestmentWorkspace,
+} from '@/lib/workspace-access';
+import { Icon } from '@/components/ui/Icon';
+import { LanguageToggle } from '@/components/ui/LanguageToggle';
+import { AccountProfilePanel } from './components/AccountProfilePanel';
 import { toggleDocumentTheme } from '@/lib/theme';
 import { DashboardHeader } from './components/DashboardHeader';
 import { DashboardOverviewSection } from './components/DashboardOverviewSection';
@@ -38,6 +50,7 @@ import { ProfileKycDialog } from './components/ProfileKycDialog';
 import {
   getGuideServerSnapshot,
   getGuideSnapshot,
+  isPersonalInvestmentSection,
   subscribeGuideStore,
   type DashboardSection,
 } from './dashboard-constants';
@@ -105,6 +118,11 @@ const DynamicBrokersHub = dynamic(
   { loading: () => <DashboardTabLoading /> },
 );
 
+const DynamicBrokerDashboardOverview = dynamic(
+  () => import('@/features/brokers').then((mod) => mod.BrokerDashboardOverview),
+  { loading: () => <DashboardTabLoading /> },
+);
+
 function subscribeMobile(callback: () => void) {
   const query = window.matchMedia('(max-width: 64rem)');
   query.addEventListener('change', callback);
@@ -127,9 +145,16 @@ export function Dashboard({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeSection, setActiveSection] =
     useState<DashboardSection>(initialSection);
-  const [brokerEntry, setBrokerEntry] = useState<'current' | 'directory'>(
-    'current',
-  );
+  const [brokerEntry, setBrokerEntry] = useState<BrokerEntryTab>('current');
+  const [brokerEntryRole, setBrokerEntryRole] = useState<
+    'broker' | 'investor' | undefined
+  >(undefined);
+  const [brokerPortalSeq, setBrokerPortalSeq] = useState(0);
+  const [brokerEntryContext, setBrokerEntryContext] =
+    useState<BrokerEntryContext>({});
+  const [workspaceOverride, setWorkspaceOverride] = useState<
+    'broker' | 'investor' | null
+  >(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [profileTab, setProfileTab] = useState<'info' | 'edit' | 'kyc'>('info');
   const [kycModalStep, setKycModalStep] = useState(2);
@@ -179,7 +204,31 @@ export function Dashboard({
         }
       : userQuery.data;
   const administrationOnly = Boolean(user && isAdministrationOnly(user.roles));
-  const canLoadInvestmentData = Boolean(user) && !administrationOnly;
+  const pendingBrokerActivation = Boolean(
+    user &&
+    user.account_status === 'pending_broker_activation' &&
+    !hasInvestmentWorkspace(user.roles),
+  );
+  const isBroker = Boolean(user?.roles?.includes('broker'));
+  const hasInvestorRole = Boolean(user?.roles?.includes('investor'));
+  const workspaceView: 'broker' | 'investor' = isBroker
+    ? hasInvestorRole &&
+      (workspaceOverride === 'investor' ||
+        (workspaceOverride === null &&
+          isPersonalInvestmentSection(activeSection)))
+      ? 'investor'
+      : 'broker'
+    : 'investor';
+  const canLoadInvestmentData =
+    hasInvestorRole &&
+    workspaceView === 'investor' &&
+    !administrationOnly &&
+    !pendingBrokerActivation;
+  const brokerSummary = useBrokerSummary(
+    user?.user_id,
+    isBroker && workspaceView === 'broker' && !pendingBrokerActivation,
+    activeSection !== 'dashboard',
+  );
 
   useEffect(() => {
     if (administrationOnly) router.replace('/admin');
@@ -263,9 +312,7 @@ export function Dashboard({
           realWallet.reserved_balance_usd +
           realWallet.invested_equity_usd,
       )
-    : hasRealAccount || user
-      ? '$0.00'
-      : dashboardPreview.accountValue;
+    : '$0.00';
 
   const editableLevel =
     overrideLevel ??
@@ -286,8 +333,52 @@ export function Dashboard({
     : [];
 
   function navigateToSection(section: DashboardSection) {
-    setBrokerEntry('current');
+    if (isBroker && isPersonalInvestmentSection(section)) {
+      if (!hasInvestorRole) return;
+      setWorkspaceOverride('investor');
+    }
+    const brokerMode = isBroker && workspaceView === 'broker';
+    setBrokerEntry(brokerMode ? 'clients' : 'current');
+    setBrokerEntryRole(brokerMode ? 'broker' : 'investor');
+    setBrokerEntryContext({});
     setActiveSection(section);
+    if (mobile) setMobileOpen(false);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  function switchWorkspace(view: 'broker' | 'investor') {
+    if (
+      (view === 'broker' && !isBroker) ||
+      (view === 'investor' && !hasInvestorRole)
+    )
+      return;
+    profileDialog.current?.close();
+    setWorkspaceOverride(view);
+    setBrokerEntry(view === 'broker' ? 'clients' : 'current');
+    setBrokerEntryRole(view);
+    setBrokerEntryContext({});
+    setActiveSection('dashboard');
+    if (mobile) setMobileOpen(false);
+  }
+
+  function openBrokerPortal(
+    tab: BrokerEntryTab,
+    role: 'broker' | 'investor' = isBroker ? 'broker' : 'investor',
+    context: BrokerEntryContext = {},
+  ) {
+    if (
+      (role === 'broker' && !isBroker) ||
+      (role === 'investor' && !hasInvestorRole)
+    )
+      return;
+    setWorkspaceOverride(role);
+    setBrokerEntry(tab);
+    setBrokerEntryRole(role);
+    setBrokerEntryContext(context);
+    setBrokerPortalSeq((seq) => seq + 1);
+    setActiveSection('advisors');
     if (mobile) setMobileOpen(false);
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -297,6 +388,60 @@ export function Dashboard({
   function startOrderForSymbol(symbol: string) {
     setOrderSymbol(symbol);
     navigateToSection('orders');
+  }
+
+  function openNotificationTarget(notice: Notice) {
+    const payload = notice.payload;
+    const proposalId =
+      typeof payload.proposal_id === 'string' ? payload.proposal_id : '';
+    if (
+      proposalId ||
+      notice.event_type === 'proposal_updates' ||
+      notice.event_type === 'proposals'
+    ) {
+      openBrokerPortal(
+        'proposals',
+        isBroker ? 'broker' : 'investor',
+        proposalId ? { proposalId } : {},
+      );
+      return;
+    }
+    if (notice.event_type === 'approval_requests') {
+      if (isBroker) openBrokerPortal('reviews', 'broker');
+      else navigateToSection('orders');
+      return;
+    }
+    if (notice.event_type === 'broker_link_updates') {
+      openBrokerPortal(
+        isBroker ? 'clients' : 'current',
+        isBroker ? 'broker' : 'investor',
+      );
+      return;
+    }
+    if (notice.event_type === 'daily_summary' || payload.report_id) {
+      if (isBroker) openBrokerPortal('reports', 'broker');
+      else navigateToSection('portfolio');
+      return;
+    }
+    if (
+      notice.event_type === 'order_executions' ||
+      notice.event_type === 'order_updates'
+    ) {
+      navigateToSection(hasInvestorRole ? 'orders' : 'markets');
+      return;
+    }
+    if (notice.event_type === 'balance_changes') {
+      navigateToSection(hasInvestorRole ? 'funds' : 'dashboard');
+      return;
+    }
+    if (
+      notice.event_type === 'price_changes' ||
+      notice.event_type.startsWith('market_')
+    ) {
+      navigateToSection('markets');
+      return;
+    }
+    navigateToSection('dashboard');
   }
 
   function toggleInterest(value: string) {
@@ -568,6 +713,108 @@ export function Dashboard({
     );
   }
 
+  if (pendingBrokerActivation && user) {
+    return (
+      <div className={styles.pendingAccountShell}>
+        <header className={styles.pendingAccountHeader}>
+          <div className={styles.pendingBrand}>
+            <span className={styles.pendingBrandBadge}>
+              <Icon name="shield" size={18} />
+            </span>
+            <div>
+              <strong>Acciones UD</strong>
+              <span>
+                {tx(
+                  'Portal de comisionistas · Estado de cuenta',
+                  'Broker portal · Account status',
+                )}
+              </span>
+            </div>
+          </div>
+          <div className={styles.pendingAccountActions}>
+            <LanguageToggle />
+            <button
+              type="button"
+              className={styles.secondary}
+              onClick={toggleTheme}
+              aria-label={tx('Cambiar tema de color', 'Toggle color theme')}
+            >
+              <Icon name="sun" size={16} />
+              <span>{tx('Tema', 'Theme')}</span>
+            </button>
+            <button
+              type="button"
+              className={styles.primary}
+              disabled={userQuery.isFetching}
+              onClick={() => void userQuery.refetch()}
+            >
+              <Icon name="exchange" size={16} />
+              <span>
+                {userQuery.isFetching
+                  ? tx('Consultando…', 'Checking…')
+                  : tx('Actualizar estado', 'Refresh status')}
+              </span>
+            </button>
+          </div>
+        </header>
+
+        <main id="dashboard-content" className={styles.pendingAccountMain}>
+          <section className={styles.pendingActivationCard} role="status">
+            <div className={styles.pendingActivationIcon}>
+              <Icon name="shield" size={24} />
+            </div>
+            <div className={styles.pendingActivationCopy}>
+              <span className={styles.pendingActivationEyebrow}>
+                {tx(
+                  'Verificación 2FA confirmada',
+                  '2FA verification confirmed',
+                )}
+              </span>
+              <h1>
+                {tx(
+                  'Tu cuenta de comisionista está pendiente de activación',
+                  'Your broker account is pending activation',
+                )}
+              </h1>
+              <p>
+                {tx(
+                  'Tu registro y tu autenticador en dos pasos ya quedaron guardados. Un administrador debe aprobar tu activación para habilitar las herramientas de comisionista. Cuando la aprueben, pulsa «Actualizar estado» o vuelve a iniciar sesión.',
+                  'Your registration and two-factor authentication are now set up. An administrator must approve your activation to unlock broker tools. Once approved, click “Refresh status” or sign in again.',
+                )}
+              </p>
+            </div>
+            <div className={styles.pendingActivationButtons}>
+              <button
+                type="button"
+                className={styles.secondary}
+                disabled={loggingOut}
+                onClick={() => void handleLogout()}
+              >
+                <Icon name="arrow" size={16} />
+                <span>
+                  {loggingOut
+                    ? tx('Saliendo…', 'Signing out…')
+                    : tx('Ir a iniciar sesión', 'Go to sign in')}
+                </span>
+              </button>
+            </div>
+          </section>
+
+          <AccountProfilePanel
+            user={user}
+            onSaved={(profile) => {
+              const updated = { ...user, ...profile };
+              setLocalUser(updated);
+              queryClient.setQueryData(queryKeys.users.me(), updated);
+            }}
+            onLogout={() => void handleLogout()}
+            loggingOut={loggingOut}
+          />
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className={`${styles.dashboard} ${collapsed ? styles.collapsed : ''}`}>
       <a className={styles.skip} href="#dashboard-content">
@@ -589,12 +836,21 @@ export function Dashboard({
 
       <DashboardSidebar
         activeSection={activeSection}
+        activeBrokerTab={brokerEntry}
         collapsed={collapsed}
         mobile={mobile}
         mobileOpen={mobileOpen}
         isAdmin={Boolean(user?.roles?.includes('administrator'))}
+        isBroker={isBroker}
+        workspaceView={workspaceView}
+        canSwitchWorkspace={isBroker && hasInvestorRole}
+        onSwitchWorkspace={() =>
+          switchWorkspace(workspaceView === 'broker' ? 'investor' : 'broker')
+        }
         loggingOut={loggingOut}
         onNavigate={navigateToSection}
+        onOpenBrokerTab={(tab) => openBrokerPortal(tab, 'broker')}
+        onNewProposal={() => openBrokerPortal('create', 'broker')}
         onToggleCollapse={() => {
           if (window.matchMedia('(max-width: 64rem)').matches) {
             setMobileOpen(false);
@@ -611,9 +867,18 @@ export function Dashboard({
         <DashboardHeader
           menuRef={menu}
           activeSection={activeSection}
+          activeBrokerTab={brokerEntry}
           mobile={mobile}
           mobileOpen={mobileOpen}
           collapsed={collapsed}
+          isBroker={isBroker}
+          workspaceView={workspaceView}
+          {...(brokerSummary.clientsCount !== undefined
+            ? { brokerClientsCount: brokerSummary.clientsCount }
+            : {})}
+          brokerPendingCount={brokerSummary.pendingRequestsCount}
+          isLoadingBroker={brokerSummary.isLoading}
+          brokerSummaryUnavailable={brokerSummary.isError}
           isLoadingAccount={isLoadingAccount}
           hasRealWallet={Boolean(realWallet)}
           headerAccountTotal={headerAccountTotal}
@@ -628,53 +893,139 @@ export function Dashboard({
         <main id="dashboard-content" className={styles.content}>
           <DashboardRecoveryCodes />
 
-          {activeSection === 'dashboard' && (
-            <DashboardOverviewSection
-              user={user}
-              realWallet={realWallet}
-              hasRealAccount={hasRealAccount}
-              isLoadingData={isLoadingAccount}
-              guideDismissed={guideDismissed}
-              onNavigate={navigateToSection}
-              onExploreAdvisors={() => {
-                navigateToSection('advisors');
-                setBrokerEntry('directory');
-              }}
-              onStartOrderForSymbol={startOrderForSymbol}
-              onOpenKycModal={() => {
-                setProfileTab('kyc');
-                setKycModalStep(2);
-                profileDialog.current?.showModal();
-              }}
-            />
-          )}
+          {isBroker &&
+            !hasInvestorRole &&
+            isPersonalInvestmentSection(activeSection) && (
+              <section className={styles.brokerSpaceBanner} role="status">
+                <span>
+                  {tx(
+                    'Esta sección requiere un espacio personal de inversión habilitado. Tu portal profesional sigue disponible.',
+                    'This section requires an enabled personal investment workspace. Your professional portal remains available.',
+                  )}
+                </span>
+                <button
+                  type="button"
+                  className={styles.brokerSpaceReturnBtn}
+                  onClick={() => switchWorkspace('broker')}
+                >
+                  {tx(
+                    'Volver al resumen profesional',
+                    'Return to professional overview',
+                  )}
+                </button>
+              </section>
+            )}
+
+          {activeSection === 'dashboard' &&
+            isBroker &&
+            workspaceView === 'broker' &&
+            user && (
+              <DynamicBrokerDashboardOverview
+                userId={user.user_id}
+                firstName={normalizedFirstNames.split(/\s+/)[0] || displayName}
+                fullName={displayName}
+                userEmail={user.email}
+                userPhone={user.phone}
+                mfaEnrolled={user.mfa_enrolled}
+                canSwitchToInvestor={hasInvestorRole}
+                workspaceView={workspaceView}
+                marketSessionSlot={<MarketSessionSummary />}
+                onSwitchWorkspace={switchWorkspace}
+                onOpenBrokerTab={(tab, context) =>
+                  openBrokerPortal(tab, 'broker', context)
+                }
+                onNavigateSection={navigateToSection}
+                onOpenAccountProfile={() => profileDialog.current?.showModal()}
+              />
+            )}
+
+          {activeSection === 'dashboard' &&
+            !(isBroker && workspaceView === 'broker') && (
+              <>
+                {isBroker && (
+                  <div className={styles.brokerSpaceBanner}>
+                    <span>
+                      {tx(
+                        'Estás viendo tu cuenta personal de inversión. Tu panel principal operativo sigue disponible en el Portal Comisionista.',
+                        'You are viewing your personal investor space. Your main operational cockpit remains available in the Broker Portal.',
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      className={styles.brokerSpaceReturnBtn}
+                      onClick={() => switchWorkspace('broker')}
+                    >
+                      {tx(
+                        '← Volver a Portal Comisionista',
+                        '← Return to Broker Portal',
+                      )}
+                    </button>
+                  </div>
+                )}
+                <DashboardOverviewSection
+                  user={user}
+                  realWallet={realWallet}
+                  hasRealAccount={hasRealAccount}
+                  isLoadingData={isLoadingAccount}
+                  guideDismissed={guideDismissed}
+                  onNavigate={navigateToSection}
+                  onExploreAdvisors={() =>
+                    openBrokerPortal('directory', 'investor')
+                  }
+                  onStartOrderForSymbol={startOrderForSymbol}
+                  onOpenKycModal={() => {
+                    setProfileTab('kyc');
+                    setKycModalStep(2);
+                    profileDialog.current?.showModal();
+                  }}
+                />
+              </>
+            )}
 
           {activeSection === 'markets' && <DynamicMarkets />}
 
-          {activeSection === 'orders' && (
+          {activeSection === 'orders' && canLoadInvestmentData && (
             <DynamicTradingTerminal initialSymbol={orderSymbol} />
           )}
 
-          {activeSection === 'portfolio' && (
+          {activeSection === 'portfolio' && canLoadInvestmentData && (
             <DynamicPortfolioDashboard
               onNavigateToOrder={startOrderForSymbol}
             />
           )}
 
-          {activeSection === 'premium' && <DynamicPremiumPanel />}
-          {activeSection === 'notifications' && user && (
-            <DynamicNotificationsPanel userId={user.user_id} />
+          {activeSection === 'premium' && canLoadInvestmentData && (
+            <DynamicPremiumPanel />
           )}
-          {activeSection === 'funds' && <DynamicWalletDashboard />}
+          {activeSection === 'notifications' && user && (
+            <DynamicNotificationsPanel
+              userId={user.user_id}
+              liveUpdates
+              isBroker={isBroker && workspaceView === 'broker'}
+              onOpenNotice={openNotificationTarget}
+            />
+          )}
+          {activeSection === 'funds' && canLoadInvestmentData && (
+            <DynamicWalletDashboard />
+          )}
 
           {activeSection === 'advisors' && (
             <div>
               <div className={styles.sectionSpacing}>
                 <DynamicBrokersHub
+                  key={`${brokerEntry}-${brokerEntryRole ?? 'auto'}-${brokerPortalSeq}`}
                   initialTab={brokerEntry}
+                  lockRole
+                  initialContext={brokerEntryContext}
+                  onTabChange={setBrokerEntry}
+                  {...(brokerEntryRole ? { initialRole: brokerEntryRole } : {})}
                   {...(user?.user_id ? { userId: user.user_id } : {})}
                   {...(user?.roles ? { userRoles: user.roles } : {})}
-                  onNavigateToOrder={startOrderForSymbol}
+                  onNavigateToOrder={
+                    workspaceView === 'investor'
+                      ? startOrderForSymbol
+                      : undefined
+                  }
                 />
               </div>
             </div>
@@ -683,6 +1034,8 @@ export function Dashboard({
       </div>
 
       <ProfileKycDialog
+        professionalMode={isBroker && workspaceView === 'broker'}
+        loggingOut={loggingOut}
         dialogRef={profileDialog}
         user={user}
         kycData={kycQuery.data}

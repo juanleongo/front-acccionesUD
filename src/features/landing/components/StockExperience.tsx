@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
 import { useLocale } from '@/lib/i18n';
@@ -48,6 +49,7 @@ export function StockExperience() {
   ];
   return (
     <section
+      id="acciones"
       className={`${landing.container} ${styles.stockSection}`}
       aria-labelledby="stocks-title"
     >
@@ -76,10 +78,18 @@ export function StockExperience() {
           <Icon name="arrow" size={19} />
         </Link>
         <div className={styles.stockVisual} aria-hidden="true">
-          <span className={styles.bigArrow}>↗</span>
-          <span className={styles.stockWord}>
-            Acciones<span>UD</span>
-          </span>
+          <div className={styles.stockBrand}>
+            <span className={styles.stockWord}>
+              Acciones<span>UD</span>
+            </span>
+            <Image
+              src="/logo-acciones-ud.png"
+              alt=""
+              width={132}
+              height={112}
+              className={styles.stockLogo}
+            />
+          </div>
           <div className={styles.visualLines}>
             <span />
             <span />

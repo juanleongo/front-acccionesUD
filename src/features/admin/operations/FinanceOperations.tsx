@@ -1,6 +1,6 @@
 'use client';
 
-import { formatShareQuantity } from '@/lib/formatters';
+import { formatShareQuantity } from '@/lib/share-quantity';
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -218,7 +218,7 @@ export function CommissionOperations() {
         label: tx('Cantidad / Precio', 'Quantity / Price'),
         render: (row) => (
           <>
-            {formatShareQuantity(row.qty)}
+            {formatShareQuantity(row.qty, locale)}
             <p className={styles.hint}>{moneyValue(row.price)}</p>
           </>
         ),

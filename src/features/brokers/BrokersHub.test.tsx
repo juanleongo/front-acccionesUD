@@ -12,7 +12,7 @@ import { setAppLocale } from '@/lib/i18n';
 import { browserHttp } from '@/lib/api/client';
 import type { JsonRequest, RequestOptions } from '@/lib/api/http-port';
 import { ApiError } from '@/lib/api/errors';
-import { BrokersHub } from './BrokersHub';
+import { BrokersHub, type BrokersHubProps } from './BrokersHub';
 import {
   INITIAL_BROKERS_DIRECTORY,
   INITIAL_CURRENT_LINK,
@@ -43,12 +43,22 @@ const clientContent = {
   positions: [
     {
       symbol: 'TSLA',
-      qty: '1',
+      qty: '1E-9',
       market_value: '200.00',
       unrealized_pnl: '10.00',
     },
   ],
-  executions: [],
+  executions: [
+    {
+      execution_id: 'fixture-execution',
+      symbol: 'NVDA',
+      side: 'buy',
+      qty: '2E-9',
+      price: '190.0000',
+      executed_at: timestamp,
+      commission: '0.00',
+    },
+  ],
 };
 const brokerReport = {
   id: reportId,
@@ -165,7 +175,7 @@ function fixture(options: RequestOptions): unknown {
     return detail();
   throw new Error(`Unexpected request ${options.method} ${path}`);
 }
-function mount(roles = ['investor']) {
+function mount(roles = ['investor'], props: Partial<BrokersHubProps> = {}) {
   return render(
     <QueryClientProvider
       client={
@@ -177,7 +187,7 @@ function mount(roles = ['investor']) {
         })
       }
     >
-      <BrokersHub userId={broker.id} userRoles={roles} />
+      <BrokersHub userId={broker.id} userRoles={roles} {...props} />
     </QueryClientProvider>,
   );
 }
@@ -390,6 +400,67 @@ it('el broker aprueba con evidencia y la versión vigente, sin firma MFA inventa
   ).toBe(true);
 });
 
+it('conserva el cliente seleccionado al entrar desde Proponer', async () => {
+  const clients = ['one', 'two'].map((id) => ({
+    investor_id: id,
+    name: `Cliente ${id}`,
+    link_id: `link-${id}`,
+    since: '2026-11-30T15:00:00Z',
+    trading_authorized: false,
+    order_review_enabled: false,
+  }));
+  vi.mocked(browserHttp.request).mockImplementation(
+    async (options) =>
+      (options as unknown as JsonRequest<unknown>).parse(
+        options.path === '/api/v1/broker/clients' ? clients : fixture(options),
+      ) as never,
+  );
+  mount(['broker', 'investor'], {
+    initialRole: 'broker',
+    initialTab: 'create',
+    initialContext: { clientId: 'two' },
+    lockRole: true,
+  });
+  await waitFor(() =>
+    expect(document.querySelector('select')?.value).toBe('two'),
+  );
+  expect(
+    screen.queryByRole('button', { name: 'Vista Inversionista' }),
+  ).not.toBeInTheDocument();
+});
+
+it('abre la propuesta elegida aunque no pertenezca a la primera página', async () => {
+  proposal = { ...proposal, status: 'accepted', accepted_version: 3 };
+  vi.mocked(browserHttp.request).mockImplementation(
+    async (options) =>
+      (options as unknown as JsonRequest<unknown>).parse(
+        options.path === '/api/v1/broker/proposals/older-proposal'
+          ? { ...detail(), id: 'older-proposal' }
+          : fixture(options),
+      ) as never,
+  );
+  mount(['broker'], {
+    initialRole: 'broker',
+    initialTab: 'proposals',
+    initialContext: { proposalId: 'older-proposal' },
+    onNavigateToOrder: vi.fn(),
+  });
+  await screen.findByRole('button', { name: 'Aprobar y crear orden' });
+  expect(calls()).toContainEqual(
+    expect.objectContaining({
+      path: '/api/v1/broker/proposals/older-proposal',
+    }),
+  );
+  expect(
+    calls().some(
+      (call) => call.path === `/api/v1/broker/proposals/${proposal.id}`,
+    ),
+  ).toBe(false);
+  expect(
+    screen.queryByRole('button', { name: 'Operar en Terminal' }),
+  ).not.toBeInTheDocument();
+});
+
 it('pagina el historial de reportes del comisionista, abre el detalle y genera por período', async () => {
   hasReportClient = true;
   mount(['broker']);
@@ -401,6 +472,8 @@ it('pagina el historial de reportes del comisionista, abre el detalle y genera p
     screen.getByText('Cliente de prueba', { selector: 'summary' }),
   );
   expect(screen.getByText('TSLA')).toBeVisible();
+  expect(screen.getByText('0,000000001')).toBeVisible();
+  expect(screen.getByText('0,000000002')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
   await screen.findByText('Aún no hay reportes en esta página.');
   expect(calls()).toContainEqual(
@@ -462,4 +535,76 @@ it('consulta un reporte individual desde la cartera del cliente seleccionado', a
         reportId,
     }),
   );
+});
+
+it('genera el reporte del cliente directamente sin pedirle ningún ID', async () => {
+  hasReportClient = true;
+  mount(['broker']);
+  await screen.findByText('Inversiones y órdenes del cliente');
+  fireEvent.change(document.getElementById('broker-client-inspect')!, {
+    target: { value: investorId },
+  });
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Generar reporte del cliente' }),
+  );
+  expect(await screen.findByText('TSLA')).toBeVisible();
+  expect(calls()).toContainEqual(
+    expect.objectContaining({
+      method: 'POST',
+      path: '/api/v1/portfolio/broker/reports',
+    }),
+  );
+});
+
+it('muestra versiones, decisiones localizadas, orden vinculada e indicador en vivo del chat', async () => {
+  proposal = {
+    ...proposal,
+    status: 'approved',
+    order_id: 'c79f4a76-11b4-4fc4-aaa5-3a58a422f9ef',
+  };
+  vi.mocked(browserHttp.request).mockImplementation(
+    async (options) =>
+      (options as unknown as JsonRequest<unknown>).parse(
+        options.path === `/api/v1/broker/proposals/${proposal.id}`
+          ? {
+              ...detail(),
+              decisions: [
+                {
+                  id: 'dec-1',
+                  version: proposal.current_version,
+                  actor_role: 'investor',
+                  decision: 'accept',
+                  comment: 'Acepto la propuesta',
+                  evidence_text: '',
+                  at: '2026-11-30T22:59:35.473991Z',
+                },
+                {
+                  id: 'dec-2',
+                  version: proposal.current_version,
+                  actor_role: 'broker',
+                  decision: 'approve',
+                  comment: 'Orden enviada',
+                  evidence_text: '',
+                  at: '2026-11-30T23:00:44.883094Z',
+                },
+              ],
+            }
+          : fixture(options),
+      ) as never,
+  );
+  mount(['broker'], {
+    initialRole: 'broker',
+    initialTab: 'proposals',
+  });
+  expect(await screen.findByText('#C79F4A76')).toBeVisible();
+  expect(screen.getByText('En vivo')).toBeVisible();
+  const summary = screen.getByText('Versiones y decisiones');
+  fireEvent.click(summary);
+  const history = summary.closest('details')!;
+  expect(within(history).getByText('Inversionista')).toBeVisible();
+  expect(within(history).getByText('Comisionista')).toBeVisible();
+  expect(within(history).getByText('Aceptada')).toBeVisible();
+  expect(within(history).getByText('Aprobada')).toBeVisible();
+  expect(within(history).getByText('Acepto la propuesta')).toBeVisible();
+  expect(within(history).getByText('Orden enviada')).toBeVisible();
 });

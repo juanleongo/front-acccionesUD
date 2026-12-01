@@ -47,3 +47,46 @@ it('adds the broker fields only for a broker registration', () => {
     'firm_name',
   );
 });
+
+it('keeps broker market preferences without investor-only onboarding requests', () => {
+  const body = readRegistration(
+    form(
+      {
+        ...fields,
+        investor_level: 'beginner',
+        broker_requested: 'on',
+        premium_requested: 'on',
+        monthly_report: 'on',
+      },
+      ['NASDAQ', 'Tecnología'],
+    ),
+    'broker',
+  );
+  expect(body).toMatchObject({
+    investor_level: null,
+    broker_requested: false,
+    premium_requested: false,
+    monthly_report: true,
+    interests: ['NASDAQ', 'Tecnología'],
+    firm_name: 'Firma',
+    license_number: 'LIC-1',
+  });
+});
+
+it('preserves the investor experience and service choices', () => {
+  expect(
+    readRegistration(
+      form({
+        ...fields,
+        investor_level: 'experienced',
+        broker_requested: 'on',
+        premium_requested: 'on',
+      }),
+      'investor',
+    ),
+  ).toMatchObject({
+    investor_level: 'experienced',
+    broker_requested: true,
+    premium_requested: true,
+  });
+});

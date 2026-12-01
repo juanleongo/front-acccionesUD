@@ -407,3 +407,68 @@ it('reinicia los borradores al cambiar de audiencia y mantiene la caché de la c
   ).toBeDefined();
   expect(savePreferences).not.toHaveBeenCalled();
 });
+
+it('enriquece el detalle de propuestas con UUID y navega en la misma app al pulsar Ir a la propuesta', async () => {
+  const proposalId = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
+  const onOpenNotice = vi.fn();
+  const { browserHttp } = await import('@/lib/api/client');
+  const spy = vi.spyOn(browserHttp, 'request').mockResolvedValueOnce({
+    id: proposalId,
+    status: 'accepted',
+    current_version: 1,
+    broker: { id: 'b1', name: 'Carlos Rodríguez' },
+    investor: { id: 'i1', name: 'Laura Gómez' },
+    versions: [
+      {
+        version: 1,
+        symbol: 'NVDA',
+        side: 'buy',
+        qty: '5',
+        type: 'market',
+        estimated_cost: '710.00',
+      },
+    ],
+  } as never);
+  vi.mocked(fetchNotices).mockResolvedValueOnce([
+    {
+      id: 'notice-prop-1',
+      event_type: 'proposal_updates',
+      payload: { proposal_id: proposalId, status: 'accepted' },
+      created_at: '2026-11-30T16:00:00Z',
+      title: 'Propuesta aceptada',
+      body: 'El inversionista aceptó la propuesta.',
+      severity: 'success',
+      action_url: 'https://front-acccionesud.onrender.com/dashboard',
+    },
+  ]);
+
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <NotificationsPanel
+        userId="broker-user"
+        isBroker
+        onOpenNotice={onOpenNotice}
+      />
+    </QueryClientProvider>,
+  );
+
+  const actionBtn = await screen.findByRole('button', {
+    name: 'Ir a la propuesta →',
+  });
+  fireEvent.click(actionBtn);
+  expect(onOpenNotice).toHaveBeenCalledWith(
+    expect.objectContaining({ id: 'notice-prop-1' }),
+  );
+
+  fireEvent.click(screen.getByText('Ver detalle'));
+  expect(await screen.findByText('Compra · 5 NVDA')).toBeVisible();
+  expect(screen.getByText('$710.00 USD')).toBeVisible();
+  expect(screen.getByText('Carlos Rodríguez')).toBeVisible();
+  expect(screen.getByText('Laura Gómez')).toBeVisible();
+  expect(screen.getByText('#3FA85F64')).toBeVisible();
+  spy.mockRestore();
+});

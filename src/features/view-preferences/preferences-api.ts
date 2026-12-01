@@ -1,7 +1,12 @@
 'use client';
 
 import { z } from 'zod';
-import { useQuery } from '@tanstack/react-query';
+import {
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { browserHttp } from '@/lib/api/client';
 
 const money = z
@@ -41,6 +46,7 @@ export function useOrderPreferences() {
         parse: orderPreferencesSchema.parse,
       }),
     retry: false,
+    staleTime: 60_000,
   });
 }
 export function usePortfolioPreferences() {
@@ -54,6 +60,7 @@ export function usePortfolioPreferences() {
         parse: portfolioPreferencesSchema.parse,
       }),
     retry: false,
+    staleTime: 60_000,
   });
 }
 export function saveOrderPreferences(body: OrderPreferences) {
@@ -65,7 +72,7 @@ export function saveOrderPreferences(body: OrderPreferences) {
     parse: orderPreferencesSchema.parse,
   });
 }
-export function savePortfolioPreferences(body: PortfolioPreferences) {
+function savePortfolioPreferences(body: PortfolioPreferences) {
   return browserHttp.request({
     path: '/api/v1/users/preferences/portfolio',
     method: 'PUT',
@@ -73,4 +80,28 @@ export function savePortfolioPreferences(body: PortfolioPreferences) {
     response: 'json',
     parse: portfolioPreferencesSchema.parse,
   });
+}
+
+const portfolioMutationKey = ['save-view-preferences', 'portfolio'] as const;
+
+export function useSavePortfolioPreferences() {
+  const client = useQueryClient();
+  const key = preferenceKey('portfolio');
+  const saving = useIsMutating({ mutationKey: portfolioMutationKey }) > 0;
+  const mutation = useMutation({
+    mutationKey: portfolioMutationKey,
+    scope: { id: 'portfolio-preferences' },
+    mutationFn: async (changes: Partial<PortfolioPreferences>) => {
+      await client.cancelQueries({ queryKey: key });
+      const current = client.getQueryData<PortfolioPreferences>(key);
+      return savePortfolioPreferences(
+        portfolioPreferencesSchema.parse({ ...current, ...changes }),
+      );
+    },
+    onSuccess: async (saved) => {
+      client.setQueryData(key, saved);
+      await client.invalidateQueries({ queryKey: ['portfolio', 'positions'] });
+    },
+  });
+  return { save: mutation.mutateAsync, saving };
 }

@@ -188,7 +188,13 @@ for (const locale of ['es', 'en'] as const) {
       await page.goto('/dashboard');
       await page
         .getByRole('button', {
-          name: locale === 'es' ? 'Mi Perfil & KYC' : 'My Profile & KYC',
+          name: brokerMode
+            ? locale === 'es'
+              ? 'Mi cuenta y seguridad'
+              : 'My account & security'
+            : locale === 'es'
+              ? 'Mi Perfil & KYC'
+              : 'My Profile & KYC',
           exact: true,
         })
         .click();
@@ -251,17 +257,17 @@ for (const locale of ['es', 'en'] as const) {
       await page.setViewportSize({ width: 1440, height: 1000 });
       await page
         .getByRole('button', {
-          name: locale === 'es' ? 'Comisionistas' : 'Brokers',
+          name: brokerMode
+            ? locale === 'es'
+              ? 'Clientes y propuestas'
+              : 'Clients & proposals'
+            : locale === 'es'
+              ? 'Comisionistas'
+              : 'Brokers',
           exact: true,
         })
         .click();
       if (brokerMode) {
-        await page
-          .getByRole('button', {
-            name: locale === 'es' ? 'Portal Comisionista' : 'Broker Portal',
-            exact: true,
-          })
-          .click();
         await page
           .locator('#broker-client-inspect')
           .selectOption(userId, { force: true });

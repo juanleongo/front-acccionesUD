@@ -3,6 +3,7 @@
 import { Icon, type IconName } from '@/components/ui/Icon';
 import type { InterestOptions } from '@/features/interests';
 import { useLocale } from '@/lib/i18n';
+import type { RegistrationKind } from '../contract';
 import styles from '../registration.module.css';
 
 interface InterestGroup {
@@ -19,6 +20,7 @@ const SERVICE_FIELDS = [
 ] as const;
 
 export interface PreferencesStepFieldsProps {
+  kind?: RegistrationKind;
   hidden: boolean;
   disabled: boolean;
   investorLevel: string;
@@ -35,6 +37,7 @@ export interface PreferencesStepFieldsProps {
 }
 
 export function PreferencesStepFields({
+  kind = 'investor',
   hidden,
   disabled,
   investorLevel,
@@ -50,6 +53,7 @@ export function PreferencesStepFields({
   onRetryInterests,
 }: PreferencesStepFieldsProps) {
   const { tx } = useLocale();
+  const broker = kind === 'broker';
   const groups = (
     [
       {
@@ -74,104 +78,111 @@ export function PreferencesStepFields({
     <fieldset hidden={hidden} disabled={disabled}>
       <legend>
         <Icon name="trend" size={18} />{' '}
-        {tx(
-          'Preferencias e intereses en mercados de EE. UU.',
-          'U.S. Market Preferences & Interests',
-        )}
+        {broker
+          ? tx('Intereses profesionales', 'Professional interests')
+          : tx(
+              'Preferencias e intereses en mercados de EE. UU.',
+              'U.S. Market Preferences & Interests',
+            )}
       </legend>
       <div className={styles.grid}>
-        <div className={styles.field} data-field="investor_level">
-          <label
-            className={styles.sectionBlockTitle}
-            htmlFor="investor_level_select"
-          >
-            {tx(
-              '1. Nivel de experiencia (opcional)',
-              '1. Experience level (optional)',
-            )}
-          </label>
-          <select
-            id="investor_level_select"
-            name="investor_level"
-            value={investorLevel}
-            onChange={(e) => onChangeInvestorLevel(e.target.value)}
-            tabIndex={-1}
-            className={styles.hiddenNativeSelect}
-          >
-            <option value="">{tx('Sin especificar', 'Unspecified')}</option>
-            <option value="beginner">{tx('Principiante', 'Beginner')}</option>
-            <option value="experienced">
-              {tx('Con experiencia', 'Experienced')}
-            </option>
-          </select>
-
+        {!broker && (
           <div
-            className={styles.experienceCardsGrid}
-            role="radiogroup"
-            aria-label={tx(
-              'Selector visual de trayectoria bursátil',
-              'Visual trading background selector',
-            )}
+            className={`${styles.field} ${styles.fullWidth}`}
+            data-field="investor_level"
           >
-            <button
-              type="button"
-              role="radio"
-              aria-checked={investorLevel === 'beginner'}
-              onClick={() =>
-                onChangeInvestorLevel(
-                  investorLevel === 'beginner' ? '' : 'beginner',
-                )
-              }
-              className={`${styles.experienceCard} ${investorLevel === 'beginner' ? styles.experienceCardActive : ''}`}
+            <label
+              className={styles.sectionBlockTitle}
+              htmlFor="investor_level_select"
             >
-              <div className={styles.experienceCardTop}>
-                <span className={styles.experienceIcon}>
-                  <Icon name="user" size={20} />
-                </span>
-                <span className={styles.experienceRadio} />
-              </div>
-              <strong>{tx('Principiante', 'Beginner')}</strong>
-              <small>
-                {tx(
-                  'Iniciando en Wall Street · Instrumentos de menor volatilidad, ETFs y herramientas de aprendizaje.',
-                  'Getting started on Wall Street · Lower-volatility instruments, ETFs, and learning tools.',
-                )}
-              </small>
-            </button>
+              {tx(
+                '1. Nivel de experiencia (opcional)',
+                '1. Experience level (optional)',
+              )}
+            </label>
+            <select
+              id="investor_level_select"
+              name="investor_level"
+              value={investorLevel}
+              onChange={(e) => onChangeInvestorLevel(e.target.value)}
+              tabIndex={-1}
+              className={styles.hiddenNativeSelect}
+            >
+              <option value="">{tx('Sin especificar', 'Unspecified')}</option>
+              <option value="beginner">{tx('Principiante', 'Beginner')}</option>
+              <option value="experienced">
+                {tx('Con experiencia', 'Experienced')}
+              </option>
+            </select>
 
-            <button
-              type="button"
-              role="radio"
-              aria-checked={investorLevel === 'experienced'}
-              onClick={() =>
-                onChangeInvestorLevel(
-                  investorLevel === 'experienced' ? '' : 'experienced',
-                )
-              }
-              className={`${styles.experienceCard} ${investorLevel === 'experienced' ? styles.experienceCardActive : ''}`}
+            <div
+              className={styles.experienceCardsGrid}
+              role="radiogroup"
+              aria-label={tx(
+                'Selector visual de trayectoria bursátil',
+                'Visual trading background selector',
+              )}
             >
-              <div className={styles.experienceCardTop}>
-                <span className={styles.experienceIcon}>
-                  <Icon name="trend" size={20} />
-                </span>
-                <span className={styles.experienceRadio} />
-              </div>
-              <strong>{tx('Con experiencia', 'Experienced')}</strong>
-              <small>
-                {tx(
-                  'Operación activa en NYSE / NASDAQ · Órdenes avanzadas (Limit, Stop Loss, Take Profit) y análisis bursátil.',
-                  'Active NYSE / NASDAQ trading · Advanced order types (Limit, Stop Loss, Take Profit) and market analytics.',
-                )}
+              <button
+                type="button"
+                role="radio"
+                aria-checked={investorLevel === 'beginner'}
+                onClick={() =>
+                  onChangeInvestorLevel(
+                    investorLevel === 'beginner' ? '' : 'beginner',
+                  )
+                }
+                className={`${styles.experienceCard} ${investorLevel === 'beginner' ? styles.experienceCardActive : ''}`}
+              >
+                <div className={styles.experienceCardTop}>
+                  <span className={styles.experienceIcon}>
+                    <Icon name="user" size={20} />
+                  </span>
+                  <span className={styles.experienceRadio} />
+                </div>
+                <strong>{tx('Principiante', 'Beginner')}</strong>
+                <small>
+                  {tx(
+                    'Iniciando en Wall Street · Instrumentos de menor volatilidad, ETFs y herramientas de aprendizaje.',
+                    'Getting started on Wall Street · Lower-volatility instruments, ETFs, and learning tools.',
+                  )}
+                </small>
+              </button>
+
+              <button
+                type="button"
+                role="radio"
+                aria-checked={investorLevel === 'experienced'}
+                onClick={() =>
+                  onChangeInvestorLevel(
+                    investorLevel === 'experienced' ? '' : 'experienced',
+                  )
+                }
+                className={`${styles.experienceCard} ${investorLevel === 'experienced' ? styles.experienceCardActive : ''}`}
+              >
+                <div className={styles.experienceCardTop}>
+                  <span className={styles.experienceIcon}>
+                    <Icon name="trend" size={20} />
+                  </span>
+                  <span className={styles.experienceRadio} />
+                </div>
+                <strong>{tx('Con experiencia', 'Experienced')}</strong>
+                <small>
+                  {tx(
+                    'Operación activa en NYSE / NASDAQ · Órdenes avanzadas (Limit, Stop Loss, Take Profit) y análisis bursátil.',
+                    'Active NYSE / NASDAQ trading · Advanced order types (Limit, Stop Loss, Take Profit) and market analytics.',
+                  )}
+                </small>
+              </button>
+            </div>
+
+            {invalidField === 'investor_level' && fieldError && (
+              <small className={styles.fieldError} role="alert">
+                {fieldError}
               </small>
-            </button>
+            )}
           </div>
-
-          {invalidField === 'investor_level' && fieldError && (
-            <small className={styles.fieldError} role="alert">
-              {fieldError}
-            </small>
-          )}
-        </div>
+        )}
 
         <div
           className={`${styles.field} ${styles.fullWidth}`}
@@ -181,7 +192,12 @@ export function PreferencesStepFields({
         >
           <div className={styles.sectorHeaderRow}>
             <span className={styles.sectionBlockTitle} id="interests-label">
-              {tx('2. Intereses (opcional)', '2. Interests (optional)')}
+              {broker
+                ? tx(
+                    'Mercados y sectores de interés (opcional)',
+                    'Markets and sectors of interest (optional)',
+                  )
+                : tx('2. Intereses (opcional)', '2. Interests (optional)')}
             </span>
             <span className={styles.sectorCounterBadge}>
               {selectedInterests.length}{' '}
@@ -190,6 +206,15 @@ export function PreferencesStepFields({
                 : tx('seleccionados', 'selected')}
             </span>
           </div>
+
+          {broker && (
+            <p className={styles.fieldHelp}>
+              {tx(
+                'Selecciona los mercados y sectores que sigues en tu actividad como comisionista.',
+                'Select the markets and sectors you follow in your work as a broker.',
+              )}
+            </p>
+          )}
 
           {interestsPending && (
             <small className={styles.fieldHelp}>
@@ -281,7 +306,7 @@ export function PreferencesStepFields({
               aria-label={tx('Intereses seleccionados', 'Selected interests')}
             >
               <span className={styles.selectedTitle}>
-                {tx('Sectores seleccionados', 'Selected sectors')} (
+                {tx('Intereses seleccionados', 'Selected interests')} (
                 {selectedInterests.length}):
               </span>
               <div className={styles.interestChips}>
@@ -310,12 +335,16 @@ export function PreferencesStepFields({
 
       <div className={styles.servicesSection}>
         <span className={styles.sectionBlockTitle}>
-          {tx(
-            '3. Servicios Adicionales y Acompañamiento',
-            '3. Additional Services & Advisory',
-          )}
+          {broker
+            ? tx('Información de mercado', 'Market information')
+            : tx(
+                '3. Servicios Adicionales y Acompañamiento',
+                '3. Additional Services & Advisory',
+              )}
         </span>
-        <div className={styles.servicesGrid}>
+        <div
+          className={`${styles.servicesGrid} ${broker ? styles.professionalServices : ''}`}
+        >
           <label
             className={`${styles.check} ${styles.serviceCard}`}
             data-field="monthly_report"
@@ -335,70 +364,74 @@ export function PreferencesStepFields({
               </strong>
               <small>
                 {tx(
-                  'Resumen ejecutivo del mercado estadounidense (S&P 500 y NASDAQ).',
-                  'Executive monthly summary of U.S. markets (S&P 500 & NASDAQ).',
+                  'Resumen mensual para seguir el mercado estadounidense.',
+                  'Monthly summary to follow U.S. markets.',
                 )}
               </small>
             </div>
             <em className={styles.serviceCardTagAccent}>
-              {tx('Incluido en simulación', 'Included in simulation')}
-            </em>
-          </label>
-
-          <label
-            className={`${styles.check} ${styles.serviceCard}`}
-            data-field="broker_requested"
-          >
-            <div className={styles.serviceCardHeader}>
-              <span className={styles.serviceCardIcon}>
-                <Icon name="users" size={18} />
-              </span>
-              <input type="checkbox" name="broker_requested" />
-            </div>
-            <div className={styles.serviceCardBody}>
-              <strong>
-                {tx(
-                  'Solicitar acompañamiento de un comisionista',
-                  'Request licensed broker guidance',
-                )}
-              </strong>
-              <small>
-                {tx(
-                  'Asesoría personalizada para estructurar tu portafolio en USD.',
-                  'Personalized advisory to structure your USD portfolio.',
-                )}
-              </small>
-            </div>
-            <em className={styles.serviceCardTagMuted}>
               {tx('Opcional', 'Optional')}
             </em>
           </label>
 
-          <label
-            className={`${styles.check} ${styles.serviceCard}`}
-            data-field="premium_requested"
-          >
-            <div className={styles.serviceCardHeader}>
-              <span className={styles.serviceCardIcon}>
-                <Icon name="star" size={18} />
-              </span>
-              <input type="checkbox" name="premium_requested" />
-            </div>
-            <div className={styles.serviceCardBody}>
-              <strong>
-                {tx('Solicitar el plan prémium', 'Request premium plan')}
-              </strong>
-              <small>
-                {tx(
-                  'Acceso a listas de seguimiento avanzadas y alertas de precio en tiempo real.',
-                  'Access to advanced watchlists and real-time price alerts.',
-                )}
-              </small>
-            </div>
-            <em className={styles.serviceCardTagAccent}>
-              {tx('Simulación Pro', 'Pro Simulation')}
-            </em>
-          </label>
+          {!broker && (
+            <label
+              className={`${styles.check} ${styles.serviceCard}`}
+              data-field="broker_requested"
+            >
+              <div className={styles.serviceCardHeader}>
+                <span className={styles.serviceCardIcon}>
+                  <Icon name="users" size={18} />
+                </span>
+                <input type="checkbox" name="broker_requested" />
+              </div>
+              <div className={styles.serviceCardBody}>
+                <strong>
+                  {tx(
+                    'Solicitar acompañamiento de un comisionista',
+                    'Request licensed broker guidance',
+                  )}
+                </strong>
+                <small>
+                  {tx(
+                    'Asesoría personalizada para estructurar tu portafolio en USD.',
+                    'Personalized advisory to structure your USD portfolio.',
+                  )}
+                </small>
+              </div>
+              <em className={styles.serviceCardTagMuted}>
+                {tx('Opcional', 'Optional')}
+              </em>
+            </label>
+          )}
+
+          {!broker && (
+            <label
+              className={`${styles.check} ${styles.serviceCard}`}
+              data-field="premium_requested"
+            >
+              <div className={styles.serviceCardHeader}>
+                <span className={styles.serviceCardIcon}>
+                  <Icon name="star" size={18} />
+                </span>
+                <input type="checkbox" name="premium_requested" />
+              </div>
+              <div className={styles.serviceCardBody}>
+                <strong>
+                  {tx('Solicitar el plan prémium', 'Request premium plan')}
+                </strong>
+                <small>
+                  {tx(
+                    'Acceso a listas de seguimiento avanzadas y alertas de precio en tiempo real.',
+                    'Access to advanced watchlists and real-time price alerts.',
+                  )}
+                </small>
+              </div>
+              <em className={styles.serviceCardTagAccent}>
+                {tx('Simulación Pro', 'Pro Simulation')}
+              </em>
+            </label>
+          )}
         </div>
         {serviceInvalid && fieldError && (
           <small className={styles.fieldError} role="alert">

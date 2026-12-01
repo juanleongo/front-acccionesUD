@@ -12,8 +12,7 @@ import { useLocale } from '@/lib/i18n';
 import {
   PortfolioPreferencesEditor,
   usePortfolioPreferences,
-  savePortfolioPreferences,
-  preferenceKey,
+  useSavePortfolioPreferences,
 } from '@/features/view-preferences';
 import {
   PortfolioRiskTab,
@@ -50,21 +49,21 @@ export function PortfolioDashboard({
     day: '2-digit',
   }).format(new Date());
   const preferences = usePortfolioPreferences();
-  const [savingView, setSavingView] = useState(false);
+  const { save: saveView, saving: savingView } = useSavePortfolioPreferences();
+  const [temporaryView, setTemporaryView] = useState<
+    'table' | 'cards' | 'chart' | null
+  >(null);
   const [viewError, setViewError] = useState('');
-  const viewFlight = useRef(false);
   async function setViewMode(view_type: 'table' | 'cards' | 'chart') {
-    if (!preferences.data || viewFlight.current) return;
-    viewFlight.current = true;
-    setSavingView(true);
+    if (savingView || view_type === viewMode) return;
     setViewError('');
+    if (!preferences.data) {
+      setTemporaryView(view_type);
+      return;
+    }
     try {
-      const saved = await savePortfolioPreferences({
-        ...preferences.data,
-        view_type,
-      });
-      client.setQueryData(preferenceKey('portfolio'), saved);
-      await client.invalidateQueries({ queryKey: ['portfolio', 'positions'] });
+      await saveView({ view_type });
+      setTemporaryView(null);
     } catch {
       setViewError(
         tx(
@@ -72,9 +71,6 @@ export function PortfolioDashboard({
           'Could not save the view. Please retry.',
         ),
       );
-    } finally {
-      viewFlight.current = false;
-      setSavingView(false);
     }
   }
   const [symbolFilter, setSymbolFilter] = useState('');
@@ -155,7 +151,10 @@ export function PortfolioDashboard({
   });
   const positionsData = positionQuery.data;
   const viewMode =
-    preferences.data?.view_type ?? positionsData?.view_type ?? 'table';
+    preferences.data?.view_type ??
+    temporaryView ??
+    positionsData?.view_type ??
+    'table';
   const riskProfile = riskQuery.data;
   const statistics = statisticsQuery.data;
   const executions = executionsQuery.data?.items ?? [];
@@ -207,7 +206,6 @@ export function PortfolioDashboard({
   if (!positionsData)
     return (
       <div className={styles.panelCard}>
-        <PortfolioPreferencesEditor />
         <h2 className={styles.headerTitle}>
           {tx('Mi portafolio', 'My portfolio')}
         </h2>
@@ -256,12 +254,6 @@ export function PortfolioDashboard({
 
   return (
     <div className={styles.container}>
-      <PortfolioPreferencesEditor />
-      {viewError && (
-        <p role="alert" className={styles.errorText}>
-          {viewError}
-        </p>
-      )}
       <div className={styles.headerBanner}>
         <div className={styles.headerTitleGroup}>
           <h2 className={styles.headerTitle}>
@@ -474,7 +466,8 @@ export function PortfolioDashboard({
             <button
               type="button"
               className={`${styles.viewBtn} ${viewMode === 'table' ? styles.viewBtnActive : ''}`}
-              disabled={savingView || !preferences.data}
+              disabled={savingView}
+              aria-pressed={viewMode === 'table'}
               onClick={() => void setViewMode('table')}
             >
               {tx('Tabla', 'Table')}
@@ -482,7 +475,8 @@ export function PortfolioDashboard({
             <button
               type="button"
               className={`${styles.viewBtn} ${viewMode === 'cards' ? styles.viewBtnActive : ''}`}
-              disabled={savingView || !preferences.data}
+              disabled={savingView}
+              aria-pressed={viewMode === 'cards'}
               onClick={() => void setViewMode('cards')}
             >
               {tx('Tarjetas', 'Cards')}
@@ -490,7 +484,8 @@ export function PortfolioDashboard({
             <button
               type="button"
               className={`${styles.viewBtn} ${viewMode === 'chart' ? styles.viewBtnActive : ''}`}
-              disabled={savingView || !preferences.data}
+              disabled={savingView}
+              aria-pressed={viewMode === 'chart'}
               onClick={() => void setViewMode('chart')}
             >
               {tx('Participación %', 'Allocation %')}
@@ -498,6 +493,17 @@ export function PortfolioDashboard({
           </div>
         )}
       </div>
+
+      {activeTab === 'positions' && (
+        <>
+          <PortfolioPreferencesEditor />
+          {viewError && (
+            <p role="alert" className={styles.alertError}>
+              {viewError}
+            </p>
+          )}
+        </>
+      )}
 
       {(activeTab === 'executions' || activeTab === 'statistics') && (
         <PortfolioDateFilters
@@ -520,10 +526,15 @@ export function PortfolioDashboard({
         )}
       {activeTab === 'positions' && positionsData.positions.length === 0 && (
         <p className={styles.emptyNotice}>
-          {tx(
-            'No tienes posiciones abiertas. Las compras aparecerán aquí cuando se ejecuten.',
-            'You have no open positions. Purchases appear here once executed.',
-          )}
+          {Number(preferences.data?.hide_threshold) > 0
+            ? tx(
+                'No hay posiciones visibles. Revisa el importe mínimo en las preferencias.',
+                'No visible positions. Check the minimum value in your preferences.',
+              )
+            : tx(
+                'No tienes posiciones abiertas. Las compras aparecerán aquí cuando se ejecuten.',
+                'You have no open positions. Purchases appear here once executed.',
+              )}
         </p>
       )}
       {activeTab === 'positions' && (

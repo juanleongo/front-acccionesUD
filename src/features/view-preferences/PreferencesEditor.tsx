@@ -1,6 +1,8 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
+import { Icon } from '@/components/ui/Icon';
+import { LoadingState } from '@/components/ui/LoadingState';
 import { useQueryClient } from '@tanstack/react-query';
 import { CustomSelect } from '@/components/ui/CustomSelect';
 import { useLocale } from '@/lib/i18n';
@@ -11,71 +13,86 @@ import {
   orderPreferencesSchema,
   portfolioPreferencesSchema,
   saveOrderPreferences,
-  savePortfolioPreferences,
+  useSavePortfolioPreferences,
   type OrderPreferences,
   type PortfolioPreferences,
 } from './preferences-api';
 import styles from './preferences.module.css';
 
 export function OrdersPreferencesEditor() {
-  const query = useOrderPreferences();
-  const { tx } = useLocale();
-  return (
-    <details className={styles.card}>
-      <summary>{tx('Preferencias de órdenes', 'Order preferences')}</summary>
-      {query.data ? (
-        <Editor kind="orders" initial={query.data} />
-      ) : (
-        <p className={styles.note}>
-          {query.isPending
-            ? tx('Cargando preferencias…', 'Loading preferences…')
-            : tx(
-                'No se pudieron cargar las preferencias.',
-                'Could not load preferences.',
-              )}
-        </p>
-      )}
-      {query.isError && (
-        <button type="button" onClick={() => void query.refetch()}>
-          {tx('Reintentar', 'Retry')}
-        </button>
-      )}
-    </details>
-  );
+  return <PreferencesCard kind="orders" query={useOrderPreferences()} />;
 }
-export function PortfolioPreferencesEditor({
-  onSaved,
+
+export function PortfolioPreferencesEditor() {
+  return <PreferencesCard kind="portfolio" query={usePortfolioPreferences()} />;
+}
+
+function PreferencesCard({
+  kind,
+  query,
 }: {
-  onSaved?: () => void;
+  kind: 'orders' | 'portfolio';
+  query:
+    | ReturnType<typeof useOrderPreferences>
+    | ReturnType<typeof usePortfolioPreferences>;
 }) {
-  const query = usePortfolioPreferences();
   const { tx } = useLocale();
+  const orders = kind === 'orders';
   return (
     <details className={styles.card}>
-      <summary>
-        {tx('Preferencias del portafolio', 'Portfolio preferences')}
+      <summary className={styles.summary}>
+        <span className={styles.icon}>
+          <Icon name={orders ? 'level' : 'pie'} size={19} />
+        </span>
+        <span className={styles.summaryCopy}>
+          <strong>
+            {orders
+              ? tx('Preferencias de órdenes', 'Order preferences')
+              : tx('Preferencias del portafolio', 'Portfolio preferences')}
+          </strong>
+          <small>
+            {orders
+              ? tx(
+                  'Tipo de orden, límites y confirmación',
+                  'Order type, limits, and confirmation',
+                )
+              : tx(
+                  'Vista, orden y valor mínimo de las posiciones',
+                  'Position view, sorting, and minimum value',
+                )}
+          </small>
+        </span>
+        <span aria-hidden="true" className={styles.chevron}>
+          ⌄
+        </span>
       </summary>
-      {query.data ? (
-        <Editor
-          kind="portfolio"
-          initial={query.data}
-          {...(onSaved ? { onSaved } : {})}
-        />
-      ) : (
-        <p className={styles.note}>
-          {query.isPending
-            ? tx('Cargando preferencias…', 'Loading preferences…')
-            : tx(
+      <div className={styles.body}>
+        {query.data ? (
+          <Editor kind={kind} initial={query.data} />
+        ) : query.isPending ? (
+          <LoadingState
+            mode="compact"
+            label={tx('Cargando preferencias…', 'Loading preferences…')}
+          />
+        ) : (
+          <div className={styles.error} role="alert">
+            <span>
+              {tx(
                 'No se pudieron cargar las preferencias.',
                 'Could not load preferences.',
               )}
-        </p>
-      )}
-      {query.isError && (
-        <button type="button" onClick={() => void query.refetch()}>
-          {tx('Reintentar', 'Retry')}
-        </button>
-      )}
+            </span>
+            <button
+              className={styles.secondary}
+              type="button"
+              disabled={query.isFetching}
+              onClick={() => void query.refetch()}
+            >
+              {tx('Reintentar', 'Retry')}
+            </button>
+          </div>
+        )}
+      </div>
     </details>
   );
 }
@@ -83,33 +100,39 @@ export function PortfolioPreferencesEditor({
 function Editor({
   kind,
   initial,
-  onSaved,
 }: {
   kind: 'orders' | 'portfolio';
   initial: OrderPreferences | PortfolioPreferences;
-  onSaved?: () => void;
 }) {
   const { tx } = useLocale();
   const client = useQueryClient();
+  const fieldId = useId();
+  const { save: savePortfolio, saving: savingPortfolio } =
+    useSavePortfolioPreferences();
   const [draft, setDraft] = useState<Record<
     string,
     string | number | boolean
   > | null>(null);
-  const values: Record<string, string | number | boolean> = draft ?? initial;
-  const [busy, setBusy] = useState(false);
+  const values: Record<string, string | number | boolean> = {
+    ...initial,
+    ...draft,
+  };
+  const [submitting, setBusy] = useState(false);
+  const busy = submitting || (kind === 'portfolio' && savingPortfolio);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const flight = useRef(false);
   function update(key: string, value: string | boolean) {
-    setDraft((v) => ({ ...(v ?? initial), [key]: value }));
+    setDraft((v) => ({ ...v, [key]: value }));
+    setError('');
     setSaved(false);
   }
   function select(key: string, label: string, options: [string, string][]) {
     return (
       <div>
-        <label htmlFor={`${kind}-${key}`}>{label}</label>
+        <label htmlFor={`${fieldId}-${key}`}>{label}</label>
         <CustomSelect
-          id={`${kind}-${key}`}
+          id={`${fieldId}-${key}`}
           value={String(values[key])}
           disabled={busy}
           onChange={(v) => update(key, v)}
@@ -121,9 +144,9 @@ function Editor({
   function input(key: string, label: string) {
     return (
       <div>
-        <label htmlFor={`${kind}-${key}`}>{label}</label>
+        <label htmlFor={`${fieldId}-${key}`}>{label}</label>
         <input
-          id={`${kind}-${key}`}
+          id={`${fieldId}-${key}`}
           inputMode={key === 'daily_order_limit' ? 'numeric' : 'decimal'}
           value={String(values[key])}
           disabled={busy}
@@ -133,40 +156,62 @@ function Editor({
     );
   }
   async function submit() {
-    if (flight.current) return;
+    if (flight.current || busy || !draft) return;
     setError('');
     setSaved(false);
-    const candidate =
-      kind === 'orders'
-        ? { ...values, daily_order_limit: Number(values.daily_order_limit) }
-        : values;
+    const candidate = {
+      ...values,
+      ...(kind === 'orders'
+        ? {
+            daily_order_limit: /^\d+$/.test(
+              String(values.daily_order_limit).trim(),
+            )
+              ? Number(values.daily_order_limit)
+              : NaN,
+            high_order_threshold_usd: String(values.high_order_threshold_usd)
+              .trim()
+              .replace(',', '.'),
+          }
+        : {
+            hide_threshold: String(values.hide_threshold)
+              .trim()
+              .replace(',', '.'),
+          }),
+    };
     const parsed =
       kind === 'orders'
         ? orderPreferencesSchema.safeParse(candidate)
         : portfolioPreferencesSchema.safeParse(candidate);
     if (!parsed.success) {
       setError(
-        tx(
-          'Revisa los valores: límite diario entre 1 y 1000; importes de hasta 999.999.999,99 USD con máximo dos decimales. El umbral de órdenes debe ser mayor que cero.',
-          'Check values: daily limit from 1 to 1000; amounts up to 999,999,999.99 USD with up to two decimals. Order threshold must be positive.',
-        ),
+        kind === 'orders'
+          ? tx(
+              'Revisa los valores: el límite diario debe ser entero, entre 1 y 1000. El umbral debe ser mayor que cero y tener hasta dos decimales.',
+              'Check the values: the daily limit must be a whole number from 1 to 1000. The threshold must be positive with up to two decimal places.',
+            )
+          : tx(
+              'Revisa el valor mínimo: ingresa entre 0 y 999.999.999,99 USD, con hasta dos decimales.',
+              'Enter a minimum value from USD 0 to 999,999,999.99, with up to two decimal places.',
+            ),
       );
       return;
     }
     flight.current = true;
     setBusy(true);
     try {
-      const result =
-        kind === 'orders'
-          ? await saveOrderPreferences(parsed.data as OrderPreferences)
-          : await savePortfolioPreferences(parsed.data as PortfolioPreferences);
-      // Update only after success; keep unsaved edits on failure.
-      client.setQueryData(preferenceKey(kind), result);
-      if (kind === 'portfolio')
-        await client.invalidateQueries({
-          queryKey: ['portfolio', 'positions'],
-        });
-      onSaved?.();
+      if (kind === 'orders') {
+        await client.cancelQueries({ queryKey: preferenceKey('orders') });
+        const savedPreferences = await saveOrderPreferences(
+          parsed.data as OrderPreferences,
+        );
+        client.setQueryData(preferenceKey('orders'), savedPreferences);
+      } else {
+        await savePortfolio(
+          Object.fromEntries(
+            Object.entries(parsed.data).filter(([key]) => key in draft),
+          ) as Partial<PortfolioPreferences>,
+        );
+      }
       setDraft(null);
       setSaved(true);
     } catch {
@@ -192,8 +237,8 @@ function Editor({
       <p className={styles.note}>
         {kind === 'orders'
           ? tx(
-              'El tipo predeterminado se aplica al abrir una nueva orden. Las órdenes en edición no se reemplazan. Los límites se guardan en tu cuenta.',
-              'The default type applies when opening a new order. Draft orders are not replaced. Limits are saved to your account.',
+              'El tipo predeterminado se aplica al abrir una nueva orden por cantidad. El límite y la confirmación se aplican a tu cuenta.',
+              'The default type applies when opening a new order by share quantity. Limits and confirmation apply to your account.',
             )
           : tx(
               'La vista, el orden y el mínimo visible se aplican al guardar. Ocultar una posición no vende sus acciones.',
@@ -255,7 +300,11 @@ function Editor({
           </>
         )}
       </fieldset>
-      <button type="submit" disabled={busy}>
+      <button
+        className={styles.primary}
+        type="submit"
+        disabled={busy || !draft}
+      >
         {busy
           ? tx('Guardando…', 'Saving…')
           : tx('Guardar preferencias', 'Save preferences')}
@@ -266,7 +315,7 @@ function Editor({
         </p>
       )}
       {saved && (
-        <p className={styles.note} role="status">
+        <p className={styles.success} role="status">
           {tx('Preferencias guardadas.', 'Preferences saved.')}
         </p>
       )}

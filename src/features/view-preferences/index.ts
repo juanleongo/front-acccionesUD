@@ -5,6 +5,5 @@ export {
 export {
   useOrderPreferences,
   usePortfolioPreferences,
-  savePortfolioPreferences,
-  preferenceKey,
+  useSavePortfolioPreferences,
 } from './preferences-api';

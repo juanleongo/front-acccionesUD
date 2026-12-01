@@ -73,7 +73,7 @@ it('encola apertura y cierre sin duplicados y abre la bandeja', async () => {
     );
   });
   expect(screen.getByText('Apertura del mercado')).toBeInTheDocument();
-  expect(screen.getByText('1 avisos más')).toBeInTheDocument();
+  expect(screen.getByText('1 aviso más')).toBeInTheDocument();
   act(() => {
     client.setQueryData(
       ['notifications', 'investor'],
@@ -99,7 +99,10 @@ it('no genera avisos falsos cuando falla una consulta y se recupera', async () =
   expect(
     await screen.findByText('No se pudieron actualizar las notificaciones.'),
   ).toBeInTheDocument();
+  const invalidate = vi.spyOn(client, 'invalidateQueries');
   vi.mocked(fetchNotices).mockResolvedValue([notice('new', 'market_open')]);
   fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
   expect(await screen.findByText('Apertura del mercado')).toBeInTheDocument();
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ['brokers'] });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ['orders'] });
 });

@@ -16,7 +16,11 @@ const reportSummary = z.object({
   generated_at: timestamp,
   notified_at: timestamp.nullable(),
 });
-const decimal = z.string().regex(/^-?\d+(\.\d+)?$/);
+// The report snapshot serializes Python decimals as strings, including 1E-9.
+const decimal = z
+  .string()
+  .regex(/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/)
+  .refine((value) => Number.isFinite(Number(value)));
 const amounts = z.object({
   market_value: decimal,
   cost_basis: decimal,

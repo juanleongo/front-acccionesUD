@@ -4,7 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchPortfolioPositions } from '@/features/portfolio';
 import { AdvisorSummaryCard } from '@/features/brokers';
 import { formatPersonName } from '@/lib/format-person-name';
-import { formatUsd, formatShareQuantity } from '@/lib/formatters';
+import { formatUsd } from '@/lib/formatters';
+import { formatShareQuantity } from '@/lib/share-quantity';
 import { useLocale } from '@/lib/i18n';
 import type { Locale } from '@/lib/i18n/locale';
 import { Icon } from '@/components/ui/Icon';
@@ -15,9 +16,67 @@ import {
   setGuideDismissedPreference,
   type DashboardSection,
 } from '../dashboard-constants';
-import { dashboardPreview, localizeMetricText } from '../dashboard-preview';
+import { dashboardPreview } from '../dashboard-preview';
 import type { UserProfile } from '../user-api';
 import styles from '../dashboard.module.css';
+
+function getZeroWalletMetricContent(
+  idx: number,
+  hasRealAccount: boolean,
+  locale: Locale,
+) {
+  const isEn = locale === 'en';
+  const zero = formatUsd(0);
+  const cards = [
+    {
+      title: isEn ? 'Total Account Value' : 'Dinero total de tu cuenta',
+      description: isEn
+        ? 'Total cash + U.S. equities value'
+        : 'Efectivo total + valor de acciones en EE. UU.',
+      value: zero,
+      note: hasRealAccount
+        ? isEn
+          ? 'Wallet awaiting custodian sync'
+          : 'Billetera pendiente de sincronización'
+        : isEn
+          ? 'No verified KYC account · $0.00 balance'
+          : 'Sin cuenta KYC activa · Saldo real $0.00',
+    },
+    {
+      title: isEn ? 'Available to Invest' : 'Efectivo disponible',
+      description: isEn
+        ? 'Settled cash ready to trade on NYSE & NASDAQ'
+        : 'Saldo libre para operar en NYSE y NASDAQ',
+      value: zero,
+      note: isEn
+        ? 'Complete KYC and deposit funds to trade'
+        : 'Completa KYC y deposita fondos para operar',
+    },
+    {
+      title: isEn
+        ? 'Reserved in Pending Orders'
+        : 'Dinero en órdenes pendientes',
+      description: isEn
+        ? 'Reserved for open buy orders awaiting execution'
+        : 'Reservado para compras en espera de ejecución',
+      value: zero,
+      note: isEn
+        ? 'No active reserved orders'
+        : 'Sin órdenes pendientes activas',
+    },
+    {
+      title: isEn ? 'Invested in Equities' : 'Valor invertido en acciones',
+      description: isEn
+        ? 'Open positions on U.S. exchanges'
+        : 'Posiciones abiertas en bolsas de EE. UU.',
+      value: zero,
+      note: isEn
+        ? 'No open positions on U.S. exchanges'
+        : 'Sin posiciones activas en NYSE / NASDAQ',
+    },
+  ];
+  return cards[idx] ?? cards[0]!;
+}
 
 function getRealMetricContent(
   idx: number,
@@ -77,7 +136,7 @@ function getRealMetricContent(
     },
   ];
 
-  return cards[idx] ?? cards[0];
+  return cards[idx] ?? cards[0]!;
 }
 
 export interface DashboardOverviewSectionProps {
@@ -124,7 +183,7 @@ export function DashboardOverviewSection({
       return {
         symbol: position.symbol,
         name: position.symbol,
-        sector: `${formatShareQuantity(position.qty)} ${tx('acciones', 'shares')} · ${position.sector ?? tx('Sector no informado', 'Sector unavailable')}`,
+        sector: `${formatShareQuantity(position.qty, locale)} ${tx('acciones', 'shares')} · ${position.sector ?? tx('Sector no informado', 'Sector unavailable')}`,
         exchange: position.exchange,
         price: formatUsd(Number(position.price), { withCode: true }),
         negative: pnl < 0,
@@ -281,18 +340,13 @@ export function DashboardOverviewSection({
         aria-label={tx('Resumen financiero', 'Financial summary')}
       >
         {dashboardPreview.metrics.map((metric, idx) => {
-          const liveMetric = realWallet
+          const metricContent = realWallet
             ? getRealMetricContent(idx, realWallet, locale)
-            : null;
-          const previewText = localizeMetricText(metric, locale);
-          const displayTitle = liveMetric
-            ? liveMetric.title
-            : previewText.title;
-          const displayDescription = liveMetric
-            ? liveMetric.description
-            : previewText.description;
-          const displayValue = liveMetric ? liveMetric.value : metric.value;
-          const displayNote = liveMetric ? liveMetric.note : previewText.note;
+            : getZeroWalletMetricContent(idx, hasRealAccount, locale);
+          const displayTitle = metricContent.title;
+          const displayDescription = metricContent.description;
+          const displayValue = metricContent.value;
+          const displayNote = metricContent.note;
           return (
             <article
               key={metric.title}

@@ -819,6 +819,10 @@
   gap: 0.9rem;
 }
 
+.professionalServices {
+  grid-template-columns: minmax(0, 30rem);
+}
+
 .panel .check.serviceCard {
   display: flex;
   flex-direction: column;

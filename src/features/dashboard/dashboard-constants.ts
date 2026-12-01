@@ -49,6 +49,93 @@ export const navItems: ReadonlyArray<{
   { id: 'advisors', label: 'Comisionistas', labelEn: 'Brokers', icon: 'users' },
 ];
 
+export interface BrokerSidebarItem {
+  id: string;
+  section: DashboardSection;
+  brokerTab?: 'clients' | 'proposals' | 'reviews' | 'reports' | 'profile';
+  label: string;
+  labelEn: string;
+  icon: IconName;
+}
+
+export const brokerSidebarItems: ReadonlyArray<BrokerSidebarItem> = [
+  {
+    id: 'dashboard',
+    section: 'dashboard',
+    label: 'Resumen profesional',
+    labelEn: 'Professional overview',
+    icon: 'grid',
+  },
+  {
+    id: 'clients',
+    section: 'advisors',
+    brokerTab: 'clients',
+    label: 'Clientes y propuestas',
+    labelEn: 'Clients & proposals',
+    icon: 'users',
+  },
+  {
+    id: 'proposals',
+    section: 'advisors',
+    brokerTab: 'proposals',
+    label: 'Propuestas y chat',
+    labelEn: 'Proposals & chat',
+    icon: 'exchange',
+  },
+  {
+    id: 'reviews',
+    section: 'advisors',
+    brokerTab: 'reviews',
+    label: 'Revisión de órdenes',
+    labelEn: 'Order reviews',
+    icon: 'check',
+  },
+  {
+    id: 'reports',
+    section: 'advisors',
+    brokerTab: 'reports',
+    label: 'Reportes',
+    labelEn: 'Reports',
+    icon: 'file',
+  },
+  {
+    id: 'profile',
+    section: 'advisors',
+    brokerTab: 'profile',
+    label: 'Mi perfil profesional',
+    labelEn: 'My professional profile',
+    icon: 'user',
+  },
+  {
+    id: 'markets',
+    section: 'markets',
+    label: 'Mercados en Vivo',
+    labelEn: 'Live Markets',
+    icon: 'trend',
+  },
+  {
+    id: 'notifications',
+    section: 'notifications',
+    label: 'Notificaciones',
+    labelEn: 'Notifications',
+    icon: 'bell',
+  },
+];
+
+export function isPersonalInvestmentSection(section: DashboardSection) {
+  return ['orders', 'portfolio', 'funds', 'premium'].includes(section);
+}
+
+export function getNavItems(
+  isBroker: boolean,
+  workspaceView: 'broker' | 'investor' = 'broker',
+): ReadonlyArray<BrokerSidebarItem> {
+  if (!isBroker || workspaceView === 'investor') {
+    return navItems.map((item) => ({ ...item, section: item.id }));
+  }
+  return brokerSidebarItems;
+}
+
 export const sectionTitles: Record<DashboardSection, string> = {
   notifications: 'Notificaciones · Actividad de tu cuenta',
   dashboard: 'Panel de Control · Resumen General',
@@ -71,10 +158,59 @@ const sectionTitlesEn: Record<DashboardSection, string> = {
   advisors: 'Licensed Brokers · Advisor Directory',
 };
 
+const brokerSectionTitles: Partial<Record<DashboardSection, string>> = {
+  dashboard: 'Portal del Comisionista · Resumen Operativo',
+  advisors: 'Portal Comisionista · Cartera y Propuestas',
+};
+
+const brokerSectionTitlesEn: Partial<Record<DashboardSection, string>> = {
+  dashboard: 'Broker Portal · Operations Overview',
+  advisors: 'Broker Portal · Clients & Proposals',
+};
+
+const brokerTabTitles: Record<string, readonly [string, string]> = {
+  clients: [
+    'Portal Comisionista · Cartera y Propuestas',
+    'Broker Portal · Clients & Proposals',
+  ],
+  create: [
+    'Portal Comisionista · Emitir Propuesta',
+    'Broker Portal · Create Proposal',
+  ],
+  proposals: [
+    'Portal Comisionista · Propuestas y Chat',
+    'Broker Portal · Proposals & Chat',
+  ],
+  reviews: [
+    'Portal Comisionista · Revisión de Órdenes',
+    'Broker Portal · Order Reviews',
+  ],
+  reports: ['Portal Comisionista · Reportes', 'Broker Portal · Reports'],
+  profile: [
+    'Portal Comisionista · Mi Perfil Profesional',
+    'Broker Portal · Professional Profile',
+  ],
+};
+
 export function getSectionTitle(
   section: DashboardSection,
   locale: Locale,
+  isBroker = false,
+  workspaceView: 'broker' | 'investor' = 'investor',
+  activeBrokerTab?: string,
 ): string {
+  if (isBroker && workspaceView === 'broker') {
+    if (
+      section === 'advisors' &&
+      activeBrokerTab &&
+      brokerTabTitles[activeBrokerTab]
+    ) {
+      const pair = brokerTabTitles[activeBrokerTab]!;
+      return locale === 'en' ? pair[1] : pair[0];
+    }
+    const map = locale === 'en' ? brokerSectionTitlesEn : brokerSectionTitles;
+    if (map[section]) return map[section]!;
+  }
   return locale === 'en' ? sectionTitlesEn[section] : sectionTitles[section];
 }
 

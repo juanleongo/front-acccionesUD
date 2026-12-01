@@ -24,7 +24,7 @@ function setup(overrides: Partial<PreferencesStepFieldsProps> = {}) {
     ...overrides,
   };
   const view = render(
-    <form aria-label="registro">
+    <form aria-label="registro" noValidate>
       <PreferencesStepFields {...props} />
     </form>,
   );
@@ -32,6 +32,46 @@ function setup(overrides: Partial<PreferencesStepFieldsProps> = {}) {
 }
 
 describe('PreferencesStepFields interests', () => {
+  it('adapts broker onboarding to professional interests without investor services', () => {
+    const { props } = setup({ kind: 'broker', selectedInterests: ['NASDAQ'] });
+    expect(
+      screen.getByText('Mercados y sectores de interés (opcional)'),
+    ).toBeVisible();
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nivel de experiencia/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('checkbox', { name: /acompañamiento|prémium/ }),
+    ).not.toBeInTheDocument();
+    const data = new FormData(screen.getByRole('form') as HTMLFormElement);
+    expect(data.getAll('interests')).toEqual(['NASDAQ']);
+    for (const name of [
+      'investor_level',
+      'broker_requested',
+      'premium_requested',
+    ])
+      expect(data.has(name)).toBe(false);
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: /Recibir el informe mensual/ }),
+    );
+    expect(
+      new FormData(screen.getByRole('form') as HTMLFormElement).has(
+        'monthly_report',
+      ),
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Tecnología' }));
+    expect(props.onToggleInterest).toHaveBeenCalledWith('Tecnología');
+  });
+
+  it('retains experience and additional services for investor onboarding', () => {
+    setup();
+    expect(screen.getByRole('radiogroup')).toBeVisible();
+    expect(
+      screen.getByRole('checkbox', { name: /Solicitar acompañamiento/ }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('checkbox', { name: /Solicitar el plan prémium/ }),
+    ).toBeVisible();
+  });
   it('renders the backend catalog and reports the chosen value', () => {
     const { props } = setup();
 

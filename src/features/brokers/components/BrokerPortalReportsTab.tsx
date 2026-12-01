@@ -4,7 +4,9 @@ import { useState, type FormEvent } from 'react';
 import type { BrokerDirectoryItem } from '../brokers-types';
 import type { ProfileInput } from '../brokers-schemas';
 import { Icon } from '@/components/ui/Icon';
-import { formatUsd, formatShareQuantity } from '@/lib/formatters';
+import { formatUsd } from '@/lib/formatters';
+import { formatShareQuantity } from '@/lib/share-quantity';
+import { formatBrokerOrderType } from '../broker-labels';
 import { useLocale } from '@/lib/i18n';
 import styles from '../brokers.module.css';
 
@@ -15,6 +17,11 @@ export interface PendingOrderReviewItem {
   side: string;
   qty: string;
   type: string;
+  order_class?: string | undefined;
+  time_in_force?: string | undefined;
+  stop_price?: string | null | undefined;
+  trail_price?: string | null | undefined;
+  trail_percent?: string | null | undefined;
   limit_price: string;
   notional_usd: string;
   status: string;
@@ -29,7 +36,7 @@ export function BrokerPortalReviewsTab({
   onApproveOrder: (order: PendingOrderReviewItem) => void;
   onRejectOrder: (order: PendingOrderReviewItem) => void;
 }) {
-  const { tx } = useLocale();
+  const { tx, locale } = useLocale();
   return (
     <div className={styles.card} role="tabpanel">
       <div className={styles.cardHeader}>
@@ -50,8 +57,8 @@ export function BrokerPortalReviewsTab({
         {pendingOrderReviews.length === 0 ? (
           <div className={styles.emptyNoticeCompact}>
             {tx(
-              'Sin órdenes pendientes de firma. Todas las órdenes de tus clientes han sido revisadas.',
-              'No orders pending review. All client orders have been reviewed.',
+              'No hay órdenes pendientes de revisión en esta bandeja.',
+              'There are no orders awaiting review in this inbox.',
             )}
           </div>
         ) : (
@@ -69,7 +76,7 @@ export function BrokerPortalReviewsTab({
                       : tx('Venta', 'Sell')}
                   </span>
                   <strong className={styles.proposalSymbol}>
-                    {formatShareQuantity(ord.qty)} {ord.symbol}
+                    {formatShareQuantity(ord.qty, locale)} {ord.symbol}
                   </strong>
                 </div>
                 <span className={styles.badgeWarning}>
@@ -78,18 +85,69 @@ export function BrokerPortalReviewsTab({
               </div>
 
               <div>
-                <div className={styles.controlTitle}>{ord.investor_name}</div>
+                <div className={styles.controlTitle}>
+                  {ord.investor_name ||
+                    tx(
+                      'Cliente no informado en este resumen',
+                      'Client not provided in this summary',
+                    )}
+                </div>
+                <p className={styles.controlHint}>
+                  {tx('Orden:', 'Order:')} {ord.id}
+                </p>
                 <p className={styles.controlHint}>
                   {tx('Modalidad:', 'Type:')}{' '}
-                  {ord.type === 'limit'
-                    ? tx('Límite', 'Limit')
-                    : tx('Mercado', 'Market')}{' '}
-                  ({formatUsd(ord.limit_price, { withCode: true })}) ·{' '}
+                  {formatBrokerOrderType(ord.type, locale)} ·{' '}
                   {tx('Monto estimado:', 'Est. total:')}{' '}
                   <strong>
                     {formatUsd(ord.notional_usd, { withCode: true })}
                   </strong>
                 </p>
+                {ord.limit_price && (
+                  <p className={styles.controlHint}>
+                    {tx('Precio límite:', 'Limit price:')}{' '}
+                    {formatUsd(ord.limit_price, { withCode: true })}
+                  </p>
+                )}
+                {ord.stop_price != null && (
+                  <p className={styles.controlHint}>
+                    {tx('Precio de activación:', 'Stop price:')}{' '}
+                    {formatUsd(ord.stop_price, { withCode: true })}
+                  </p>
+                )}
+                {ord.trail_price != null && (
+                  <p className={styles.controlHint}>
+                    {tx(
+                      'Distancia del stop (USD):',
+                      'Trailing distance (USD):',
+                    )}{' '}
+                    {formatUsd(ord.trail_price, { withCode: true })}
+                  </p>
+                )}
+                {ord.trail_percent != null && (
+                  <p className={styles.controlHint}>
+                    {tx('Distancia del stop (%):', 'Trailing distance (%):')}{' '}
+                    {formatShareQuantity(ord.trail_percent, locale)}%
+                  </p>
+                )}
+                {ord.time_in_force && (
+                  <p className={styles.controlHint}>
+                    {tx('Vigencia:', 'Time in force:')}{' '}
+                    {ord.time_in_force === 'day'
+                      ? tx('Durante la sesión', 'Day')
+                      : ord.time_in_force === 'gtc'
+                        ? tx('Hasta cancelar', 'Good till canceled')
+                        : ord.time_in_force}
+                  </p>
+                )}
+                {ord.order_class === 'bracket' && (
+                  <p className={styles.controlHint}>
+                    {tx(
+                      'Orden bracket: incluye toma de ganancias y stop loss. Este resumen no detalla sus órdenes de protección.',
+                      'Bracket order: includes take profit and stop loss. This summary does not detail its protective legs.',
+                    )}
+                  </p>
+                )}
               </div>
 
               <div className={styles.btnRow}>

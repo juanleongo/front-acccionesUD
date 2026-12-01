@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { z } from 'zod';
 import { browserHttp } from '@/lib/api/client';
 import { ApiError } from '@/lib/api';
+import { Icon } from '@/components/ui/Icon';
 import { useLocale } from '@/lib/i18n';
 import styles from './recovery-codes-manager.module.css';
 
@@ -104,13 +105,20 @@ export function RecoveryCodesManager({ enrolled }: { enrolled: boolean }) {
       className={styles.card}
       aria-label={tx('Códigos de recuperación MFA', 'MFA recovery codes')}
     >
-      <h3>{tx('Códigos de recuperación MFA', 'MFA recovery codes')}</h3>
-      <p>
-        {tx(
-          'Permiten recuperar el acceso si pierdes tu aplicación autenticadora. Cada código se utiliza una sola vez.',
-          'Recover access if you lose your authenticator app. Each code can be used once.',
-        )}
-      </p>
+      <header className={styles.header}>
+        <span className={styles.icon}>
+          <Icon name="shield" size={20} />
+        </span>
+        <div>
+          <h3>{tx('Códigos de recuperación MFA', 'MFA recovery codes')}</h3>
+          <p>
+            {tx(
+              'Recupera el acceso si pierdes tu aplicación autenticadora. Cada código se usa una vez.',
+              'Recover access if you lose your authenticator app. Each code can be used once.',
+            )}
+          </p>
+        </div>
+      </header>
       {!enrolled ? (
         <p>
           {tx(
@@ -160,6 +168,7 @@ export function RecoveryCodesManager({ enrolled }: { enrolled: boolean }) {
           </label>
           <button
             type="button"
+            className={styles.primary}
             disabled={!saved}
             onClick={() => {
               setCodes(null);
@@ -182,6 +191,7 @@ export function RecoveryCodesManager({ enrolled }: { enrolled: boolean }) {
           <div className={styles.actions}>
             <button
               type="button"
+              className={styles.primary}
               disabled={busy}
               onClick={() => void regenerate()}
             >
@@ -216,7 +226,11 @@ export function RecoveryCodesManager({ enrolled }: { enrolled: boolean }) {
           {error}
         </p>
       )}
-      {message && <p role="status">{message}</p>}
+      {message && (
+        <p className={styles.success} role="status">
+          {message}
+        </p>
+      )}
     </section>
   );
 }

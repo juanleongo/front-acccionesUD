@@ -49,13 +49,16 @@ function LiveSession({
       }
       const fresh = notices.filter((item) => !seen.current!.has(item.id));
       for (const item of notices) seen.current.add(item.id);
-      if (fresh.length)
+      if (fresh.length) {
         setQueue((current) => [
           ...current,
           ...fresh.sort(
             (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
           ),
         ]);
+        void client.invalidateQueries({ queryKey: ['brokers'] });
+        void client.invalidateQueries({ queryKey: ['orders'] });
+      }
     });
   }, [client, userId]);
   const query = useQuery({
@@ -63,10 +66,11 @@ function LiveSession({
     queryFn: ({ signal }) => fetchNotices(signal),
     enabled: Boolean(userId),
     staleTime: 0,
-    refetchInterval: 5000,
+    refetchInterval: 3000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: 'always',
     refetchOnReconnect: 'always',
+    retry: false,
   });
   const current = queue[0];
   const label = current ? eventLabels[current.event_type] : undefined;
@@ -108,45 +112,54 @@ function LiveSession({
       className={styles.stack}
       aria-label={tx('Avisos en vivo', 'Live notices')}
     >
-      <div role="status" aria-live="polite" aria-atomic="true">
-        {current && (
-          <section className={styles.toast} key={current.id}>
-            <div className={styles.heading}>
-              <Icon name="bell" size={22} />
-              <strong>{heading}</strong>
-              <button
-                type="button"
-                className={styles.close}
-                aria-label={tx('Cerrar este aviso', 'Dismiss this notice')}
-                onClick={() => setQueue((items) => items.slice(1))}
-              >
-                <Icon name="close" size={18} />
-              </button>
-            </div>
-            <p>{body}</p>
-            <div className={styles.actions}>
-              <button
-                type="button"
-                onClick={() => {
-                  setQueue([]);
-                  onOpen();
-                }}
-              >
-                {tx('Ver notificaciones', 'View notifications')}
-              </button>
-              {queue.length > 1 && (
-                <span>
-                  {tx(
-                    `${queue.length - 1} avisos más`,
-                    `${queue.length - 1} more notices`,
-                  )}
-                </span>
-              )}
-            </div>
-          </section>
-        )}
+      <div className={styles.announcement} role="status" aria-atomic="true">
+        {current ? `${heading}. ${body}` : ''}
       </div>
-      {query.isError && (
+      {current && (
+        <section className={styles.toast} key={current.id}>
+          <div className={styles.heading}>
+            <span className={styles.icon}>
+              <Icon name="bell" size={19} />
+            </span>
+            <strong>{heading}</strong>
+            <button
+              type="button"
+              className={styles.close}
+              aria-label={tx('Cerrar este aviso', 'Dismiss this notice')}
+              onClick={() => setQueue((items) => items.slice(1))}
+            >
+              <Icon name="close" size={18} />
+            </button>
+          </div>
+          <p>{body}</p>
+          <div className={styles.actions}>
+            <button
+              type="button"
+              className={styles.primary}
+              onClick={() => {
+                setQueue([]);
+                onOpen();
+              }}
+            >
+              {tx('Ver notificaciones', 'View notifications')}{' '}
+              <Icon name="arrow" size={15} />
+            </button>
+            {queue.length > 1 && (
+              <span>
+                {tx(
+                  queue.length === 2
+                    ? '1 aviso más'
+                    : `${queue.length - 1} avisos más`,
+                  queue.length === 2
+                    ? '1 more notice'
+                    : `${queue.length - 1} more notices`,
+                )}
+              </span>
+            )}
+          </div>
+        </section>
+      )}
+      {query.isError && query.data !== undefined && !current && (
         <div className={styles.connection} role="status">
           <span>
             {tx(

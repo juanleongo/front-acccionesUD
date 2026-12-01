@@ -1,12 +1,9 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Icon } from '@/components/ui/Icon';
-import {
-  formatMarketDateTime,
-  formatUsd,
-  formatShareQuantity,
-} from '@/lib/formatters';
+import { formatMarketDateTime, formatUsd } from '@/lib/formatters';
+import { formatShareQuantity } from '@/lib/share-quantity';
 import { useLocale } from '@/lib/i18n';
 import type { ProposalChatMessage, ProposalItem } from '../brokers-types';
 import { formatProposalStatus, getProposalStatusTone } from '../broker-labels';
@@ -49,6 +46,14 @@ export function InvestorProposalsTab({
   const [decisionError, setDecisionError] = useState('');
   const [chatInput, setChatInput] = useState('');
   const [chatError, setChatError] = useState('');
+  const messagesListRef = useRef<HTMLDivElement>(null);
+  const lastMessageId = messages.at(-1)?.id ?? '';
+
+  useEffect(() => {
+    const el = messagesListRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+  }, [selectedProposal?.id, messages.length, lastMessageId]);
 
   async function handleDecisionClick(decision: 'accept' | 'reject') {
     if (decision === 'accept') {
@@ -98,15 +103,20 @@ export function InvestorProposalsTab({
             )}
           </h3>
           <p className={styles.cardDesc}>
-            {tx(
-              'Revisa las recomendaciones enviadas por tu comisionista, conversa en el hilo de la propuesta y autoriza su ejecución con tu código 2FA.',
-              'Review trade recommendations from your broker, chat inside the proposal thread, and authorize execution with 2FA.',
-            )}
+            {brokerMode
+              ? tx(
+                  'Gestiona tus propuestas, conversa con cada cliente y revisa su aceptación antes de crear una orden.',
+                  'Manage your proposals, discuss them with each client and review acceptance before creating an order.',
+                )
+              : tx(
+                  'Revisa las recomendaciones enviadas por tu comisionista, conversa en el hilo de la propuesta y autoriza su ejecución con tu código 2FA.',
+                  'Review trade recommendations from your broker, chat inside the proposal thread, and authorize execution with 2FA.',
+                )}
           </p>
         </div>
       </div>
 
-      {proposals.length === 0 ? (
+      {proposals.length === 0 && !selectedProposal ? (
         <div className={styles.emptyNotice}>
           <div className={styles.controlTitle}>
             {tx(
@@ -115,10 +125,15 @@ export function InvestorProposalsTab({
             )}
           </div>
           <p className={styles.controlHint}>
-            {tx(
-              'Cuando tu comisionista estructure una recomendación en NYSE o NASDAQ aparecerá aquí para tu revisión y firma 2FA.',
-              'When your broker creates a recommendation for NYSE or NASDAQ, it will appear here for review and 2FA signature.',
-            )}
+            {brokerMode
+              ? tx(
+                  'Emite una propuesta para un cliente vinculado. Aparecerá aquí para seguir su aceptación y tus decisiones.',
+                  'Create a proposal for a linked client. It will appear here to track client acceptance and your decisions.',
+                )
+              : tx(
+                  'Cuando tu comisionista estructure una recomendación en NYSE o NASDAQ aparecerá aquí para tu revisión y firma 2FA.',
+                  'When your broker creates a recommendation for NYSE or NASDAQ, it will appear here for review and 2FA signature.',
+                )}
           </p>
         </div>
       ) : (
@@ -159,7 +174,7 @@ export function InvestorProposalsTab({
                           : tx('Venta', 'Sell')}
                       </span>
                       <strong className={styles.proposalSymbol}>
-                        {formatShareQuantity(prop.qty)} {prop.symbol}
+                        {formatShareQuantity(prop.qty, locale)} {prop.symbol}
                       </strong>
                       <span className={styles.certChip}>
                         {prop.type === 'limit'
@@ -210,7 +225,7 @@ export function InvestorProposalsTab({
                       {selectedProposal.side === 'buy'
                         ? tx('Compra de', 'Buy')
                         : tx('Venta de', 'Sell')}{' '}
-                      {formatShareQuantity(selectedProposal.qty)}{' '}
+                      {formatShareQuantity(selectedProposal.qty, locale)}{' '}
                       {selectedProposal.symbol} ({tx('Versión', 'Version')}{' '}
                       {selectedProposal.current_version})
                     </div>
@@ -225,7 +240,8 @@ export function InvestorProposalsTab({
                   <span className={statusBadgeClass(selectedProposal.status)}>
                     {formatProposalStatus(selectedProposal.status, locale)}
                   </span>
-                  {onNavigateToOrder &&
+                  {!brokerMode &&
+                    onNavigateToOrder &&
                     (selectedProposal.status === 'accepted' ||
                       selectedProposal.status === 'approved') && (
                       <button
@@ -375,16 +391,30 @@ export function InvestorProposalsTab({
               )}
 
               <div className={styles.chatThreadSection}>
-                <div className={styles.controlTitle}>
-                  {tx('Conversación de la Propuesta', 'Proposal Conversation')}
+                <div className={styles.liveChatHeader}>
+                  <div className={styles.controlTitle}>
+                    {tx(
+                      'Conversación de la Propuesta',
+                      'Proposal Conversation',
+                    )}
+                  </div>
+                  <span className={styles.liveChatPill}>
+                    <span className={styles.liveChatDot} aria-hidden="true" />
+                    {tx('En vivo', 'Live')}
+                  </span>
                 </div>
-                <div className={styles.messagesList}>
+                <div ref={messagesListRef} className={styles.messagesList}>
                   {messages.length === 0 ? (
                     <div className={styles.emptyNoticeCompact}>
-                      {tx(
-                        'Aún no hay mensajes en esta propuesta. Escribe abajo para conversar con tu asesor.',
-                        'No messages in this proposal yet. Write below to message your advisor.',
-                      )}
+                      {brokerMode
+                        ? tx(
+                            'Aún no hay mensajes en esta propuesta. Escribe abajo para conversar con tu cliente.',
+                            'No messages in this proposal yet. Write below to message your client.',
+                          )
+                        : tx(
+                            'Aún no hay mensajes en esta propuesta. Escribe abajo para conversar con tu asesor.',
+                            'No messages in this proposal yet. Write below to message your advisor.',
+                          )}
                     </div>
                   ) : (
                     messages.map((m) => {
@@ -425,17 +455,31 @@ export function InvestorProposalsTab({
                 >
                   <input
                     type="text"
-                    aria-label={tx(
-                      'Escribe un mensaje a tu comisionista',
-                      'Write a message to your broker',
-                    )}
+                    aria-label={
+                      brokerMode
+                        ? tx(
+                            'Escribe un mensaje a tu cliente',
+                            'Write a message to your client',
+                          )
+                        : tx(
+                            'Escribe un mensaje a tu comisionista',
+                            'Write a message to your broker',
+                          )
+                    }
                     aria-invalid={Boolean(chatError)}
                     maxLength={1000}
                     className={styles.chatInput}
-                    placeholder={tx(
-                      'Escribe un mensaje a tu comisionista sobre esta operación…',
-                      'Message your broker about this proposal…',
-                    )}
+                    placeholder={
+                      brokerMode
+                        ? tx(
+                            'Escribe un mensaje a tu cliente sobre esta propuesta…',
+                            'Message your client about this proposal…',
+                          )
+                        : tx(
+                            'Escribe un mensaje a tu comisionista sobre esta operación…',
+                            'Message your broker about this proposal…',
+                          )
+                    }
                     value={chatInput}
                     onChange={(e) => {
                       setChatInput(e.target.value);

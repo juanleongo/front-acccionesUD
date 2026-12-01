@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { LoadingState } from '@/components/ui/LoadingState';
-import { formatUsd, formatShareQuantity } from '@/lib/formatters';
+import { formatUsd } from '@/lib/formatters';
+import { formatShareQuantity } from '@/lib/share-quantity';
 import { useLocale } from '@/lib/i18n';
 import {
   automaticBudgetPrice,
@@ -27,18 +28,14 @@ export function OrderBudgetCalculator({
   scheduleIfClosed,
   onApply,
   onReset,
-  onOpenChange,
 }: {
   symbol: string;
   scheduleIfClosed: boolean;
   onApply: (input: OrderInput, budget: OrderBudget) => void;
   onReset: () => void;
-  onOpenChange: (open: boolean) => void;
 }) {
-  const { tx } = useLocale();
-  const [open, setOpen] = useState(false);
+  const { locale, tx } = useLocale();
   const details = useQuery({
-    enabled: open,
     queryKey: ['trading', 'instrument-details', symbol],
     queryFn: ({ signal }) => getInstrumentDetails(symbol, signal),
     staleTime: 300_000,
@@ -53,6 +50,9 @@ export function OrderBudgetCalculator({
     preview: Preview;
   } | null>(null);
   const controller = useRef<AbortController | null>(null);
+  const quantity = result ? formatShareQuantity(result.draft.qty, locale) : '';
+  const shareUnit =
+    quantity === '1' ? tx('acción', 'share') : tx('acciones', 'shares');
   useEffect(() => () => controller.current?.abort(), []);
   function resetCalculation() {
     setResult(null);
@@ -61,8 +61,7 @@ export function OrderBudgetCalculator({
   }
   async function calculate() {
     if (busy || !details.data?.tradable) return;
-    setError('');
-    setResult(null);
+    resetCalculation();
     if (!/^\d+(?:\.\d{1,2})?$/.test(budget) || Number(budget) <= 0) {
       setError(
         tx(
@@ -183,173 +182,166 @@ export function OrderBudgetCalculator({
     }
   }
   return (
-    <details
+    <section
       className={styles.estimate}
-      onToggle={(event) => {
-        const value = event.currentTarget.open;
-        if (!value) controller.current?.abort();
-        setOpen(value);
-        onOpenChange(value);
-      }}
+      aria-label={tx('Compra por monto en USD', 'Purchase by amount in USD')}
     >
-      <summary className={styles.title}>
+      <h3 className={styles.title}>
         {tx('Calcular una compra por monto', 'Calculate a purchase by amount')}
-      </summary>
-      {open && (
-        <>
-          <p className={styles.hint}>
+      </h3>
+      <>
+        <p className={styles.hint}>
+          {tx(
+            'Ingresa cuánto quieres comprar y elige cómo aplicar la comisión. Calculamos automáticamente la cantidad de acciones con el precio consultado.',
+            'Enter how much you want to buy and choose how to apply commission. We calculate the share quantity automatically using the consulted price.',
+          )}
+        </p>
+        {details.isPending ? (
+          <LoadingState
+            mode="compact"
+            label={tx('Consultando instrumento…', 'Checking instrument…')}
+          />
+        ) : details.isError ? (
+          <p className={styles.warning}>
             {tx(
-              'Ingresa cuánto quieres comprar y elige cómo aplicar la comisión. Calculamos automáticamente la cantidad de acciones con el precio consultado.',
-              'Enter how much you want to buy and choose how to apply commission. We calculate the share quantity automatically using the consulted price.',
-            )}
+              'No pudimos comprobar si admite fracciones.',
+              'Could not check fractional availability.',
+            )}{' '}
+            <button
+              type="button"
+              className={styles.refresh}
+              onClick={() => void details.refetch()}
+            >
+              {tx('Reintentar', 'Retry')}
+            </button>
           </p>
-          {details.isPending ? (
-            <LoadingState
-              mode="compact"
-              label={tx('Consultando instrumento…', 'Checking instrument…')}
-            />
-          ) : details.isError ? (
-            <p className={styles.warning}>
-              {tx(
-                'No pudimos comprobar si admite fracciones.',
-                'Could not check fractional availability.',
-              )}{' '}
-              <button
-                type="button"
-                className={styles.refresh}
-                onClick={() => void details.refetch()}
-              >
-                {tx('Reintentar', 'Retry')}
-              </button>
-            </p>
-          ) : (
-            <>
-              <p className={styles.hint}>
-                {details.data?.fractionable
-                  ? tx(
-                      'Este instrumento admite fracciones de acción.',
-                      'This instrument supports fractional shares.',
-                    )
-                  : tx(
-                      'Este instrumento solo admite acciones enteras.',
-                      'This instrument supports whole shares only.',
-                    )}
-              </p>
-              <fieldset className={styles.budgetModes} disabled={busy}>
-                <legend className={styles.title}>
-                  {tx(
-                    '¿Cómo quieres aplicar el monto?',
-                    'How should the amount be applied?',
+        ) : (
+          <>
+            <p className={styles.hint}>
+              {details.data?.fractionable
+                ? tx(
+                    'Este instrumento admite fracciones de acción.',
+                    'This instrument supports fractional shares.',
+                  )
+                : tx(
+                    'Este instrumento solo admite acciones enteras.',
+                    'This instrument supports whole shares only.',
                   )}
-                </legend>
-                {(['total', 'shares'] as const).map((option) => (
-                  <label
-                    key={option}
-                    className={`${styles.budgetMode} ${mode === option ? styles.budgetModeSelected : ''}`}
-                  >
-                    <input
-                      type="radio"
-                      name="order-budget-mode"
-                      value={option}
-                      checked={mode === option}
-                      onChange={() => {
-                        setMode(option);
-                        resetCalculation();
-                      }}
-                    />
-                    <span>
-                      <strong>
-                        {option === 'total'
-                          ? tx(
-                              'Incluir comisión en el monto',
-                              'Include commission in the amount',
-                            )
-                          : tx(
-                              'Sumar comisión al monto',
-                              'Add commission to the amount',
-                            )}
-                      </strong>
-                      <small>
-                        {option === 'total'
-                          ? tx(
-                              'El monto cubre las acciones y la comisión estimada.',
-                              'The amount covers shares and estimated commission.',
-                            )
-                          : tx(
-                              'El monto se destina a las acciones. La comisión se suma al total.',
-                              'The amount goes toward shares. Commission is added to the total.',
-                            )}
-                      </small>
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
-              <div className={styles.amountField}>
-                <label className={styles.hint} htmlFor="order-budget">
-                  {mode === 'total'
-                    ? tx('Presupuesto total (USD)', 'Total budget (USD)')
-                    : tx('Monto en acciones (USD)', 'Share amount (USD)')}
+            </p>
+            <fieldset className={styles.budgetModes} disabled={busy}>
+              <legend className={styles.title}>
+                {tx(
+                  '¿Cómo quieres aplicar el monto?',
+                  'How should the amount be applied?',
+                )}
+              </legend>
+              {(['total', 'shares'] as const).map((option) => (
+                <label
+                  key={option}
+                  className={`${styles.budgetMode} ${mode === option ? styles.budgetModeSelected : ''}`}
+                >
                   <input
-                    id="order-budget"
-                    inputMode="decimal"
-                    className={styles.budgetInput}
-                    value={budget}
-                    onChange={(e) => {
-                      setBudget(e.target.value);
+                    type="radio"
+                    name="order-budget-mode"
+                    value={option}
+                    checked={mode === option}
+                    onChange={() => {
+                      setMode(option);
                       resetCalculation();
                     }}
-                    disabled={busy}
                   />
+                  <span>
+                    <strong>
+                      {option === 'total'
+                        ? tx(
+                            'Incluir comisión en el monto',
+                            'Include commission in the amount',
+                          )
+                        : tx(
+                            'Sumar comisión al monto',
+                            'Add commission to the amount',
+                          )}
+                    </strong>
+                    <small>
+                      {option === 'total'
+                        ? tx(
+                            'El monto cubre las acciones y la comisión estimada.',
+                            'The amount covers shares and estimated commission.',
+                          )
+                        : tx(
+                            'El monto se destina a las acciones. La comisión se suma al total.',
+                            'The amount goes toward shares. Commission is added to the total.',
+                          )}
+                    </small>
+                  </span>
                 </label>
-              </div>
-              <button
-                type="button"
-                className={styles.refresh}
-                disabled={busy || !details.data?.tradable}
-                onClick={() => void calculate()}
-              >
-                {busy
-                  ? tx('Calculando…', 'Calculating…')
-                  : tx('Calcular compra', 'Calculate purchase')}
-              </button>
-            </>
-          )}
-          {error && (
-            <p role="alert" className={styles.warning}>
-              {error}
-            </p>
-          )}
-          {result && (
-            <section
-              className={styles.budgetResult}
-              aria-label={tx('Desglose del cálculo', 'Calculation breakdown')}
+              ))}
+            </fieldset>
+            <div className={styles.amountField}>
+              <label className={styles.hint} htmlFor="order-budget">
+                {mode === 'total'
+                  ? tx('Presupuesto total (USD)', 'Total budget (USD)')
+                  : tx('Monto en acciones (USD)', 'Share amount (USD)')}
+                <input
+                  id="order-budget"
+                  inputMode="decimal"
+                  className={styles.budgetInput}
+                  value={locale === 'es' ? budget.replace('.', ',') : budget}
+                  onChange={(e) => {
+                    setBudget(e.target.value.replace(',', '.'));
+                    resetCalculation();
+                  }}
+                  disabled={busy}
+                />
+              </label>
+            </div>
+            <button
+              type="button"
+              className={styles.refresh}
+              disabled={busy || !details.data?.tradable}
+              onClick={() => void calculate()}
             >
-              <p role="status" className={styles.hint}>
-                {tx(
-                  `${formatShareQuantity(result.draft.qty)} acciones · Total estimado ${formatUsd(result.preview.estimated_amount, { withCode: true })}, incluida la comisión. Revisa y confirma abajo.`,
-                  `${formatShareQuantity(result.draft.qty)} shares · Estimated total ${formatUsd(result.preview.estimated_amount, { withCode: true })}, including commission. Review and confirm below.`,
-                )}
-              </p>
-              <OrderCostBreakdown
-                draft={result.draft}
-                estimate={result.preview}
-              />
-            </section>
+              {busy
+                ? tx('Calculando…', 'Calculating…')
+                : tx('Calcular compra', 'Calculate purchase')}
+            </button>
+          </>
+        )}
+        {error && (
+          <p role="alert" className={styles.warning}>
+            {error}
+          </p>
+        )}
+        {result && (
+          <section
+            className={styles.budgetResult}
+            aria-label={tx('Desglose del cálculo', 'Calculation breakdown')}
+          >
+            <p role="status" className={styles.hint}>
+              {tx(
+                `${quantity} ${shareUnit} · Total estimado ${formatUsd(result.preview.estimated_amount, { withCode: true })}, incluida la comisión. Revisa y confirma abajo.`,
+                `${quantity} ${shareUnit} · Estimated total ${formatUsd(result.preview.estimated_amount, { withCode: true })}, including commission. Review and confirm below.`,
+              )}
+            </p>
+            <OrderCostBreakdown
+              draft={result.draft}
+              estimate={result.preview}
+            />
+          </section>
+        )}
+        <p className={styles.hint}>
+          {tx(
+            'La cantidad se redondea hacia abajo: el valor en acciones puede ser ligeramente menor al monto indicado. El total usa la comisión informada por el servidor.',
+            'Quantity is rounded down: share value may be slightly below the entered amount. The total uses the commission reported by the server.',
           )}
-          <p className={styles.hint}>
-            {tx(
-              'La cantidad se redondea hacia abajo: el valor en acciones puede ser ligeramente menor al monto indicado. El total usa la comisión informada por el servidor.',
-              'Quantity is rounded down: share value may be slightly below the entered amount. The total uses the commission reported by the server.',
-            )}
-          </p>
-          <p className={styles.hint}>
-            {tx(
-              'Calcular no realiza la compra. Revisa el total y confirma después. La orden puede quedar pendiente si cambia el precio o la bolsa está cerrada.',
-              'Calculation does not buy shares. Review the total and confirm afterwards. The order may remain pending if the price changes or the exchange is closed.',
-            )}
-          </p>
-        </>
-      )}
-    </details>
+        </p>
+        <p className={styles.hint}>
+          {tx(
+            'Calcular no realiza la compra. Revisa el total y confirma después. La orden puede quedar pendiente si cambia el precio o la bolsa está cerrada.',
+            'Calculation does not buy shares. Review the total and confirm afterwards. The order may remain pending if the price changes or the exchange is closed.',
+          )}
+        </p>
+      </>
+    </section>
   );
 }

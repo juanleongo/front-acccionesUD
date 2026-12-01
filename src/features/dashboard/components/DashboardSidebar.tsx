@@ -4,17 +4,26 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
 import { useLocale } from '@/lib/i18n';
-import { navItems, type DashboardSection } from '../dashboard-constants';
+import { getNavItems, type DashboardSection } from '../dashboard-constants';
 import styles from '../dashboard.module.css';
 
 export interface DashboardSidebarProps {
   activeSection: DashboardSection;
+  activeBrokerTab?: string;
   collapsed: boolean;
   mobile: boolean;
   mobileOpen: boolean;
   isAdmin: boolean;
+  isBroker?: boolean;
+  workspaceView?: 'broker' | 'investor';
+  canSwitchWorkspace?: boolean;
+  onSwitchWorkspace?: () => void;
   loggingOut: boolean;
   onNavigate: (section: DashboardSection) => void;
+  onOpenBrokerTab?: (
+    tab: 'clients' | 'proposals' | 'reviews' | 'reports' | 'profile',
+  ) => void;
+  onNewProposal?: () => void;
   onToggleCollapse: () => void;
   onCloseMobile: () => void;
   onOpenProfile: () => void;
@@ -23,18 +32,28 @@ export interface DashboardSidebarProps {
 
 export function DashboardSidebar({
   activeSection,
+  activeBrokerTab = 'clients',
   collapsed,
   mobile,
   mobileOpen,
   isAdmin,
+  isBroker = false,
+  workspaceView = isBroker ? 'broker' : 'investor',
+  canSwitchWorkspace = false,
+  onSwitchWorkspace,
   loggingOut,
   onNavigate,
+  onOpenBrokerTab,
+  onNewProposal,
   onToggleCollapse,
   onCloseMobile,
   onOpenProfile,
   onLogout,
 }: DashboardSidebarProps) {
   const { locale, tx } = useLocale();
+  const brokerCta =
+    isBroker && workspaceView === 'broker' && Boolean(onNewProposal);
+  const items = getNavItems(isBroker, workspaceView);
   return (
     <aside
       id="dashboard-navigation"
@@ -80,44 +99,87 @@ export function DashboardSidebar({
         <button
           type="button"
           className={styles.newOrder}
-          onClick={() => onNavigate('orders')}
+          onClick={() => {
+            if (brokerCta && onNewProposal) onNewProposal();
+            else onNavigate('orders');
+          }}
         >
           <span aria-hidden="true">⊕</span>
           <span className={styles.sidebarText}>
-            {tx('Nueva Orden', 'New Order')}
+            {brokerCta
+              ? tx('Nueva Propuesta', 'New Proposal')
+              : tx('Nueva Orden', 'New Order')}
           </span>
         </button>
 
         <nav
           aria-label={tx('Navegación del dashboard', 'Dashboard navigation')}
         >
-          {navItems.map((item) => {
-            const isSelected = activeSection === item.id;
+          {items.map((item) => {
+            const isSelected =
+              item.brokerTab && onOpenBrokerTab
+                ? activeSection === 'advisors' &&
+                  activeBrokerTab === item.brokerTab
+                : activeSection === item.section;
             const itemLabel = locale === 'en' ? item.labelEn : item.label;
             return (
-              <button
-                key={item.id}
-                type="button"
-                className={isSelected ? styles.selected : styles.navButton}
-                aria-current={isSelected ? 'page' : undefined}
-                onClick={() => onNavigate(item.id)}
-                title={itemLabel}
-              >
-                <Icon name={item.icon} size={18} />
-                <span className={styles.sidebarText}>{itemLabel}</span>
-                <span
-                  className={styles.collapsedLabel}
-                  aria-hidden={!collapsed || mobile}
+              <div key={item.id}>
+                <button
+                  type="button"
+                  className={isSelected ? styles.selected : styles.navButton}
+                  aria-current={isSelected ? 'page' : undefined}
+                  onClick={() => {
+                    if (item.brokerTab && onOpenBrokerTab) {
+                      onOpenBrokerTab(item.brokerTab);
+                    } else {
+                      onNavigate(item.section);
+                    }
+                  }}
+                  title={itemLabel}
                 >
-                  {itemLabel}
-                </span>
-              </button>
+                  <Icon name={item.icon} size={18} />
+                  <span className={styles.sidebarText}>{itemLabel}</span>
+                  <span
+                    className={styles.collapsedLabel}
+                    aria-hidden={!collapsed || mobile}
+                  >
+                    {itemLabel}
+                  </span>
+                </button>
+              </div>
             );
           })}
         </nav>
       </div>
 
       <div className={styles.sideBottom}>
+        {isBroker && canSwitchWorkspace && (
+          <button
+            type="button"
+            className={styles.navButton}
+            onClick={onSwitchWorkspace}
+            title={
+              workspaceView === 'broker'
+                ? tx('Mi cuenta de inversión', 'My investment account')
+                : tx('Volver al portal comisionista', 'Return to broker portal')
+            }
+          >
+            <Icon name={workspaceView === 'broker' ? 'wallet' : 'users'} />
+            <span className={styles.sidebarText}>
+              {workspaceView === 'broker'
+                ? tx('Mi cuenta de inversión', 'My investment account')
+                : tx('Portal comisionista', 'Broker portal')}
+            </span>
+            <span
+              className={styles.collapsedLabel}
+              aria-hidden={!collapsed || mobile}
+            >
+              {workspaceView === 'broker'
+                ? tx('Mi cuenta de inversión', 'My investment account')
+                : tx('Portal comisionista', 'Broker portal')}
+            </span>
+          </button>
+        )}
         {isAdmin && (
           <Link
             href="/admin"
@@ -145,13 +207,17 @@ export function DashboardSidebar({
         >
           <Icon name="user" />
           <span className={styles.sidebarText}>
-            {tx('Mi Perfil & KYC', 'My Profile & KYC')}
+            {isBroker && workspaceView === 'broker'
+              ? tx('Mi cuenta y seguridad', 'My account & security')
+              : tx('Mi Perfil & KYC', 'My Profile & KYC')}
           </span>
           <span
             className={styles.collapsedLabel}
             aria-hidden={!collapsed || mobile}
           >
-            {tx('Mi Perfil & KYC', 'My Profile & KYC')}
+            {isBroker && workspaceView === 'broker'
+              ? tx('Mi cuenta y seguridad', 'My account & security')
+              : tx('Mi Perfil & KYC', 'My Profile & KYC')}
           </span>
         </button>
         <button

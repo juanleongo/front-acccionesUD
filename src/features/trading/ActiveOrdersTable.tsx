@@ -1,11 +1,8 @@
 'use client';
 
-import {
-  formatMarketDateTime,
-  formatUsd,
-  formatShareQuantity,
-} from '@/lib/formatters';
+import { formatMarketDateTime, formatUsd } from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
+import { formatShareQuantity } from '@/lib/share-quantity';
 import type { ApiOrder } from './trading-api';
 import {
   formatOrderCause,
@@ -40,7 +37,12 @@ export function ActiveOrdersTable({
           <tr>
             <th>{tx('Instrumento', 'Symbol')}</th>
             <th>{tx('Operación / tipo', 'Side / type')}</th>
-            <th>{tx('Cantidad / ejecutada', 'Qty / filled')}</th>
+            <th>
+              {tx(
+                'Acciones solicitadas / ejecutadas',
+                'Shares requested / filled',
+              )}
+            </th>
             <th>{tx('Estado', 'Status')}</th>
             <th>{tx('Precio ejecutado', 'Fill price')}</th>
             <th>{tx('Acciones', 'Actions')}</th>
@@ -80,10 +82,19 @@ export function ActiveOrdersTable({
                 </td>
                 <td
                   className={styles.tabularNum}
-                  data-label={tx('Cantidad / ejecutada', 'Qty / filled')}
+                  data-label={tx(
+                    'Acciones solicitadas / ejecutadas',
+                    'Shares requested / filled',
+                  )}
                 >
-                  {formatShareQuantity(order.qty)} /{' '}
-                  {formatShareQuantity(order.filled_qty)}
+                  <strong>
+                    {tx('Solicitadas:', 'Requested:')}{' '}
+                    {formatShareQuantity(order.qty, locale)}
+                  </strong>
+                  <small className={styles.subtleLine}>
+                    {tx('Ejecutadas:', 'Filled:')}{' '}
+                    {formatShareQuantity(order.filled_qty, locale)}
+                  </small>
                 </td>
                 <td data-label={tx('Estado', 'Status')}>
                   <span

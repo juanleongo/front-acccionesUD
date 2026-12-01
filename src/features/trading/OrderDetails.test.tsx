@@ -107,3 +107,17 @@ it('no muestra éxito ni actualiza la lista si falla la cancelación', async () 
   expect(updated).not.toHaveBeenCalled();
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
 });
+
+it('distingue las acciones ejecutadas de las solicitadas sin ceros sobrantes', async () => {
+  vi.mocked(getOrder).mockResolvedValue({
+    ...order,
+    qty: '5.000000000',
+    filled_qty: '0.000000001',
+  });
+  setup();
+  expect(
+    await screen.findByText('0,000000001 de 5 acciones solicitadas'),
+  ).toBeVisible();
+  expect(screen.getByText(/Compra de 5 acciones/)).toBeVisible();
+  expect(screen.queryByText(/5\.000000000/)).toBeNull();
+});

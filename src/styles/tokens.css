@@ -69,6 +69,9 @@
     transparent 75%
   );
   --color-gradient-mid: #dfe0ff;
+  --color-hero-grid: rgba(133, 146, 255, 0.06);
+  --color-hero-glow-primary: rgba(56, 75, 255, 0.22);
+  --color-hero-glow-accent: rgba(180, 215, 45, 0.08);
   --color-heading-gradient: linear-gradient(
     100deg,
     var(--color-primary),
@@ -309,6 +312,9 @@
     transparent 75%
   );
   --color-gradient-mid: #3b82f6;
+  --color-hero-grid: rgba(29, 78, 216, 0.045);
+  --color-hero-glow-primary: rgba(59, 130, 246, 0.17);
+  --color-hero-glow-accent: rgba(13, 185, 133, 0.08);
 
   /* Tipografía y jerarquía de texto (WCAG AA sobre superficies claras) */
   --color-text: #0f172a;

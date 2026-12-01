@@ -16,6 +16,7 @@ import {
   listTradingMarkets,
   estimateOrder,
   getInstrumentQuote,
+  getInstrumentDetails,
   type OrderDetail,
 } from './trading-api';
 vi.mock('./trading-api', () => ({
@@ -25,6 +26,7 @@ vi.mock('./trading-api', () => ({
   listTradingMarkets: vi.fn(),
   estimateOrder: vi.fn(),
   getInstrumentQuote: vi.fn(),
+  getInstrumentDetails: vi.fn(),
   orderAction: vi.fn(),
   resubmitBody: vi.fn(),
 }));
@@ -39,6 +41,11 @@ const preview = {
   scheduled_for: null,
 };
 beforeEach(() => {
+  vi.mocked(getInstrumentDetails).mockResolvedValue({
+    symbol: 'AAPL',
+    tradable: true,
+    fractionable: true,
+  });
   vi.mocked(estimateOrder).mockResolvedValue(preview);
   vi.mocked(getInstrumentQuote).mockResolvedValue({
     symbol: 'AAPL',
@@ -68,7 +75,7 @@ beforeEach(() => {
     fully_filled: false,
   } as OrderDetail);
 });
-function setup() {
+function setup(byAmount = false) {
   const created = vi.fn();
   render(
     <QueryClientProvider
@@ -81,6 +88,10 @@ function setup() {
       <OrderForm initialSymbol="AAPL" onOrderCreated={created} />
     </QueryClientProvider>,
   );
+  if (!byAmount)
+    fireEvent.click(
+      screen.getByRole('radio', { name: /^Por cantidad de acciones/ }),
+    );
   return created;
 }
 async function showPreview() {
@@ -89,6 +100,106 @@ async function showPreview() {
   );
   await screen.findByLabelText('Vista previa de la orden');
 }
+
+it('prioriza comprar por monto y no consulta una orden hasta calcular el presupuesto', async () => {
+  setup(true);
+  expect(
+    screen.getByRole('radio', { name: /^Por monto en USD/ }),
+  ).toBeChecked();
+  expect(await screen.findByLabelText('Presupuesto total (USD)')).toHaveValue(
+    '100',
+  );
+  expect(
+    screen.queryByLabelText('Cantidad de acciones'),
+  ).not.toBeInTheDocument();
+  fireEvent.submit(
+    screen.getByLabelText('Presupuesto total (USD)').closest('form')!,
+  );
+  expect(previewOrder).not.toHaveBeenCalled();
+  expect(submitOrder).not.toHaveBeenCalled();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it('acepta coma decimal sin controles de incremento y conserva las nueve cifras al consultar', async () => {
+  setup();
+  const quantity = screen.getByLabelText('Cantidad de acciones');
+  expect(quantity).toHaveAttribute('type', 'text');
+  expect(quantity).toHaveAttribute('inputmode', 'decimal');
+  expect(quantity).not.toHaveAttribute('step');
+  fireEvent.change(quantity, { target: { value: '0,123456789' } });
+  await showPreview();
+  expect(previewOrder).toHaveBeenCalledWith(
+    expect.objectContaining({ qty: '0.123456789' }),
+  );
+  fireEvent.click(screen.getByRole('radio', { name: /^Por monto en USD/ }));
+  expect(
+    screen.queryByLabelText('Vista previa de la orden'),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Confirmar y enviar orden' }),
+  ).not.toBeInTheDocument();
+  expect(submitOrder).not.toHaveBeenCalled();
+});
+
+it('rechaza cantidades con más precisión que el contrato sin redondearlas ni enviarlas', async () => {
+  setup();
+  fireEvent.change(screen.getByLabelText('Cantidad de acciones'), {
+    target: { value: '0,1234567891' },
+  });
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Consultar vista previa' }),
+  );
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'máximo de 9 decimales',
+  );
+  expect(previewOrder).not.toHaveBeenCalled();
+  expect(submitOrder).not.toHaveBeenCalled();
+});
+
+it('retira la revisión anterior al recalcular y conserva la programación elegida', async () => {
+  setup(true);
+  const calculate = await screen.findByRole('button', {
+    name: 'Calcular compra',
+  });
+  await waitFor(() => expect(calculate).toBeEnabled());
+  fireEvent.click(calculate);
+  await screen.findByRole('button', {
+    name: 'Consultar vista previa',
+  });
+  let resolve!: (value: typeof preview) => void;
+  const pending = new Promise<typeof preview>((done) => {
+    resolve = done;
+  });
+  vi.mocked(previewOrder).mockImplementation(() => pending);
+  const schedule = screen.getByRole('checkbox', {
+    name: /Programar para la próxima apertura/,
+  });
+  expect(schedule).toBeEnabled();
+  fireEvent.click(schedule);
+  expect(schedule).toBeChecked();
+  fireEvent.click(calculate);
+  expect(
+    screen.queryByRole('checkbox', {
+      name: /Programar para la próxima apertura/,
+    }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Consultar vista previa' }),
+  ).not.toBeInTheDocument();
+  await act(async () => resolve(preview));
+  await waitFor(() =>
+    expect(
+      screen.getByRole('checkbox', {
+        name: /Programar para la próxima apertura/,
+      }),
+    ).toBeChecked(),
+  );
+  expect(previewOrder).toHaveBeenLastCalledWith(
+    expect.objectContaining({ schedule_if_closed: true }),
+    expect.any(AbortSignal),
+  );
+  expect(submitOrder).not.toHaveBeenCalled();
+});
 it('no anuncia cero resultados ni un catálogo vacío mientras carga los instrumentos', async () => {
   let resolve!: (value: Awaited<ReturnType<typeof searchAssets>>) => void;
   vi.mocked(searchAssets).mockImplementationOnce(
@@ -295,7 +406,7 @@ it('muestra error estilizado en español sin tooltip del navegador ante parámet
     screen.getByRole('button', { name: 'Consultar vista previa' }),
   );
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Ingresa una cantidad válida de acciones mayor a cero.',
+    'Ingresa una cantidad de acciones mayor a cero, con un máximo de 9 decimales.',
   );
   expect(previewOrder).not.toHaveBeenCalled();
 });

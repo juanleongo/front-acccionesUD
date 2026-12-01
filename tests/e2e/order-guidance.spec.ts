@@ -14,6 +14,37 @@ for (const locale of ['es', 'en'] as const) {
     let commissionRate = 0.02;
     let marketOpen = true;
     let staleQuote = false;
+    const pendingOrder = {
+      id: '00000000-0000-4000-8000-000000000123',
+      status: 'PENDING',
+      status_cause: null,
+      provider_status: null,
+      symbol: 'AAPL',
+      exchange: 'NASDAQ',
+      side: 'buy',
+      qty: '5.000000000',
+      filled_qty: '0.000000000',
+      filled_avg_price: null,
+      fully_filled: false,
+      type: 'market',
+      order_class: 'simple',
+      time_in_force: 'day',
+      limit_price: null,
+      stop_price: null,
+      trail_price: null,
+      trail_percent: null,
+      reference_price: '100',
+      estimated_amount: '510',
+      created_at: instant,
+      scheduled_for: instant,
+      returned_for_changes: false,
+      reference_commission: '10',
+      legs: [],
+      executions: [],
+      events: [],
+      reauthorizations: [],
+      review_comments: [],
+    };
     await page.route('**/api/v1/**', async (route) => {
       const request = route.request();
       const path = new URL(request.url()).pathname;
@@ -130,7 +161,9 @@ for (const locale of ['es', 'en'] as const) {
           json: { code: 'UNEXPECTED_ORDER' },
         });
       } else if (path === '/api/v1/orders')
-        data = { items: [], next_cursor: null };
+        data = { items: [pendingOrder], next_cursor: null };
+      else if (path === `/api/v1/orders/${pendingOrder.id}`)
+        data = pendingOrder;
       else
         return route.fulfill({
           status: 503,
@@ -250,6 +283,27 @@ for (const locale of ['es', 'en'] as const) {
     });
     expect(previews).toBe(0);
     await expect(orderPanel.getByRole('alert')).toHaveCount(0);
+    await expect(
+      page.getByRole('radio', {
+        name: locale === 'es' ? /^Por monto en USD/ : /^By amount in USD/,
+      }),
+    ).toBeChecked();
+    await page
+      .getByRole('radio', {
+        name:
+          locale === 'es' ? /^Por cantidad de acciones/ : /^By share quantity/,
+      })
+      .check();
+    const quantityInput = page.getByLabel(
+      locale === 'es' ? 'Cantidad de acciones' : 'Share quantity',
+      { exact: true },
+    );
+    await expect(quantityInput).toHaveAttribute('type', 'text');
+    await expect(quantityInput).not.toHaveAttribute('step');
+    const fractionalInput = locale === 'es' ? '0,123456789' : '0.123456789';
+    await quantityInput.fill(fractionalInput);
+    await quantityInput.press('ArrowUp');
+    await expect(quantityInput).toHaveValue(fractionalInput);
     await page
       .getByLabel(locale === 'es' ? 'Cantidad de acciones' : 'Share quantity', {
         exact: true,
@@ -274,14 +328,10 @@ for (const locale of ['es', 'en'] as const) {
       locale === 'es' ? 'precio máximo' : 'maximum price',
     );
     await page
-      .locator('summary')
-      .filter({
-        hasText:
-          locale === 'es'
-            ? 'Calcular una compra por monto'
-            : 'Calculate a purchase by amount',
+      .getByRole('radio', {
+        name: locale === 'es' ? /^Por monto en USD/ : /^By amount in USD/,
       })
-      .click();
+      .check();
     await expect(orderPanel.getByRole('alert')).toHaveCount(0);
     await expect(estimate).toHaveCount(0);
     await expect(
@@ -350,6 +400,28 @@ for (const locale of ['es', 'en'] as const) {
       breakdown.getByText('$102.00 USD', { exact: true }),
     ).toBeVisible();
     expect(submissions).toBe(0);
+    await page
+      .getByRole('button', {
+        name: locale === 'es' ? 'Detalle y acciones' : 'Details & actions',
+        exact: true,
+      })
+      .first()
+      .click();
+    const details = page.getByRole('region', {
+      name: locale === 'es' ? 'Detalle de orden' : 'Order details',
+      exact: true,
+    });
+    await expect(details).toContainText(
+      locale === 'es'
+        ? '0 de 5 acciones solicitadas'
+        : '0 of 5 requested shares',
+    );
+    await expect(details).not.toContainText('5.000000000');
+    await expect(details).not.toContainText('0.000000000');
+    await details.screenshot({
+      path: testInfo.outputPath('clean-share-detail.png'),
+      animations: 'disabled',
+    });
     for (const theme of ['light', 'dark']) {
       await page.evaluate((value) => {
         document.documentElement.dataset.theme = value;

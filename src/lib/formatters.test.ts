@@ -4,22 +4,9 @@ import {
   formatMarketDateTime,
   formatPercent,
   formatUsd,
-  formatShareQuantity,
 } from './formatters';
 
 describe('shared formatters', () => {
-  it('displays whole-share quantities without API decimal padding or scientific notation', () => {
-    expect(formatShareQuantity('1.000000000')).toBe('1');
-    expect(formatShareQuantity('2500.000000000')).toBe('2500');
-    expect(formatShareQuantity('0E-9')).toBe('0');
-    expect(formatShareQuantity('invalid')).toBe('—');
-  });
-  it('shows fractional shares with three decimals without changing their source value', () => {
-    expect(formatShareQuantity('0.273328595')).toBe('0.273');
-    expect(formatShareQuantity('1.5')).toBe('1.500');
-    expect(formatShareQuantity('0.654750212')).toBe('0.655');
-    expect(formatShareQuantity('0.000000001')).toBe('0.000');
-  });
   it('formats positive, negative and invalid USD amounts consistently', () => {
     expect(formatUsd(1234.5)).toBe('$1,234.50');
     expect(formatUsd('9812', { withCode: true })).toBe('$9,812.00 USD');

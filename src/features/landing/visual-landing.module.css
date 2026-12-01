@@ -168,24 +168,41 @@
 }
 .stockVisual {
   position: relative;
-  height: 12rem;
+  height: 13.5rem;
   display: flex;
   align-items: center;
-  gap: 1.5rem;
   margin-top: 2rem;
+  padding-left: 0.5rem;
   overflow: hidden;
 }
-.bigArrow {
-  color: var(--color-accent-text);
-  font-size: 9rem;
-  line-height: 1;
-  font-weight: 300;
-  transform: rotate(-8deg);
+.stockBrand {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  transform: rotate(-6deg);
+  transition: transform 280ms ease;
+}
+.stockLogo {
+  position: relative;
+  z-index: 1;
+  width: clamp(4.75rem, 6.5vw, 6.25rem);
+  height: auto;
+  margin: -0.65rem 0 0 clamp(2rem, 3.8vw, 3.4rem);
+  flex-shrink: 0;
+  object-fit: contain;
+  transform: rotate(-9deg);
+  opacity: 0.94;
+  filter: var(--shadow-logo-glow);
+  transition: transform 280ms ease;
 }
 .stockWord {
-  z-index: 1;
+  position: relative;
+  z-index: 2;
   color: var(--color-text);
   font-size: clamp(2rem, 3.5vw, 3rem);
+  line-height: 0.95;
   letter-spacing: -0.06em;
   font-weight: 800;
 }
@@ -194,19 +211,25 @@
 }
 .visualLines {
   position: absolute;
-  inset: 1rem 0 0 45%;
+  inset: 1rem 0 0 22%;
   display: flex;
   align-items: flex-end;
   gap: 0.7rem;
   transform: skewY(-10deg);
-  opacity: 0.6;
+  opacity: 0.65;
 }
 .visualLines span {
   flex: 1;
   height: 30%;
   border: 1px solid var(--color-primary-border);
-  background: var(--color-primary-soft);
+  background: linear-gradient(to top, transparent, var(--color-primary-soft));
   border-radius: 0.3rem 0.3rem 0 0;
+}
+.stockVisual:hover .stockBrand {
+  transform: rotate(-4deg) translateY(-0.2rem);
+}
+.stockVisual:hover .stockLogo {
+  transform: rotate(-14deg) scale(1.06);
 }
 .visualLines span:nth-child(2n) {
   height: 50%;
@@ -336,7 +359,7 @@
     gap: 2rem;
   }
   .stockVisual {
-    height: 10rem;
+    height: 11.5rem;
   }
   .featureTop {
     margin-bottom: 1.5rem;
@@ -433,10 +456,14 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .featureCard {
+  .featureCard,
+  .stockBrand,
+  .stockLogo {
     transition: none;
   }
-  .featureCard:hover {
+  .featureCard:hover,
+  .stockVisual:hover .stockBrand,
+  .stockVisual:hover .stockLogo {
     transform: none;
   }
 }

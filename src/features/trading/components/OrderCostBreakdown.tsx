@@ -1,7 +1,8 @@
 'use client';
 
-import { formatUsd, formatShareQuantity } from '@/lib/formatters';
+import { formatUsd } from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
+import { formatShareQuantity } from '@/lib/share-quantity';
 import { multiplyOrderValues, orderBasePrice } from '../order-estimate';
 import type { OrderInput, Preview } from '../trading-api';
 import styles from '../order-guidance.module.css';
@@ -13,7 +14,8 @@ export function OrderCostBreakdown({
   draft: OrderInput;
   estimate: Preview;
 }) {
-  const { tx } = useLocale();
+  const { locale, tx } = useLocale();
+  const quantity = formatShareQuantity(draft.qty, locale);
   const base = orderBasePrice(draft, estimate.reference_price);
   const gross = multiplyOrderValues(draft.qty, base);
   return (
@@ -28,9 +30,12 @@ export function OrderCostBreakdown({
             : tx('Cantidad de acciones que venderás', 'Shares you will sell')}
         </span>
         <strong>
-          {formatShareQuantity(draft.qty)}{' '}
+          {quantity}{' '}
           <small>
-            {tx('acciones', 'shares')} · {draft.symbol}
+            {quantity === '1'
+              ? tx('acción', 'share')
+              : tx('acciones', 'shares')}{' '}
+            · {draft.symbol}
           </small>
         </strong>
         <p>
@@ -56,8 +61,7 @@ export function OrderCostBreakdown({
         </div>
         <div>
           <dt>
-            {formatShareQuantity(draft.qty)} ×{' '}
-            {tx('precio por acción', 'price per share')}
+            {quantity} × {tx('precio por acción', 'price per share')}
           </dt>
           <dd>{gross == null ? '—' : formatUsd(gross, { withCode: true })}</dd>
         </div>

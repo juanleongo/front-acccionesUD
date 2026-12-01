@@ -1,11 +1,10 @@
 'use client';
-
-import { formatShareQuantity } from '@/lib/formatters';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CustomSelect } from '@/components/ui/CustomSelect';
 import { useLocale } from '@/lib/i18n';
 import { formatUsd, formatMarketDateTime } from '@/lib/formatters';
+import { formatShareQuantity } from '@/lib/share-quantity';
 import { AssetLogo } from '@/components/market/AssetLogo';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { formatOrderStatus } from '@/features/trading';
@@ -137,7 +136,7 @@ export function ClientInvestments({
                         </span>
                       </td>
                       <td data-label={tx('Cantidad', 'Quantity')}>
-                        {formatShareQuantity(p.qty)}
+                        {formatShareQuantity(p.qty, locale)}
                       </td>
                       <td data-label={tx('Valor de mercado', 'Market value')}>
                         {formatUsd(p.market_value, { withCode: true })}
@@ -212,7 +211,7 @@ export function ClientInvestments({
                         </span>
                       </td>
                       <td data-label={tx('Cantidad', 'Quantity')}>
-                        {formatShareQuantity(o.qty)}
+                        {formatShareQuantity(o.qty, locale)}
                       </td>
                       <td data-label={tx('Estado', 'Status')}>
                         <span className={ui.badge}>

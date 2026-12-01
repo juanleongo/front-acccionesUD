@@ -2,12 +2,9 @@
 
 import { useEffect } from 'react';
 import { Icon } from '@/components/ui/Icon';
-import {
-  formatPercent,
-  formatUsd,
-  formatShareQuantity,
-} from '@/lib/formatters';
+import { formatPercent, formatUsd } from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
+import { formatShareQuantity } from '@/lib/share-quantity';
 import styles from './trading.module.css';
 
 export interface SlippageAlertData {
@@ -81,8 +78,8 @@ export function PriceSlippageAlertModal({
           {tx('El precio de mercado de', 'The market price of')}{' '}
           <strong>{data.symbol}</strong>{' '}
           {tx(
-            `superó el umbral de tolerancia desde que se emitió el preview. Por seguridad, debes confirmar la nueva cotización antes de ejecutar la orden (${formatShareQuantity(data.quantity)} acciones).`,
-            `exceeded the tolerance threshold since the preview quote was issued. For your protection, confirm the updated quote before executing (${formatShareQuantity(data.quantity)} shares).`,
+            `superó el umbral de tolerancia desde que se emitió el preview. Por seguridad, debes confirmar la nueva cotización antes de ejecutar la orden (${formatShareQuantity(data.quantity, locale)} acciones).`,
+            `exceeded the tolerance threshold since the preview quote was issued. For your protection, confirm the updated quote before executing (${formatShareQuantity(data.quantity, locale)} shares).`,
           )}
         </p>
 

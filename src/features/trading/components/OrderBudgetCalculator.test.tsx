@@ -54,15 +54,9 @@ async function setup() {
         scheduleIfClosed={false}
         onApply={apply}
         onReset={reset}
-        onOpenChange={vi.fn()}
       />
     </QueryClientProvider>,
   );
-  const details = screen
-    .getByText('Calcular una compra por monto')
-    .closest('details')!;
-  details.open = true;
-  fireEvent(details, new Event('toggle'));
   await screen.findByText('Este instrumento admite fracciones de acción.');
   return { apply, reset };
 }
@@ -131,6 +125,23 @@ it('mantiene los 100 USD como total cuando incluye la comisión', async () => {
   // Unit price and total both equal 100; the fee was not added twice.
   expect(result.getAllByText('$100.00 USD')).toHaveLength(2);
   expect(result.queryByText('$102.00 USD')).not.toBeInTheDocument();
+});
+
+it('permite escribir el monto con coma y lo envía como decimal canónico', async () => {
+  const { apply } = await setup();
+  fireEvent.change(screen.getByLabelText('Presupuesto total (USD)'), {
+    target: { value: '100,50' },
+  });
+  expect(screen.getByLabelText('Presupuesto total (USD)')).toHaveValue(
+    '100,50',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Calcular compra' }));
+  await waitFor(() =>
+    expect(apply).toHaveBeenCalledWith(expect.anything(), {
+      amount: '100.50',
+      mode: 'total',
+    }),
+  );
 });
 it('rechaza un total que supera el presupuesto tras verificarlo con el servidor', async () => {
   const { apply } = await setup();

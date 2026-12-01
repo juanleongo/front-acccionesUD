@@ -1,10 +1,10 @@
 .stack {
   position: fixed;
-  bottom: 1rem;
-  right: 1rem;
-  z-index: 80;
+  bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + 3.5rem);
+  right: max(1rem, env(safe-area-inset-right));
+  z-index: 35;
   width: min(26rem, calc(100vw - 2rem));
-  max-height: calc(100dvh - 2rem);
+  max-height: min(27rem, calc(100dvh - 7rem));
   overflow-y: auto;
   display: grid;
   gap: 0.65rem;
@@ -15,7 +15,7 @@
 .connection {
   pointer-events: auto;
   padding: 1rem;
-  background: var(--color-surface-raised);
+  background: var(--color-card-accent-gradient);
   color: var(--color-text);
   border: 1px solid var(--color-primary-border);
   border-radius: var(--radius-lg);
@@ -27,17 +27,25 @@
   align-items: center;
   gap: 0.65rem;
 }
-.heading > svg {
+.icon {
+  display: grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: var(--radius-md);
+  background: var(--color-primary-soft);
   flex-shrink: 0;
   color: var(--color-primary);
 }
 .heading strong {
   flex: 1;
   min-width: 0;
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-base);
   font-weight: 800;
 }
 .toast p {
+  max-height: 13rem;
+  overflow-y: auto;
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
   line-height: 1.6;
@@ -65,6 +73,24 @@
   cursor: pointer;
   font: inherit;
   font-weight: 700;
+}
+.stack .primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  background: var(--color-button);
+  border-color: var(--color-button);
+  color: var(--color-on-button);
+}
+.stack button:hover:not(:disabled) {
+  border-color: var(--color-primary);
+}
+.announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .stack .close {
   display: grid;
