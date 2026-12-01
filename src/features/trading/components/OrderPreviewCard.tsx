@@ -56,14 +56,16 @@ export function OrderPreviewCard({
         </strong>
       </div>
       <OrderCostBreakdown draft={draft} estimate={preview} />
-      <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
-        <span>
-          {tx('Poder de compra disponible', 'Available buying power')}
-        </span>
-        <strong className={styles.tabularNum}>
-          {formatUsd(preview.available_buying_power, { withCode: true })}
-        </strong>
-      </div>
+      {draft.side === 'buy' && (
+        <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
+          <span>
+            {tx('Poder de compra disponible', 'Available buying power')}
+          </span>
+          <strong className={styles.tabularNum}>
+            {formatUsd(preview.available_buying_power, { withCode: true })}
+          </strong>
+        </div>
+      )}
 
       {preview.scheduled_for && (
         <div className={styles.summaryRow}>

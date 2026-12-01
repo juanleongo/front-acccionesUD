@@ -3,8 +3,13 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CustomSelect } from '@/components/ui/CustomSelect';
+import { LoadingState } from '@/components/ui/LoadingState';
 import { ApiError, QUERY_STALE_TIMES, queryKeys } from '@/lib/api';
 import { useLocale } from '@/lib/i18n';
+import {
+  availableShareQuantity,
+  formatShareQuantity,
+} from '@/lib/share-quantity';
 import { InstrumentSelector } from './components/InstrumentSelector';
 import { OrderParametersFields } from './components/OrderParametersFields';
 import { OrderPreviewCard } from './components/OrderPreviewCard';
@@ -35,21 +40,40 @@ import styles from './trading.module.css';
 
 export { getOrderTypeLabels, orderTypeLabels };
 
+export type OrderSubmissionAttempt = { fingerprint: string; key: string };
+export type SellPosition = { symbol: string; available: string };
+
 export function OrderForm({
   initialSymbol,
   editing,
   onOrderCreated,
   onStopEditing,
   initialOrderType = 'market',
+  side = 'buy',
+  salePositions,
+  onBusyChange,
+  getSubmissionKey,
+  embedded = false,
 }: {
   initialSymbol?: string | undefined;
   editing?: OrderDetail | undefined;
   onOrderCreated: (order: OrderDetail) => void;
   onStopEditing?: () => void;
   initialOrderType?: OrderInput['type'];
+  side?: OrderInput['side'];
+  salePositions?: {
+    items: SellPosition[];
+    pending: boolean;
+    error: boolean;
+    onRetry: () => void;
+  };
+  onBusyChange?: (busy: boolean) => void;
+  getSubmissionKey?: (fingerprint: string) => string;
+  embedded?: boolean;
 }) {
   const { locale, tx } = useLocale();
   const typeLabels = getOrderTypeLabels(locale);
+  const selling = (editing?.side ?? side) === 'sell';
   const [draft, setDraft] = useState<OrderInput>(() =>
     editing
       ? {
@@ -82,9 +106,9 @@ export function OrderForm({
           schedule_if_closed: Boolean(editing.scheduled_for),
         }
       : {
-          symbol: initialSymbol ?? '',
-          side: 'buy',
-          qty: '1',
+          symbol: selling ? '' : (initialSymbol ?? ''),
+          side,
+          qty: selling ? '' : '1',
           type: initialOrderType,
           order_class: 'simple',
           time_in_force: 'day',
@@ -98,7 +122,7 @@ export function OrderForm({
     queryKey: queryKeys.markets.list(),
     queryFn: ({ signal }) => listTradingMarkets(signal),
     staleTime: QUERY_STALE_TIMES.catalog,
-    enabled: !editing,
+    enabled: !editing && !selling,
     retry: false,
   });
   const query = search.trim() || letter;
@@ -107,7 +131,7 @@ export function OrderForm({
     queryKey: queryKeys.instruments.search(query, exchange, page),
     queryFn: ({ signal }) => searchAssets(query, page, signal, exchange),
     staleTime: QUERY_STALE_TIMES.catalog,
-    enabled: !editing,
+    enabled: !editing && !selling,
     retry: false,
   });
   const [budgetCap, setBudgetCap] = useState<
@@ -118,7 +142,7 @@ export function OrderForm({
       ? budgetCap
       : null;
   const [amountEntry, setAmountEntry] = useState(
-    !editing && initialOrderType === 'market',
+    !editing && !selling && initialOrderType === 'market',
   );
   const [estimateTouched, setEstimateTouched] = useState(Boolean(editing));
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -128,7 +152,16 @@ export function OrderForm({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const flight = useRef(false);
-  const attempt = useRef<{ fingerprint: string; key: string } | null>(null);
+  const attempt = useRef<OrderSubmissionAttempt | null>(null);
+  const selectedPosition = salePositions?.items.find(
+    (item) => item.symbol === draft.symbol,
+  );
+  const available =
+    salePositions?.error || salePositions?.pending
+      ? undefined
+      : selectedPosition?.available;
+  const showOrderFields =
+    !selling || Boolean(editing) || available !== undefined;
 
   function resetReview() {
     setPreview(null);
@@ -199,6 +232,19 @@ export function OrderForm({
         'Ingresa una cantidad de acciones mayor a cero, con un máximo de 9 decimales.',
         'Enter a share quantity greater than zero, with up to 9 decimal places.',
       );
+    }
+    if (selling && !editing) {
+      if (available === undefined)
+        return tx(
+          'Selecciona una posición disponible para vender.',
+          'Select a position available to sell.',
+        );
+      const excess = availableShareQuantity(draft.qty, available);
+      if (excess === null || excess !== '0')
+        return tx(
+          'La cantidad supera las acciones disponibles para vender.',
+          'The quantity exceeds the shares available to sell.',
+        );
     }
     const wholeRequired =
       draft.order_class === 'bracket' || draft.type === 'trailing_stop';
@@ -292,6 +338,7 @@ export function OrderForm({
     }
     flight.current = true;
     setBusy(true);
+    onBusyChange?.(true);
     setError('');
     setNotice('');
     try {
@@ -370,7 +417,10 @@ export function OrderForm({
         attempt.current = { fingerprint, key: crypto.randomUUID() };
       const result = editing
         ? await orderAction(editing.id, 'resubmit', resubmitBody(body))
-        : await submitOrder(body, attempt.current.key);
+        : await submitOrder(
+            body,
+            getSubmissionKey?.(fingerprint) ?? attempt.current.key,
+          );
       setNotice(
         tx(
           `Orden registrada correctamente. Estado: ${formatOrderStatus(result.status, result.fully_filled, locale)} (${result.status}).`,
@@ -404,30 +454,91 @@ export function OrderForm({
     } finally {
       flight.current = false;
       setBusy(false);
+      onBusyChange?.(false);
     }
   }
 
   return (
-    <section className={styles.card}>
-      <div className={styles.cardHeader}>
-        <div>
-          <h2 className={styles.cardTitle}>
-            {editing
-              ? tx('Corregir orden devuelta', 'Fix returned order')
-              : tx('Comprar y vender', 'Buy & sell')}
-          </h2>
-          <p className={styles.cardSubtitle}>
-            {tx(
-              'Operaciones bursátiles en USD · La vista previa es una estimación y la ejecución depende del mercado.',
-              'US equity trading in USD · Preview is an estimate and execution depends on market conditions.',
-            )}
-          </p>
+    <section className={embedded ? undefined : styles.card}>
+      {(!embedded || editing) && (
+        <div className={styles.cardHeader}>
+          <div>
+            <h2 className={styles.cardTitle}>
+              {editing
+                ? tx('Corregir orden devuelta', 'Fix returned order')
+                : selling
+                  ? tx('Vender acciones', 'Sell shares')
+                  : tx('Comprar acciones', 'Buy shares')}
+            </h2>
+            <p className={styles.cardSubtitle}>
+              {tx(
+                'Operaciones bursátiles en USD · La vista previa es una estimación y la ejecución depende del mercado.',
+                'US equity trading in USD · Preview is an estimate and execution depends on market conditions.',
+              )}
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       <form onSubmit={handleSubmit} noValidate>
         <fieldset className={styles.orderFields} disabled={busy}>
-          {!editing ? (
+          {!editing && selling && (
+            <div className={styles.fieldGroup}>
+              <label htmlFor="sale-position" className={styles.fieldLabel}>
+                {tx('Posición para vender', 'Position to sell')}
+              </label>
+              <CustomSelect
+                id="sale-position"
+                value={selectedPosition?.symbol ?? ''}
+                disabled={
+                  salePositions?.pending ||
+                  salePositions?.error ||
+                  !salePositions?.items.length
+                }
+                options={[
+                  {
+                    value: '',
+                    label: tx('Selecciona una posición', 'Select a position'),
+                  },
+                  ...(salePositions?.items ?? []).map((item) => ({
+                    value: item.symbol,
+                    label: `${item.symbol} · ${formatShareQuantity(item.available, locale)} ${tx('disponibles', 'available')}`,
+                  })),
+                ]}
+                onChange={(symbol) => update({ symbol, qty: '' })}
+              />
+              {salePositions?.pending ? (
+                <LoadingState
+                  mode="compact"
+                  label={tx('Consultando posiciones…', 'Loading positions…')}
+                />
+              ) : salePositions?.error ? (
+                <div className={styles.alertError} role="alert">
+                  <p>
+                    {tx(
+                      'No se pudieron consultar las posiciones.',
+                      'Could not load positions.',
+                    )}
+                  </p>
+                  <button
+                    type="button"
+                    className={styles.btnCompact}
+                    onClick={salePositions.onRetry}
+                  >
+                    {tx('Reintentar', 'Retry')}
+                  </button>
+                </div>
+              ) : !salePositions?.items.length ? (
+                <p className={styles.alertInfo}>
+                  {tx(
+                    'No tienes acciones disponibles para vender.',
+                    'You have no shares available to sell.',
+                  )}
+                </p>
+              ) : null}
+            </div>
+          )}
+          {!editing && !selling && (
             <InstrumentSelector
               exchange={exchange}
               letter={letter}
@@ -464,7 +575,8 @@ export function OrderForm({
               onPageChange={setPage}
               onSymbolChange={(nextSymbol) => update({ symbol: nextSymbol })}
             />
-          ) : (
+          )}
+          {editing && (
             <div className={styles.editingBanner}>
               <span>
                 {tx('Editando orden:', 'Editing order:')} {draft.symbol} ·{' '}
@@ -475,14 +587,14 @@ export function OrderForm({
             </div>
           )}
 
-          {draft.symbol && (
+          {draft.symbol && showOrderFields && (
             <InstrumentQuoteCard
               key={`quote-${draft.symbol}`}
               symbol={draft.symbol}
             />
           )}
 
-          {!editing && (
+          {!editing && !selling && (
             <fieldset className={guidance.budgetModes}>
               <legend className={guidance.title}>
                 {tx('Elige cómo operar', 'Choose how to trade')}
@@ -503,7 +615,6 @@ export function OrderForm({
                       if (byAmount) {
                         setDraft((previous) => ({
                           ...previous,
-                          side: 'buy',
                           qty: '',
                         }));
                         setEstimateTouched(false);
@@ -523,8 +634,8 @@ export function OrderForm({
                             'Choose your purchase budget; we calculate the shares.',
                           )
                         : tx(
-                            'Compra o vende acciones enteras o fraccionadas.',
-                            'Buy or sell whole or fractional shares.',
+                            'Compra acciones enteras o fraccionadas.',
+                            'Buy whole or fractional shares.',
                           )}
                     </small>
                   </span>
@@ -559,27 +670,9 @@ export function OrderForm({
             />
           )}
 
-          {!amountEntry && (
+          {!amountEntry && showOrderFields && (
             <>
               <div className={styles.fieldGrid}>
-                <div className={styles.fieldGroup}>
-                  <label htmlFor="order-side" className={styles.fieldLabel}>
-                    {tx('Operación', 'Side')}
-                  </label>
-                  <CustomSelect
-                    id="order-side"
-                    disabled={
-                      Boolean(editing) || draft.order_class === 'bracket'
-                    }
-                    value={draft.side}
-                    onChange={(val) => update({ side: val as 'buy' | 'sell' })}
-                    options={[
-                      { value: 'buy', label: tx('Comprar', 'Buy') },
-                      { value: 'sell', label: tx('Vender', 'Sell') },
-                    ]}
-                  />
-                </div>
-
                 <div className={styles.fieldGroup}>
                   <label htmlFor="order-type" className={styles.fieldLabel}>
                     {tx('Tipo de orden', 'Order type')}
@@ -628,10 +721,20 @@ export function OrderForm({
                     aria-labelledby="order-quantity-label"
                   />
                   <span id="order-quantity-help" className={styles.fieldHint}>
-                    {tx(
-                      '1 equivale a una acción; 0,5 equivale a media acción. Para elegir un importe en dólares, usa «Por monto en USD».',
-                      '1 means one share; 0.5 means half a share. To choose a dollar amount, use “By amount in USD”.',
-                    )}
+                    {selling
+                      ? available !== undefined
+                        ? tx(
+                            `Puedes vender hasta ${formatShareQuantity(available, locale)} acciones.`,
+                            `You can sell up to ${formatShareQuantity(available, locale)} shares.`,
+                          )
+                        : tx(
+                            'Ingresa la cantidad de acciones de la orden.',
+                            'Enter the number of shares for the order.',
+                          )
+                      : tx(
+                          '1 equivale a una acción; 0,5 equivale a media acción. Para elegir un importe en dólares, usa «Por monto en USD».',
+                          '1 means one share; 0.5 means half a share. To choose a dollar amount, use “By amount in USD”.',
+                        )}
                   </span>
                 </label>
 
@@ -697,6 +800,7 @@ export function OrderForm({
               </p>
 
               {!editing &&
+                !selling &&
                 (draft.type === 'market' || draft.type === 'limit') && (
                   <label className={styles.checkRow}>
                     <input
@@ -717,7 +821,6 @@ export function OrderForm({
                         void _sl;
                         setDraft({
                           ...base,
-                          side: e.target.checked ? 'buy' : base.side,
                           order_class: e.target.checked ? 'bracket' : 'simple',
                           time_in_force: 'day',
                           ...(e.target.checked
@@ -752,7 +855,7 @@ export function OrderForm({
             </>
           )}
 
-          {(!amountEntry || activeBudget) && (
+          {showOrderFields && (!amountEntry || activeBudget) && (
             <label className={styles.checkRow}>
               <input
                 type="checkbox"
@@ -794,14 +897,14 @@ export function OrderForm({
             </label>
           )}
 
-          {!amountEntry && !preview && !busy && !notice && (
+          {!amountEntry && showOrderFields && !preview && !busy && !notice && (
             <OrderEstimateCard
               draft={draft}
               valid={estimateTouched && validateOrderDraft() === null}
             />
           )}
 
-          {preview && (
+          {preview && showOrderFields && (
             <OrderPreviewCard
               preview={preview}
               draft={draft}
@@ -812,7 +915,7 @@ export function OrderForm({
             />
           )}
 
-          {(!amountEntry || activeBudget) && (
+          {showOrderFields && (!amountEntry || activeBudget) && (
             <div className={styles.actionsRow}>
               <button type="submit" className={styles.btnPrimary}>
                 {busy

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 for (const locale of ['es', 'en'] as const) {
-  test(`terminal muestra precios, costes y ayudas sin enviar órdenes (${locale})`, async ({
+  test(`terminal muestra precios, costes y flujos separados de compra y venta (${locale})`, async ({
     page,
   }, testInfo) => {
     await page.addInitScript((value) => {
@@ -10,7 +10,9 @@ for (const locale of ['es', 'en'] as const) {
     }, locale);
     const instant = '2026-11-26T15:00:00Z';
     let submissions = 0;
+    let saleSubmission: { body: unknown; key: string | undefined } | undefined;
     let previews = 0;
+    const salePreviews: { symbol: string; qty: string }[] = [];
     let commissionRate = 0.02;
     let marketOpen = true;
     let staleQuote = false;
@@ -134,10 +136,23 @@ for (const locale of ['es', 'en'] as const) {
           exchange: 'NASDAQ',
         };
       else if (path === '/api/v1/portfolio/positions')
-        data = { positions: [], positions_as_of: instant };
+        data = {
+          positions: [
+            {
+              symbol: 'AAPL',
+              qty: '2.500000000',
+              reserved_qty: '1.000000000',
+              price: '100',
+            },
+            { symbol: 'NVDA', qty: '1', reserved_qty: '1.00E+0', price: '150' },
+          ],
+          positions_as_of: instant,
+        };
       else if (path === '/api/v1/orders/preview') {
         previews++;
         const body = request.postDataJSON();
+        if (body.side === 'sell')
+          salePreviews.push({ symbol: body.symbol, qty: body.qty });
         expect(body.confirmed).toBeUndefined();
         expect(body.totp_code).toBeUndefined();
         const base = Number(body.limit_price ?? body.stop_price ?? 100);
@@ -156,10 +171,14 @@ for (const locale of ['es', 'en'] as const) {
         };
       } else if (path === '/api/v1/orders' && request.method() === 'POST') {
         submissions++;
-        return route.fulfill({
-          status: 500,
-          json: { code: 'UNEXPECTED_ORDER' },
-        });
+        const body = request.postDataJSON();
+        if (body.side !== 'sell')
+          return route.fulfill({
+            status: 500,
+            json: { code: 'UNEXPECTED_ORDER' },
+          });
+        saleSubmission = { body, key: request.headers()['idempotency-key'] };
+        data = { ...pendingOrder, side: 'sell', qty: '1.5' };
       } else if (path === '/api/v1/orders')
         data = { items: [pendingOrder], next_cursor: null };
       else if (path === `/api/v1/orders/${pendingOrder.id}`)
@@ -313,6 +332,7 @@ for (const locale of ['es', 'en'] as const) {
       estimate.getByText('$204.00 USD', { exact: true }),
     ).toBeVisible();
     expect(submissions).toBe(0);
+
     const select = page.locator('select#order-type');
     await select.selectOption('limit', { force: true });
     await page
@@ -491,5 +511,82 @@ for (const locale of ['es', 'en'] as const) {
       ),
     ).toBeVisible();
     expect(submissions).toBe(0);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const sellName = locale === 'es' ? 'Vender' : 'Sell';
+    const buyName = locale === 'es' ? 'Comprar' : 'Buy';
+    const buy = orderPanel.getByRole('tab', { name: buyName, exact: true });
+    await buy.focus();
+    await page.keyboard.press('ArrowRight');
+    const sell = orderPanel.getByRole('tab', { name: sellName, exact: true });
+    await expect(sell).toHaveAttribute('aria-selected', 'true');
+    await expect(sell).toBeFocused();
+    const salePanel = orderPanel.getByRole('tabpanel', { name: sellName });
+    await expect(salePanel.getByRole('radio')).toHaveCount(0);
+    const position = salePanel.locator('select#sale-position');
+    await expect(position.locator('option')).toHaveCount(2);
+    await position.selectOption('AAPL', { force: true });
+    const quantity = salePanel.getByLabel(
+      locale === 'es' ? 'Cantidad de acciones' : 'Share quantity',
+    );
+    const previewSale = salePanel.getByRole('button', {
+      name: locale === 'es' ? 'Consultar vista previa' : 'Preview order',
+    });
+    await quantity.fill('2');
+    await previewSale.click();
+    await expect(salePanel.getByRole('alert')).toContainText(
+      locale === 'es' ? 'La cantidad supera' : 'The quantity exceeds',
+    );
+    expect(salePreviews).toEqual([]);
+    await quantity.fill(locale === 'es' ? '1,5' : '1.5');
+    await previewSale.click();
+    await expect(
+      salePanel.getByRole('heading', {
+        name:
+          locale === 'es'
+            ? 'Resumen previo de la orden'
+            : 'Order preview summary',
+      }),
+    ).toBeVisible();
+    expect(salePreviews).toContainEqual({ symbol: 'AAPL', qty: '1.5' });
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      )
+      .toBe(true);
+    expect(submissions).toBe(0);
+    await salePanel
+      .getByRole('button', {
+        name:
+          locale === 'es'
+            ? 'Confirmar y enviar orden'
+            : 'Confirm & submit order',
+      })
+      .click();
+    await expect(
+      salePanel.getByText(
+        locale === 'es'
+          ? /^Orden registrada correctamente/
+          : /^Order placed successfully/,
+      ),
+    ).toBeVisible();
+    expect(saleSubmission).toEqual({
+      body: expect.objectContaining({
+        symbol: 'AAPL',
+        side: 'sell',
+        qty: '1.5',
+        confirmed: true,
+      }),
+      key: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    });
+    await buy.click();
+    await expect(buy).toHaveAttribute('aria-selected', 'true');
+    await expect(
+      orderPanel
+        .getByRole('tabpanel', { name: buyName })
+        .getByRole('radio')
+        .first(),
+    ).toBeVisible();
+    expect(submissions).toBe(1);
   });
 }
