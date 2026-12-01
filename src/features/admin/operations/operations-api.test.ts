@@ -2,7 +2,7 @@
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
 import { mockServer } from '../../../../tests/fixtures/http';
-import { adminRead, pageOf, haltSchema } from './operations-api';
+import { adminRead, decimal, pageOf, haltSchema } from './operations-api';
 beforeAll(() => mockServer.listen({ onUnhandledFrame: 'bypass' }));
 afterEach(() => mockServer.resetHandlers());
 afterAll(() => mockServer.close());
@@ -46,3 +46,15 @@ it('rechaza estados administrativos que no cumplen el contrato', async () => {
     adminRead('/admin/trading-halts', pageOf(haltSchema)),
   ).rejects.toMatchObject({ kind: 'contract' });
 });
+it.each(['0E-9', '1E+2', '2.0000', '0.00', '12', '-0.5', '1e-3'])(
+  'acepta la notación decimal que emite el backend: %s',
+  (value) => {
+    expect(decimal.parse(value)).toBe(value);
+  },
+);
+it.each(['NaN', 'Infinity', '1e999', 'incorrecto', ''])(
+  'rechaza decimales inválidos: %s',
+  (value) => {
+    expect(decimal.safeParse(value).success).toBe(false);
+  },
+);
