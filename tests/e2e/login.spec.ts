@@ -51,7 +51,17 @@ for (const firstAccess of [true, false]) {
         .fill('ExamplePassword');
       await page.getByRole('button', { name: 'Iniciar sesión' }).click();
       if (firstAccess) {
+        await expect(
+          page.getByText(/Si ya vinculaste esta cuenta/),
+        ).toBeVisible();
+        await expect(page.getByText('SETUPKEY', { exact: true })).toBeHidden();
+        await page
+          .getByText('Necesito configurar mi autenticador', { exact: true })
+          .click();
         await expect(page.getByText('SETUPKEY', { exact: true })).toBeVisible();
+        await page
+          .getByText('Necesito configurar mi autenticador', { exact: true })
+          .click();
         await page.getByLabel('Código del autenticador').fill('012345');
       } else {
         await page

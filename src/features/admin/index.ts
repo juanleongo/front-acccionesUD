@@ -1,6 +1,5 @@
 export { AdminPanel } from './AdminPanel';
 export type {
-  AdminCreateAdminIn,
   BrokerActivation,
   DefaultSchedule,
   ManagedUserItem,

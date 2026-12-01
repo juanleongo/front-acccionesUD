@@ -5,19 +5,23 @@ import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
 import { useLocale } from '@/lib/i18n';
+import type { StaffRole } from '@/lib/workspace-access';
+import { formatRoleLabel } from '../admin-labels';
 import { AdminAccountMenu } from './AdminAccountMenu';
 import styles from '../admin.module.css';
 
 export interface AdminHeaderProps {
   onToggleTheme: () => void;
+  role?: StaffRole;
   onOpenProfile: () => void;
-  onOpenNotifications: () => void;
+  onOpenNotifications?: () => void;
   canOpenInvestments: boolean;
   onLogout: () => void;
   loggingOut: boolean;
 }
 
 export function AdminHeader({
+  role = 'administrator',
   onToggleTheme,
   onOpenProfile,
   onOpenNotifications,
@@ -25,7 +29,8 @@ export function AdminHeader({
   onLogout,
   loggingOut,
 }: AdminHeaderProps) {
-  const { tx } = useLocale();
+  const { tx, locale } = useLocale();
+  const roleLabel = formatRoleLabel(role, locale);
   return (
     <header className={styles.topBar}>
       <div className={styles.topBarInner}>
@@ -43,13 +48,14 @@ export function AdminHeader({
             priority
           />
           <div className={styles.brandText}>
-            <strong>Acciones UD · SysAdmin</strong>
+            <strong>
+              Acciones UD · {role === 'administrator' ? 'SysAdmin' : roleLabel}
+            </strong>
           </div>
         </Link>
 
         <div className={styles.adminBadge}>
-          <Icon name="shield" size={14} />{' '}
-          {tx('ADMINISTRADOR', 'ADMINISTRATOR')}
+          <Icon name="shield" size={14} /> {roleLabel.toLocaleUpperCase(locale)}
         </div>
 
         <div className={styles.topActions}>
@@ -62,14 +68,16 @@ export function AdminHeader({
           >
             <Icon name="sun" size={14} /> {tx('Tema', 'Theme')}
           </button>
-          <button
-            type="button"
-            className={styles.themeButton}
-            onClick={onOpenNotifications}
-            aria-label={tx('Mis notificaciones', 'My notifications')}
-          >
-            <Icon name="bell" size={18} />
-          </button>
+          {onOpenNotifications && (
+            <button
+              type="button"
+              className={styles.themeButton}
+              onClick={onOpenNotifications}
+              aria-label={tx('Mis notificaciones', 'My notifications')}
+            >
+              <Icon name="bell" size={18} />
+            </button>
+          )}
           <AdminAccountMenu
             onOpenProfile={onOpenProfile}
             onLogout={onLogout}

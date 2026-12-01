@@ -172,10 +172,12 @@
   font-size: 0.85rem;
 }
 .metric {
+  min-width: 0;
   padding: 1rem;
   background: var(--color-surface-raised);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
 }
 .metric > strong {
   display: block;
@@ -257,9 +259,8 @@
 }
 .metricsGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1rem;
-  align-items: start;
 }
 .consent {
   display: flex;
@@ -277,7 +278,15 @@
   height: 1.1rem;
   flex-shrink: 0;
 }
+@media (width < 80rem) {
+  .metricsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @media (max-width: 40rem) {
+  .metricsGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .tableWrap {
     overflow: visible;
     border: 0;

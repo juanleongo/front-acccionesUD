@@ -239,3 +239,33 @@ it('ofrece recuperar la contraseña desde el inicio de sesión', () => {
     screen.getByRole('link', { name: '¿Olvidaste tu contraseña?' }),
   ).toHaveAttribute('href', '/recuperar-contrasena');
 });
+
+it('muestra la referencia cuando el servicio no logra verificar el código', async () => {
+  requestMock.mockRejectedValueOnce(
+    new ApiError('http', 'Service unavailable', {
+      status: 503,
+      requestId: 'mfa-check-test',
+    }),
+  );
+  render(
+    <RecoveryCodesProvider>
+      <LoginForm
+        initialChallenge={{
+          mfa_token: 'challenge',
+          mfa_expires_at: new Date(Date.now() + 60000).toISOString(),
+          totp_enrollment: null,
+        }}
+      />
+    </RecoveryCodesProvider>,
+  );
+  fireEvent.change(screen.getByLabelText('Código del autenticador'), {
+    target: { value: '123456' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Verificar' }));
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent(
+    'No pudimos comprobar el código en este momento',
+  );
+  expect(alert).toHaveTextContent('Referencia: mfa-check-test');
+  expect(screen.getByLabelText('Código del autenticador')).toBeVisible();
+});

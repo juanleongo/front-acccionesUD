@@ -19,13 +19,16 @@ import {
   type UserProfile,
 } from '@/lib/api/session-account';
 import { AccountProfilePanel } from '@/features/dashboard/client';
-import { accountHome, hasInvestmentWorkspace } from '@/lib/workspace-access';
+import {
+  accountHome,
+  hasInvestmentWorkspace,
+  type StaffRole,
+} from '@/lib/workspace-access';
 import { formatPersonName } from '@/lib/format-person-name';
 import { useLocale } from '@/lib/i18n';
 import { toggleDocumentTheme } from '@/lib/theme';
 import {
   activateBroker,
-  createAdministrator,
   createMarketOverride,
   deleteMarketOverride,
   getAdminAuditLog,
@@ -34,7 +37,6 @@ import {
   reconcileUserKyc,
   setMarketDefaultSchedule,
   setUserPremium,
-  type AdminCreateAdminIn,
   type AuditEntry,
   type ManagedUserItem,
   type PendingBrokerItem,
@@ -44,7 +46,6 @@ import { adminRead, marketSchema } from './operations/operations-api';
 import type { AdminTab } from './admin-labels';
 import { AdminAuditSection } from './components/AdminAuditSection';
 import { AdminBrokersSection } from './components/AdminBrokersSection';
-import { AdminCreateAdminSection } from './components/AdminCreateAdminSection';
 import { AdminHeader } from './components/AdminHeader';
 import { AdminKpiSection } from './components/AdminKpiSection';
 import { AdminMarketsSection } from './components/AdminMarketsSection';
@@ -103,15 +104,9 @@ const MarketOperations = dynamic(() =>
     (module) => module.MarketOperations,
   ),
 );
-
-const EMPTY_ADMIN_FORM: AdminCreateAdminIn = {
-  first_names: '',
-  last_names: '',
-  email: '',
-  phone: '+57',
-  country: 'CO',
-  password: '',
-};
+const StaffWorkspace = dynamic(() =>
+  import('./components/StaffWorkspace').then((module) => module.StaffWorkspace),
+);
 
 interface AuditState {
   items: AuditEntry[];
@@ -119,7 +114,13 @@ interface AuditState {
   isLive: boolean;
 }
 
-export function AdminPanel() {
+export function AdminPanel({
+  requiredRole = 'administrator',
+  staffRegistration = false,
+}: {
+  requiredRole?: StaffRole;
+  staffRegistration?: boolean;
+} = {}) {
   const { tx } = useLocale();
   const router = useRouter();
   const client = useQueryClient();
@@ -129,7 +130,7 @@ export function AdminPanel() {
     staleTime: QUERY_STALE_TIMES.session,
     retry: false,
   });
-  const allowed = Boolean(account.data?.roles.includes('administrator'));
+  const allowed = Boolean(account.data?.roles.includes(requiredRole));
   useEffect(() => {
     if (account.data && !allowed)
       router.replace(accountHome(account.data.roles));
@@ -158,6 +159,15 @@ export function AdminPanel() {
       </section>
     );
   if (!account.data || !allowed) return <AdminLoading />;
+  if (requiredRole !== 'administrator' || staffRegistration) {
+    return (
+      <StaffWorkspace
+        key={`${requiredRole}:${account.data.user_id}`}
+        role={requiredRole}
+        user={account.data}
+      />
+    );
+  }
   return <AdminWorkspace key={account.data.user_id} user={account.data} />;
 }
 
@@ -219,10 +229,6 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
   const [newOverrideClosed, setNewOverrideClosed] = useState(true);
   const [newOverrideOpenTime, setNewOverrideOpenTime] = useState('09:30');
   const [newOverrideCloseTime, setNewOverrideCloseTime] = useState('13:00');
-
-  // Formulario nuevo administrador
-  const [newAdmin, setNewAdmin] =
-    useState<AdminCreateAdminIn>(EMPTY_ADMIN_FORM);
 
   useEffect(() => {
     const unsubscribe = subscribeSessionExpired((path) => {
@@ -293,9 +299,11 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
   }, []);
 
   useEffect(() => {
+    if (activeTab !== 'audit') return;
     const controller = new AbortController();
     getAdminAuditLog(auditFilterAction || undefined, controller.signal)
       .then((page) => {
+        if (controller.signal.aborted) return;
         setAuditError(false);
         setAuditState({
           items: page.items,
@@ -304,11 +312,11 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
         });
       })
       .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
         if (err instanceof ApiError && err.metadata.status === 401) {
           setSessionClosed(true);
           return;
         }
-        if (controller.signal.aborted) return;
         setAuditError(true);
         setAuditState((prev) => ({
           items: prev.isLive ? prev.items : [],
@@ -318,7 +326,7 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
       });
 
     return () => controller.abort();
-  }, [auditFilterAction]);
+  }, [activeTab, auditFilterAction]);
 
   useEffect(() => {
     if (activeTab !== 'markets') return;
@@ -553,85 +561,6 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
     }
   }
 
-  async function handleCreateAdministrator(e: FormEvent) {
-    e.preventDefault();
-    if (!newAdmin.first_names.trim() || !newAdmin.last_names.trim()) {
-      showNotification(
-        tx(
-          'Ingresa los nombres y apellidos completos del administrador.',
-          'Enter the administrator’s full first and last name.',
-        ),
-        true,
-      );
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newAdmin.email.trim())) {
-      showNotification(
-        tx(
-          'Ingresa un correo electrónico institucional válido.',
-          'Enter a valid institutional email address.',
-        ),
-        true,
-      );
-      return;
-    }
-    if (!/^\+[1-9][0-9]{1,14}$/.test(newAdmin.phone.trim())) {
-      showNotification(
-        tx(
-          'El teléfono debe incluir indicativo (+) seguido solo de dígitos (ej. +573001234567).',
-          'Phone must include country code (+) followed by digits only (e.g. +573001234567).',
-        ),
-        true,
-      );
-      return;
-    }
-    if (
-      newAdmin.password.length < 8 ||
-      !/(?=.*\p{L})(?=.*\p{N})/u.test(newAdmin.password)
-    ) {
-      showNotification(
-        tx(
-          'La contraseña debe tener mínimo 8 caracteres e incluir al menos una letra y un número.',
-          'Password must be at least 8 characters with at least one letter and one digit.',
-        ),
-        true,
-      );
-      return;
-    }
-    try {
-      const res = await createAdministrator(newAdmin);
-      setUsers((prev) => [
-        {
-          userId: res.user_id,
-          fullName: formatPersonName(
-            `${newAdmin.first_names} ${newAdmin.last_names}`,
-          ),
-          email: newAdmin.email,
-          role: 'administrator',
-          isPremium: true,
-          accountStatus: 'active',
-          registeredAt: 'Hoy',
-        },
-        ...prev,
-      ]);
-      setNewAdmin(EMPTY_ADMIN_FORM);
-      showNotification(
-        tx(
-          `La cuenta de ${newAdmin.email} se creó correctamente. Ya tiene acceso como administrador.`,
-          `Account ${newAdmin.email} created successfully with administrator access.`,
-        ),
-      );
-    } catch {
-      showNotification(
-        tx(
-          'Error al crear administrador en el servidor.',
-          'Failed to create administrator on server.',
-        ),
-        true,
-      );
-    }
-  }
-
   async function handleReconcileKyc(user: ManagedUserItem) {
     if (processingId) return;
     setProcessingId(user.userId);
@@ -680,7 +609,10 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
         <AdminSidebar
           activeTab={activeTab}
           pendingCount={pendingCount}
-          onSelectTab={setActiveTab}
+          onSelectTab={(tab) => {
+            if (tab === 'create-admin') router.push('/staff');
+            else setActiveTab(tab);
+          }}
         />
 
         <main className={styles.contentArea}>
@@ -876,15 +808,6 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
                 onDeleteOverride={handleDeleteOverride}
               />
             )}
-
-          {activeTab === 'create-admin' && (
-            <AdminCreateAdminSection
-              newAdmin={newAdmin}
-              onChangeNewAdmin={setNewAdmin}
-              onResetForm={() => setNewAdmin(EMPTY_ADMIN_FORM)}
-              onSubmit={handleCreateAdministrator}
-            />
-          )}
 
           {activeTab === 'audit' && auditError && (
             <p className={styles.alertError} role="alert">

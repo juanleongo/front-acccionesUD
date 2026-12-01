@@ -158,7 +158,7 @@ for (const broker of [false, true]) {
             phone_number: expected.phone,
             country: 'COL',
             state: 'Antioquia',
-            city: 'Medellín',
+            city: 'Medellin',
             street_address: ['Carrera José María 10'],
           },
           agreements: {

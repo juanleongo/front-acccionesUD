@@ -19,6 +19,7 @@ export type AdminTab =
   | 'notifications';
 
 export const actionLabels: Record<string, string> = {
+  staff_account_created: 'Cuenta institucional creada',
   administrator_created: 'Administrador creado',
   broker_activated: 'Comisionista activado',
   premium_changed: 'Plan prémium actualizado',
@@ -29,6 +30,7 @@ export const actionLabels: Record<string, string> = {
 };
 
 const ACTION_LABELS_EN: Record<string, string> = {
+  staff_account_created: 'Staff account created',
   administrator_created: 'Administrator created',
   broker_activated: 'Broker activated',
   premium_changed: 'Premium plan updated',
@@ -102,12 +104,16 @@ export function formatPermissionDescription(
 }
 
 export const roleLabels: Record<string, string> = {
+  auditor_analyst: 'Auditor analista',
+  director: 'Director',
   administrator: 'Administrador',
   broker: 'Comisionista',
   investor: 'Inversionista',
 };
 
 const ROLE_LABELS_EN: Record<string, string> = {
+  auditor_analyst: 'Auditor analyst',
+  director: 'Director',
   administrator: 'Administrator',
   broker: 'Broker',
   investor: 'Investor',

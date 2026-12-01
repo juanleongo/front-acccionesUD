@@ -82,6 +82,10 @@ export function AdminAuditSection({
                   label: formatActionLabel('administrator_created', locale),
                 },
                 {
+                  value: 'staff_account_created',
+                  label: formatActionLabel('staff_account_created', locale),
+                },
+                {
                   value: 'broker_activated',
                   label: formatActionLabel('broker_activated', locale),
                 },

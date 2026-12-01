@@ -269,9 +269,11 @@ export function buildQrMatrix(text: string): boolean[][] {
 export function TotpQrCode({
   secret,
   otpauthUri,
+  delegated = false,
 }: {
   secret: string;
   otpauthUri: string;
+  delegated?: boolean;
 }) {
   const { tx } = useLocale();
   const [copied, setCopied] = useState(false);
@@ -301,7 +303,9 @@ export function TotpQrCode({
           {tx('Protege tu cuenta · 2FA', 'Protect your account · 2FA')}
         </span>
         <h2 className={styles.qrTitle}>
-          {tx('Configura tu autenticador', 'Set up your authenticator')}
+          {delegated
+            ? tx('Configuración del autenticador', 'Authenticator setup')
+            : tx('Configura tu autenticador', 'Set up your authenticator')}
         </h2>
         <p className={styles.qrDescription}>
           {tx(
@@ -358,10 +362,15 @@ export function TotpQrCode({
               )}
             </li>
             <li>
-              {tx(
-                'Escribe abajo el código de 6 dígitos que aparece en la aplicación.',
-                'Enter the 6-digit code shown in your app below.',
-              )}
+              {delegated
+                ? tx(
+                    'Usa el código de 6 dígitos al iniciar sesión con la cuenta nueva.',
+                    'Use the 6-digit code when signing in to the new account.',
+                  )
+                : tx(
+                    'Escribe abajo el código de 6 dígitos que aparece en la aplicación.',
+                    'Enter the 6-digit code shown in your app below.',
+                  )}
             </li>
           </ol>
           <details open className={styles.manualSetup}>

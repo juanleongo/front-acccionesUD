@@ -1,10 +1,12 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { Icon } from '@/components/ui/Icon';
 import { LoadingState } from '@/components/ui/LoadingState';
+import { isUnauthorizedApiError } from '@/lib/api/errors';
 import {
   PremiumSubscription,
   PremiumPlans,
@@ -13,11 +15,24 @@ import {
 import { PremiumBadge, PremiumDialog, PremiumMoney } from './PremiumUi';
 import { premiumErrorMessage } from './premium-errors';
 import { useLocale } from '@/lib/i18n';
-import { isAdministrationOnly } from '@/lib/workspace-access';
+import { staffOnlyHome } from '@/lib/workspace-access';
 import * as api from './premium-api';
 import { PremiumTools } from './PremiumTools';
 import styles from './premium.module.css';
 const liveStatuses = ['active', 'trialing', 'past_due'];
+const entitlementKey = ['premium', 'entitlement'] as const;
+const premiumTabs = ['billing', 'tools'] as const;
+type PremiumTab = (typeof premiumTabs)[number];
+function checkoutPollDelay(state: {
+  dataUpdateCount: number;
+  errorUpdateCount: number;
+  error: unknown;
+}) {
+  const attempts = state.dataUpdateCount + state.errorUpdateCount;
+  if (attempts >= 15 || isUnauthorizedApiError(state.error)) return false;
+  return attempts < 6 ? 2000 : 5000;
+}
+
 export function PremiumPanel({
   returnStatus,
 }: {
@@ -26,6 +41,8 @@ export function PremiumPanel({
   const { tx } = useLocale();
   const router = useRouter();
   const client = useQueryClient();
+  const tabsId = useId();
+  const [activeTab, setActiveTab] = useState<PremiumTab>('tools');
   const lock = useRef(false);
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -40,8 +57,12 @@ export function PremiumPanel({
   const [cursors, setCursors] = useState(['']);
   const [paymentId, setPaymentId] = useState('');
   const [checkoutUrl, setCheckoutUrl] = useState('');
+  const afterCheckout = returnStatus === 'success';
+  const signInHref = returnStatus
+    ? `/login?checkout=${returnStatus}`
+    : '/login';
   const user = useQuery({
-    queryKey: ['premium', 'entitlement'],
+    queryKey: entitlementKey,
     queryFn: ({ signal }) =>
       api.premiumRequest(
         'users/me',
@@ -52,34 +73,35 @@ export function PremiumPanel({
         signal,
       ),
     retry: false,
+    refetchOnMount: afterCheckout ? 'always' : true,
     refetchInterval: (query) =>
-      returnStatus === 'success' &&
-      !isAdministrationOnly(query.state.data?.roles ?? []) &&
-      !query.state.data?.is_premium &&
-      query.state.dataUpdateCount < 12
-        ? 5000
+      afterCheckout &&
+      !staffOnlyHome(query.state.data?.roles ?? []) &&
+      !query.state.data?.is_premium
+        ? checkoutPollDelay(query.state)
         : false,
   });
   const uid = user.data?.user_id;
-  const administrationOnly = isAdministrationOnly(user.data?.roles ?? []);
+  const staffHome = staffOnlyHome(user.data?.roles ?? []);
   const investor = Boolean(user.data?.roles.includes('investor'));
+  const hasPremium = user.data?.is_premium === true;
+  const signInRequired = isUnauthorizedApiError(user.error);
+  const canUseTools = hasPremium && !signInRequired;
+  const showTabs = canUseTools && investor;
+  const selectedTab = canUseTools
+    ? showTabs
+      ? activeTab
+      : 'tools'
+    : 'billing';
+  const entitlementState = client.getQueryState(entitlementKey);
+  const checkingPayment =
+    !hasPremium &&
+    (user.isFetching ||
+      !entitlementState ||
+      checkoutPollDelay(entitlementState) !== false);
   useEffect(() => {
-    if (administrationOnly) router.replace('/admin');
-  }, [administrationOnly, router]);
-  const plans = useQuery({
-    queryKey: ['premium', uid, 'plans'],
-    queryFn: ({ signal }) =>
-      api.premiumRequest(
-        'subscriptions/plans',
-        z.array(api.planSchema),
-        'GET',
-        undefined,
-        undefined,
-        signal,
-      ),
-    enabled: investor,
-    retry: false,
-  });
+    if (staffHome) router.replace(staffHome);
+  }, [staffHome, router]);
   const current = useQuery({
     queryKey: ['premium', uid, 'current'],
     queryFn: ({ signal }) =>
@@ -94,13 +116,30 @@ export function PremiumPanel({
     enabled: investor,
     retry: false,
     refetchInterval: (query) =>
-      returnStatus === 'success' &&
-      query.state.dataUpdateCount < 12 &&
+      afterCheckout &&
       !['active', 'trialing'].includes(
         query.state.data?.subscription?.status ?? '',
       )
-        ? 5000
+        ? checkoutPollDelay(query.state)
         : false,
+  });
+  const subscription = current.data?.subscription;
+  const active = liveStatuses.includes(subscription?.status ?? '');
+  const showPlans =
+    investor && !afterCheckout && !hasPremium && current.isSuccess && !active;
+  const plans = useQuery({
+    queryKey: ['premium', uid, 'plans'],
+    queryFn: ({ signal }) =>
+      api.premiumRequest(
+        'subscriptions/plans',
+        z.array(api.planSchema),
+        'GET',
+        undefined,
+        undefined,
+        signal,
+      ),
+    enabled: showPlans,
+    retry: false,
   });
   const payments = useQuery({
     queryKey: ['premium', uid, 'payments', cursors.at(-1)],
@@ -116,7 +155,7 @@ export function PremiumPanel({
         },
         signal,
       ),
-    enabled: investor,
+    enabled: investor && (!afterCheckout || hasPremium),
     retry: false,
   });
   const detail = useQuery({
@@ -133,14 +172,18 @@ export function PremiumPanel({
     enabled: investor && Boolean(paymentId),
     retry: false,
   });
-  const subscription = current.data?.subscription;
-  const active = liveStatuses.includes(subscription?.status ?? '');
   const planName = (code: string) =>
     code === 'monthly'
       ? tx('Mensual', 'Monthly')
       : code === 'annual'
         ? tx('Anual', 'Annual')
         : code;
+  useEffect(() => {
+    if (!afterCheckout || !hasPremium) return;
+    void client.invalidateQueries({ queryKey: ['users'] });
+    void client.invalidateQueries({ queryKey: ['premium', uid, 'current'] });
+    void client.invalidateQueries({ queryKey: ['premium', uid, 'payments'] });
+  }, [afterCheckout, client, hasPremium, uid]);
   async function refreshStatus() {
     if (lock.current) return;
     lock.current = true;
@@ -181,7 +224,7 @@ export function PremiumPanel({
     }
   }
   async function execute() {
-    if (lock.current) return;
+    if (lock.current || (confirm === 'checkout' && !showPlans)) return;
     lock.current = true;
     setBusy(true);
     setError('');
@@ -214,11 +257,11 @@ export function PremiumPanel({
   }
 
   const selected = plans.data?.find((plan) => plan.code === selectedPlan);
-  if (user.isPending || administrationOnly) {
+  if (user.isPending || staffHome) {
     return (
       <LoadingState
         label={
-          administrationOnly
+          staffHome
             ? tx('Abriendo administración…', 'Opening administration…')
             : tx('Consultando tu cuenta…', 'Loading your account…')
         }
@@ -249,45 +292,64 @@ export function PremiumPanel({
           </div>
         </div>
         <div className={styles.heroActions}>
-          {user.data && (
-            <PremiumBadge
-              status={user.data.is_premium ? 'premium' : 'standard'}
-            />
+          {user.data && (!afterCheckout || hasPremium) && (
+            <PremiumBadge status={hasPremium ? 'premium' : 'standard'} />
           )}
-          <button
-            type="button"
-            className={styles.secondaryButton}
-            disabled={busy || refreshing || user.isPending || Boolean(confirm)}
-            aria-busy={refreshing}
-            onClick={() => void refreshStatus()}
-          >
-            <Icon name="exchange" size={17} />
-            {refreshing
-              ? tx('Consultando…', 'Checking…')
-              : tx('Actualizar estado', 'Refresh status')}
-          </button>
+          {!signInRequired && (
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              disabled={
+                busy || refreshing || user.isPending || Boolean(confirm)
+              }
+              aria-busy={refreshing}
+              onClick={() => void refreshStatus()}
+            >
+              <Icon name="exchange" size={17} />
+              {refreshing
+                ? tx('Consultando…', 'Checking…')
+                : tx('Actualizar estado', 'Refresh status')}
+            </button>
+          )}
         </div>
       </header>
-      {returnStatus && (
+      {returnStatus && !signInRequired && (
         <div className={styles.returnNotice} role="status">
           <span className={styles.iconTile}>
             <Icon name={returnStatus === 'success' ? 'shield' : 'info'} />
           </span>
           <div>
             <strong>
-              {returnStatus === 'success'
-                ? tx('Estado de tu suscripción', 'Your subscription status')
+              {afterCheckout
+                ? hasPremium
+                  ? tx('Acceso confirmado', 'Access confirmed')
+                  : checkingPayment
+                    ? tx(
+                        'Comprobando tu suscripción…',
+                        'Checking your subscription…',
+                      )
+                    : tx('Confirmación pendiente', 'Confirmation pending')
                 : tx(
                     'Has vuelto del proceso de pago',
                     'You returned from checkout',
                   )}
             </strong>
             <p className={styles.note}>
-              {returnStatus === 'success'
-                ? tx(
-                    'Has regresado de Stripe. El acceso premium solo se activa cuando el servidor confirma el pago.',
-                    'You returned from Stripe. Premium access activates only after server confirmation.',
-                  )
+              {afterCheckout
+                ? hasPremium
+                  ? tx(
+                      'Tus listas de seguimiento y alertas ya están disponibles.',
+                      'Your watchlists and alerts are now available.',
+                    )
+                  : checkingPayment
+                    ? tx(
+                        'Estamos consultando al servidor. Tus herramientas se habilitarán en cuanto se confirme el acceso.',
+                        'We are checking with the server. Your tools will unlock as soon as access is confirmed.',
+                      )
+                    : tx(
+                        'Aún no podemos confirmar el acceso. Usa Actualizar estado para consultar de nuevo el mismo pago.',
+                        'Access is still awaiting confirmation. Use Refresh status to check the same payment again.',
+                      )
                 : tx(
                     'Saliste del proceso de pago. Consulta el estado antes de iniciar otro intento.',
                     'You left checkout. Check the status before starting another attempt.',
@@ -296,18 +358,36 @@ export function PremiumPanel({
           </div>
         </div>
       )}
-      {[user, plans, current, payments]
+      {[user, current, payments, ...(showPlans ? [plans] : [])]
         .filter((query) => query.isError)
         .map((query, i) => (
           <div key={i} role="alert" className={styles.error}>
-            <span>{premiumErrorMessage(query.error, tx)}</span>
-            <button
-              type="button"
-              className={styles.secondaryButton}
-              onClick={() => void query.refetch()}
-            >
-              {tx('Reintentar', 'Retry')}
-            </button>
+            {isUnauthorizedApiError(query.error) ? (
+              <>
+                <span>
+                  {afterCheckout
+                    ? tx(
+                        'Inicia sesión con la misma cuenta para consultar tu suscripción. No tienes que hacer otro pago.',
+                        'Sign in with the same account to check your subscription. You do not need to pay again.',
+                      )
+                    : premiumErrorMessage(query.error, tx)}
+                </span>
+                <Link href={signInHref} className={styles.secondaryButton}>
+                  {tx('Iniciar sesión', 'Sign in')}
+                </Link>
+              </>
+            ) : (
+              <>
+                <span>{premiumErrorMessage(query.error, tx)}</span>
+                <button
+                  type="button"
+                  className={styles.secondaryButton}
+                  onClick={() => void query.refetch()}
+                >
+                  {tx('Reintentar', 'Retry')}
+                </button>
+              </>
+            )}
           </div>
         ))}
       {user.isSuccess && !investor && (
@@ -328,12 +408,74 @@ export function PremiumPanel({
           {notice}
         </p>
       )}
-      {investor && (
-        <>
-          <div className={styles.billingLayout}>
+      {showTabs && (
+        <div
+          className={styles.premiumTabs}
+          role="tablist"
+          aria-label={tx('Secciones Premium', 'Premium sections')}
+          onKeyDown={(event) => {
+            let next: PremiumTab;
+            switch (event.key) {
+              case 'Home':
+                next = 'billing';
+                break;
+              case 'End':
+                next = 'tools';
+                break;
+              case 'ArrowLeft':
+              case 'ArrowRight':
+                next = selectedTab === 'tools' ? 'billing' : 'tools';
+                break;
+              default:
+                return;
+            }
+            event.preventDefault();
+            setActiveTab(next);
+            document.getElementById(`${tabsId}-${next}-tab`)?.focus();
+          }}
+        >
+          {premiumTabs.map((tab) => (
+            <button
+              type="button"
+              role="tab"
+              key={tab}
+              id={`${tabsId}-${tab}-tab`}
+              aria-selected={tab === selectedTab}
+              aria-controls={`${tabsId}-${tab}-panel`}
+              tabIndex={tab === selectedTab ? 0 : -1}
+              onClick={() => setActiveTab(tab)}
+            >
+              <Icon name={tab === 'tools' ? 'star' : 'file'} size={17} />
+              {tab === 'tools'
+                ? tx('Herramientas', 'Tools')
+                : tx('Suscripción y pagos', 'Subscription and payments')}
+            </button>
+          ))}
+        </div>
+      )}
+      {canUseTools && user.data && (
+        <div
+          id={`${tabsId}-tools-panel`}
+          role={showTabs ? 'tabpanel' : undefined}
+          aria-labelledby={showTabs ? `${tabsId}-tools-tab` : undefined}
+          hidden={selectedTab !== 'tools'}
+        >
+          <PremiumTools key={user.data.user_id} userId={user.data.user_id} />
+        </div>
+      )}
+      {investor && (!afterCheckout || hasPremium) && (
+        <div
+          className={styles.billingPanel}
+          id={`${tabsId}-billing-panel`}
+          role={showTabs ? 'tabpanel' : undefined}
+          aria-labelledby={showTabs ? `${tabsId}-billing-tab` : undefined}
+          hidden={selectedTab !== 'billing'}
+        >
+          <div className={showPlans ? styles.billingLayout : undefined}>
             <PremiumSubscription
               subscription={subscription}
               nextChargeAt={current.data?.next_charge_at}
+              hasPremium={hasPremium}
               loading={current.isPending}
               available={current.isSuccess}
               canCancel={active && !subscription?.cancel_at_period_end}
@@ -344,19 +486,20 @@ export function PremiumPanel({
                 setError('');
               }}
             />
-            <PremiumPlans
-              plans={plans.data}
-              loading={plans.isPending}
-              canSubscribe={current.isSuccess && !active}
-              busy={busy || refreshing}
-              onChoose={(code) => {
-                setSelectedPlan(code);
-                setConfirm('checkout');
-                setConsent(false);
-                setCheckoutUrl('');
-                setError('');
-              }}
-            />
+            {showPlans && (
+              <PremiumPlans
+                plans={plans.data}
+                loading={plans.isPending}
+                busy={busy || refreshing}
+                onChoose={(code) => {
+                  setSelectedPlan(code);
+                  setConfirm('checkout');
+                  setConsent(false);
+                  setCheckoutUrl('');
+                  setError('');
+                }}
+              />
+            )}
           </div>
           <PremiumPayments
             items={payments.data?.items}
@@ -383,24 +526,20 @@ export function PremiumPanel({
             onCloseDetail={() => setPaymentId('')}
             onRetryDetail={() => void detail.refetch()}
           />
-        </>
+        </div>
       )}
-      {user.data?.is_premium ? (
-        <PremiumTools userId={user.data.user_id} />
-      ) : (
-        user.isSuccess && (
-          <div className={styles.accessNote}>
-            <Icon name="lock" />
-            <p className={styles.note}>
-              {tx(
-                'Las listas y alertas se habilitan al confirmar tu acceso premium.',
-                'Watchlists and alerts become available after premium access is confirmed.',
-              )}
-            </p>
-          </div>
-        )
+      {!afterCheckout && !hasPremium && user.isSuccess && (
+        <div className={styles.accessNote}>
+          <Icon name="lock" />
+          <p className={styles.note}>
+            {tx(
+              'Las listas y alertas se habilitan al confirmar tu acceso premium.',
+              'Watchlists and alerts become available after premium access is confirmed.',
+            )}
+          </p>
+        </div>
       )}
-      {confirm && (
+      {(confirm === 'cancel' || (confirm === 'checkout' && showPlans)) && (
         <PremiumDialog
           title={
             confirm === 'checkout'

@@ -20,7 +20,7 @@ export function PremiumBadge({ status }: { status: string }) {
     triggered: tx('Objetivo alcanzado', 'Target reached'),
     paid: tx('Pagado', 'Paid'),
     failed: tx('No completado', 'Failed'),
-    premium: 'Premium',
+    premium: tx('Premium activo', 'Premium active'),
     standard: tx('Cuenta estándar', 'Standard account'),
   };
   const tone = ['active', 'trialing', 'paid', 'premium'].includes(status)

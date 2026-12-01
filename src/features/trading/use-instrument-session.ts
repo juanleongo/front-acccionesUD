@@ -18,9 +18,10 @@ const dayFormatter = new Intl.DateTimeFormat('en-CA', {
 export function useInstrumentSession(symbol: string, enabled = true) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
+    if (!enabled) return;
     const timer = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(timer);
-  }, []);
+  }, [enabled]);
   const details = useQuery({
     enabled,
     queryKey: ['trading', 'instrument-details', symbol],
@@ -58,7 +59,7 @@ export function useInstrumentSession(symbol: string, enabled = true) {
       (query) => query.isPending && query.fetchStatus === 'fetching',
     ),
     state:
-      details.isError || schedule.isError
+      !enabled || details.isError || schedule.isError
         ? ('unknown' as const)
         : sessionState(schedule.data, day, instant),
     refresh: async () => {

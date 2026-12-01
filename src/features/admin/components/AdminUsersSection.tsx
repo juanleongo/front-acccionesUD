@@ -51,8 +51,8 @@ export function AdminUsersSection({
         <h1>{tx('Usuarios y plan prémium', 'Users & Premium Plan')}</h1>
         <p>
           {tx(
-            'Consulta las cuentas registradas, filtra sobre los registros cargados y administra el acceso al plan prémium.',
-            'Inspect registered accounts, filter loaded records, and manage Premium plan access.',
+            'Consulta las cuentas registradas, filtra los registros cargados y administra el acceso Premium.',
+            'Inspect registered accounts, filter loaded records, and manage Premium access.',
           )}
         </p>
       </div>
@@ -109,17 +109,19 @@ export function AdminUsersSection({
                   label: formatRoleLabel('investor', locale),
                 },
                 { value: 'broker', label: formatRoleLabel('broker', locale) },
-                {
-                  value: 'administrator',
-                  label: formatRoleLabel('administrator', locale),
-                },
+                ...['administrator', 'auditor_analyst', 'director'].map(
+                  (value) => ({
+                    value,
+                    label: formatRoleLabel(value, locale),
+                  }),
+                ),
               ]}
             />
           </div>
 
           <div className={styles.filterSelectField}>
             <label htmlFor="admin-users-plan" className={styles.filterLabel}>
-              {tx('Plan', 'Plan')}
+              {tx('Acceso Premium', 'Premium access')}
             </label>
             <CustomSelect
               id="admin-users-plan"
@@ -127,10 +129,10 @@ export function AdminUsersSection({
               value={planFilter}
               onChange={setPlanFilter}
               options={[
-                { value: '', label: tx('Todos los planes', 'All plans') },
+                { value: '', label: tx('Todas las cuentas', 'All accounts') },
                 {
                   value: 'premium',
-                  label: tx('★ Plan Prémium', '★ Premium'),
+                  label: tx('Premium activo', 'Premium active'),
                 },
                 { value: 'standard', label: tx('Estándar', 'Standard') },
               ]}
@@ -158,7 +160,7 @@ export function AdminUsersSection({
               <tr>
                 <th>{tx('Usuario / Correo', 'User / Email')}</th>
                 <th>{tx('Rol Asignado', 'Assigned Role')}</th>
-                <th>{tx('Estatus Prémium', 'Premium Status')}</th>
+                <th>{tx('Acceso Premium', 'Premium access')}</th>
                 <th>{tx('Estado de Cuenta', 'Account Status')}</th>
                 <th>{tx('Fecha de Alta', 'Registered')}</th>
                 <th>{tx('Acción Prémium', 'Actions')}</th>
@@ -176,10 +178,10 @@ export function AdminUsersSection({
                       {formatRoleLabel(usr.role, locale)}
                     </span>
                   </td>
-                  <td data-label={tx('Estatus Prémium', 'Premium Status')}>
+                  <td data-label={tx('Acceso Premium', 'Premium access')}>
                     {usr.isPremium ? (
                       <span className={styles.badgePremium}>
-                        {tx('★ Plan Prémium', '★ Premium Plan')}
+                        {tx('Premium activo', 'Premium active')}
                       </span>
                     ) : (
                       <span className={styles.badgeStandard}>

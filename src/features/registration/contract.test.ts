@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { readRegistration } from './contract';
+import { readKyc } from './kyc-catalog';
 
 function form(values: Record<string, string>, interests: string[] = []) {
   const data = new FormData();
@@ -90,3 +91,27 @@ it('preserves the investor experience and service choices', () => {
     premium_requested: true,
   });
 });
+
+it.each(['state_name', 'state'])(
+  'removes diacritics from the KYC city and %s only',
+  (stateField) => {
+    const data = form({
+      ...fields,
+      first_names: 'María',
+      date_of_birth: '1990-01-01',
+      funding_source: 'employment_income',
+      city: ' Ibagué ',
+      [stateField]: ' Narin\u0303o ',
+      street_address: 'Calle Los Álamos',
+    });
+
+    const payload = readKyc(data, readRegistration(data, 'investor'));
+
+    expect(payload.contact).toMatchObject({
+      city: 'Ibague',
+      state: 'Narino',
+      street_address: ['Calle Los Álamos'],
+    });
+    expect(payload.identity.given_name).toBe('María');
+  },
+);

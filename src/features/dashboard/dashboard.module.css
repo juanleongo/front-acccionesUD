@@ -445,6 +445,24 @@
   line-height: var(--line-height-body);
 }
 
+.premiumAccess {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.75rem;
+  color: var(--color-success);
+  background: var(--color-success-bg);
+  border: 1px solid var(--color-success-border);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+}
+
+.premiumAccess:hover {
+  border-color: var(--color-success);
+}
+
 .marketStatus {
   display: flex;
   flex-wrap: wrap;
@@ -1489,6 +1507,7 @@
 }
 
 .profileBadgeRole,
+.profileBadgePremium,
 .profileBadgeActive {
   display: inline-flex;
   align-items: center;
@@ -1513,6 +1532,13 @@
   background: var(--color-success-bg);
   color: var(--color-success);
   border: 1px solid var(--color-success-border);
+  font-weight: 700;
+}
+
+.profileBadgePremium {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  border: 1px solid var(--color-accent-border);
   font-weight: 700;
 }
 

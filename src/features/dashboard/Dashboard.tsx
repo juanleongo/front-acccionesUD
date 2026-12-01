@@ -35,10 +35,7 @@ import {
 import { formatPersonName } from '@/lib/format-person-name';
 import { formatUsd } from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
-import {
-  isAdministrationOnly,
-  hasInvestmentWorkspace,
-} from '@/lib/workspace-access';
+import { staffOnlyHome, hasInvestmentWorkspace } from '@/lib/workspace-access';
 import { Icon } from '@/components/ui/Icon';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
 import { AccountProfilePanel } from './components/AccountProfilePanel';
@@ -193,16 +190,17 @@ export function Dashboard({
     staleTime: QUERY_STALE_TIMES.session,
     retry: false,
   });
-  // Local profile edits must never override the roles resolved by the server.
+  // Keep access flags tied to the latest profile from the server.
   const user =
     localUser && userQuery.data && localUser.user_id === userQuery.data.user_id
       ? {
           ...localUser,
           roles: userQuery.data.roles,
           account_status: userQuery.data.account_status,
+          is_premium: userQuery.data.is_premium,
         }
       : userQuery.data;
-  const administrationOnly = Boolean(user && isAdministrationOnly(user.roles));
+  const staffHome = staffOnlyHome(user?.roles ?? []);
   const pendingBrokerActivation = Boolean(
     user &&
     user.account_status === 'pending_broker_activation' &&
@@ -221,7 +219,7 @@ export function Dashboard({
   const canLoadInvestmentData =
     hasInvestorRole &&
     workspaceView === 'investor' &&
-    !administrationOnly &&
+    !staffHome &&
     !pendingBrokerActivation;
   const brokerSummary = useBrokerSummary(
     user?.user_id,
@@ -230,8 +228,8 @@ export function Dashboard({
   );
 
   useEffect(() => {
-    if (administrationOnly) router.replace('/admin');
-  }, [administrationOnly, router]);
+    if (staffHome) router.replace(staffHome);
+  }, [staffHome, router]);
 
   const kycQuery = useQuery({
     queryKey: queryKeys.kyc.status(),
@@ -685,7 +683,7 @@ export function Dashboard({
     );
   }
 
-  if (userQuery.isPending || administrationOnly) {
+  if (userQuery.isPending || staffHome) {
     return (
       <LoadingState
         label={tx('Abriendo tu espacio…', 'Opening your workspace…')}
@@ -759,6 +757,7 @@ export function Dashboard({
         </header>
 
         <main id="dashboard-content" className={styles.pendingAccountMain}>
+          <DashboardRecoveryCodes />
           <section className={styles.pendingActivationCard} role="status">
             <div className={styles.pendingActivationIcon}>
               <Icon name="shield" size={24} />

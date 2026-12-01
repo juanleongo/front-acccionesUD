@@ -191,6 +191,7 @@ it('consulta GET /api/v1/admin/audit-log con el parámetro real action y filtra 
   });
   expect(screen.getByText('Mostrando 1 de 3 cuentas cargadas')).toBeVisible();
   expect(screen.getByText('Juan Leon')).toBeVisible();
+  expect(auditActionsRequested).toHaveLength(0);
 
   // Auditoría conectada con ?action=
   fireEvent.click(
@@ -257,15 +258,9 @@ it('alterna tema con @/lib/theme y valida formularios noValidate en Mercados y A
     /Debes seleccionar una fecha para la excepción/,
   );
 
-  fireEvent.click(
-    screen.getByRole('button', { name: /Alta de Administradores/ }),
-  );
-  fireEvent.click(
-    screen.getByRole('button', { name: /Registrar Administrador Delegado/ }),
-  );
-  expect(await screen.findByRole('alert')).toHaveTextContent(
-    /nombres y apellidos completos/,
-  );
+  expect(
+    screen.getByRole('link', { name: 'Alta de personal' }),
+  ).toHaveAttribute('href', '/staff');
 });
 
 it('muestra SessionClosedOverlay cuando la sesión admin expira con 401', async () => {
@@ -349,5 +344,5 @@ it('no monta módulos administrativos para un inversionista', async () => {
   );
   await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard'));
   expect(adminReads).toBe(0);
-  expect(screen.queryByText('Alta de Administradores')).not.toBeInTheDocument();
+  expect(screen.queryByText('Alta de personal')).not.toBeInTheDocument();
 });

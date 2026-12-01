@@ -1270,3 +1270,15 @@
     justify-content: center;
   }
 }
+.staffStandalone {
+  width: 100%;
+  max-width: 78rem;
+  margin-inline: auto;
+}
+
+.staffFormFields {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}

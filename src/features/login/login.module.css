@@ -304,6 +304,28 @@
   color: var(--color-text);
 }
 
+.mfaHint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-body);
+}
+
+.mfaSetup > summary {
+  width: fit-content;
+  max-width: 100%;
+  padding-block: 0.55rem;
+  color: var(--color-primary);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mfaSetup > summary:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
+}
+
 .inputControl {
   width: 100%;
   min-width: 0;
@@ -443,6 +465,7 @@
 
 /* Configuración TOTP / QR */
 .enrollmentBox {
+  container-type: inline-size;
   padding: clamp(1rem, 3vw, 1.4rem);
   border-radius: var(--radius-xl);
   background: var(--color-card-gradient);
@@ -506,8 +529,9 @@
 }
 
 .qrSvg {
-  width: 10.5rem;
-  height: 10.5rem;
+  width: min(10.5rem, 100%);
+  height: auto;
+  aspect-ratio: 1;
   display: block;
   border-radius: var(--radius-sm);
 }
@@ -779,12 +803,6 @@
 }
 
 @media (max-width: 38rem) {
-  .securityPage .qrLayout {
-    grid-template-columns: 1fr;
-  }
-  .securityPage .qrFrame {
-    justify-self: center;
-  }
   .recoveryHeader {
     flex-direction: column;
     gap: 0.75rem;
@@ -798,6 +816,16 @@
   .topActions {
     width: 100%;
     justify-content: space-between;
+  }
+}
+
+@container (max-width: 32rem) {
+  .qrLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .qrFrame {
+    width: min(100%, 13rem);
+    justify-self: center;
   }
 }
 

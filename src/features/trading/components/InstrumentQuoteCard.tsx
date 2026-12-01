@@ -11,7 +11,13 @@ import { getInstrumentQuote } from '../trading-api';
 import { useInstrumentSession } from '../use-instrument-session';
 import styles from '../order-guidance.module.css';
 
-export function InstrumentQuoteCard({ symbol }: { symbol: string }) {
+export function InstrumentQuoteCard({
+  symbol,
+  session: orderSession,
+}: {
+  symbol: string;
+  session?: ReturnType<typeof useInstrumentSession> | undefined;
+}) {
   const { locale, tx } = useLocale();
   const [refreshing, setRefreshing] = useState(false);
   const [checked, setChecked] = useState<{
@@ -28,10 +34,11 @@ export function InstrumentQuoteCard({ symbol }: { symbol: string }) {
     retry: false,
   });
   const data = quote.data;
-  const session = useInstrumentSession(
+  const quoteSession = useInstrumentSession(
     symbol,
-    Boolean(data?.is_stale || data?.is_delayed),
+    !orderSession && Boolean(data?.is_stale || data?.is_delayed),
   );
+  const session = orderSession ?? quoteSession;
   const price = (value: string | null | undefined) =>
     data?.currency === 'USD' &&
     value != null &&

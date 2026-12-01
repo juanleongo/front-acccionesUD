@@ -173,6 +173,17 @@ export function DashboardOverviewSection({
               : tx('Inversionista', 'Investor')}
             !
           </h2>
+          {user?.is_premium && user.roles.includes('investor') && (
+            <button
+              type="button"
+              className={styles.premiumAccess}
+              onClick={() => onNavigate('premium')}
+            >
+              <Icon name="star" size={15} />
+              {tx('Premium activo', 'Premium active')}
+              <Icon name="arrow" size={14} />
+            </button>
+          )}
         </div>
         <MarketSessionSummary />
       </div>

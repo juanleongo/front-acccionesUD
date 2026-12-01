@@ -1,6 +1,7 @@
 import { formatPersonName } from '@/lib/format-person-name';
 import { z } from 'zod';
 import { browserHttp } from '@/lib/api/client';
+import { staffRoles } from '@/lib/workspace-access';
 
 export interface PendingBrokerItem {
   userId: string;
@@ -134,21 +135,33 @@ export const scheduleOverrideSchema = z.object({
 });
 export type ScheduleOverride = z.infer<typeof scheduleOverrideSchema>;
 
-export const adminCreateAdminSchema = z.object({
-  first_names: z.string().min(2),
-  last_names: z.string().min(2),
-  email: z.string().email(),
-  phone: z.string().min(8),
+const staffRoleSchema = z.enum(staffRoles);
+export const staffCreateSchema = z.object({
+  role: staffRoleSchema,
+  first_names: z.string().min(1).max(100),
+  last_names: z.string().min(1).max(100),
+  email: z.string().max(254).email(),
+  phone: z.string().regex(/^\+[1-9][0-9]{1,14}$/),
   country: z.string().length(2),
-  password: z.string().min(8),
+  password: z
+    .string()
+    .min(8)
+    .max(128)
+    .regex(/(?=.*\p{L})(?=.*\p{N})/u),
 });
-export type AdminCreateAdminIn = z.infer<typeof adminCreateAdminSchema>;
+export type StaffCreateIn = z.infer<typeof staffCreateSchema>;
 
 export const registrationOutSchema = z.object({
   user_id: z.string(),
   account_status: z.string(),
 });
 export type RegistrationOut = z.infer<typeof registrationOutSchema>;
+const staffRegistrationSchema = registrationOutSchema.extend({
+  role: staffRoleSchema,
+  totp_secret: z.string().min(1),
+  otpauth_uri: z.string().startsWith('otpauth://totp/'),
+});
+export type StaffRegistration = z.infer<typeof staffRegistrationSchema>;
 
 export const notificationChannelSchema = z.enum([
   'in_app',
@@ -353,7 +366,7 @@ export async function updateMarketOverride(
 export async function getAdminUsersDirectory(
   signal?: AbortSignal,
   filters?: {
-    account_status?: 'active';
+    account_status?: 'active' | 'pending_broker_activation';
     q?: string;
     limit: number;
     offset: number;
@@ -441,11 +454,11 @@ export async function getAdminAuditLog(
   });
 }
 
-export async function createAdministrator(
-  body: AdminCreateAdminIn,
-): Promise<RegistrationOut> {
+export async function createStaffAccount(
+  body: StaffCreateIn,
+): Promise<StaffRegistration> {
   return browserHttp.request({
-    path: '/api/v1/admin/users/administrators',
+    path: '/api/v1/admin/users/staff',
     method: 'POST',
     response: 'json',
     body: {
@@ -459,7 +472,7 @@ export async function createAdministrator(
       broker_requested: false,
       premium_requested: false,
     },
-    parse: registrationOutSchema.parse,
+    parse: staffRegistrationSchema.parse,
   });
 }
 

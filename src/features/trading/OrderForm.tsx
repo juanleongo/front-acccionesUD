@@ -19,6 +19,7 @@ import { OrderBudgetCalculator } from './components/OrderBudgetCalculator';
 import { isOrderWithinBudget, type OrderBudget } from './order-budget';
 import { estimateInput } from './order-estimate';
 import { getOrderTypeHelp } from './order-type-help';
+import { useInstrumentSession } from './use-instrument-session';
 import guidance from './order-guidance.module.css';
 import {
   previewOrder,
@@ -74,7 +75,8 @@ export function OrderForm({
   const { locale, tx } = useLocale();
   const typeLabels = getOrderTypeLabels(locale);
   const selling = (editing?.side ?? side) === 'sell';
-  const [draft, setDraft] = useState<OrderInput>(() =>
+  const automaticSchedule = !selling && !editing;
+  const [input, setDraft] = useState<OrderInput>(() =>
     editing
       ? {
           symbol: editing.symbol,
@@ -115,6 +117,10 @@ export function OrderForm({
           schedule_if_closed: false,
         },
   );
+  const session = useInstrumentSession(
+    input.symbol,
+    automaticSchedule && Boolean(input.symbol),
+  );
   const [search, setSearch] = useState(initialSymbol ?? '');
   const [exchange, setExchange] = useState('');
   const [letter, setLetter] = useState('A');
@@ -138,14 +144,17 @@ export function OrderForm({
     (OrderBudget & { input: string }) | null
   >(null);
   const activeBudget =
-    budgetCap?.input === JSON.stringify(estimateInput(draft))
+    budgetCap?.input === JSON.stringify(estimateInput(input))
       ? budgetCap
       : null;
   const [amountEntry, setAmountEntry] = useState(
     !editing && !selling && initialOrderType === 'market',
   );
   const [estimateTouched, setEstimateTouched] = useState(Boolean(editing));
-  const [preview, setPreview] = useState<Preview | null>(null);
+  const [review, setReview] = useState<{
+    result: Preview;
+    session: typeof session.state;
+  } | null>(null);
   const [ack, setAck] = useState(false);
   const [totp, setTotp] = useState('');
   const [busy, setBusy] = useState(false);
@@ -153,6 +162,26 @@ export function OrderForm({
   const [notice, setNotice] = useState('');
   const flight = useRef(false);
   const attempt = useRef<OrderSubmissionAttempt | null>(null);
+  const sessionChanged =
+    automaticSchedule &&
+    review &&
+    session.state !== 'unknown' &&
+    session.state !== review.session &&
+    (session.state === 'open') !== review.result.market_open;
+  if (sessionChanged) {
+    setReview(null);
+    setAck(false);
+    setTotp('');
+  }
+  const preview = sessionChanged ? null : (review?.result ?? null);
+  const draft = automaticSchedule
+    ? {
+        ...input,
+        schedule_if_closed: preview
+          ? !preview.market_open
+          : session.state === 'closed',
+      }
+    : input;
   const selectedPosition = salePositions?.items.find(
     (item) => item.symbol === draft.symbol,
   );
@@ -164,7 +193,7 @@ export function OrderForm({
     !selling || Boolean(editing) || available !== undefined;
 
   function resetReview() {
-    setPreview(null);
+    setReview(null);
     setAck(false);
     setTotp('');
     setError('');
@@ -353,7 +382,7 @@ export function OrderForm({
           );
           return;
         }
-        setPreview(next);
+        setReview({ result: next, session: session.state });
         return;
       }
       if (preview.authorization_method === 'acknowledgement' && !ack) {
@@ -374,10 +403,13 @@ export function OrderForm({
         );
         return;
       }
-      if (activeBudget) {
+      if (activeBudget || (automaticSchedule && !preview.market_open)) {
         const checked = await previewOrder(draft);
-        if (!isOrderWithinBudget(draft, checked, activeBudget)) {
-          setPreview(null);
+        if (
+          activeBudget &&
+          !isOrderWithinBudget(draft, checked, activeBudget)
+        ) {
+          setReview(null);
           setError(
             tx(
               'Los costos cambiaron y superan el presupuesto. Vuelve a calcular la cantidad.',
@@ -386,19 +418,29 @@ export function OrderForm({
           );
           return;
         }
+        const scheduleChanged =
+          automaticSchedule &&
+          (checked.market_open !== preview.market_open ||
+            checked.scheduled_for !== preview.scheduled_for);
         if (
+          scheduleChanged ||
           checked.estimated_amount !== preview.estimated_amount ||
           checked.reference_commission !== preview.reference_commission ||
           checked.authorization_method !== preview.authorization_method
         ) {
-          setPreview(checked);
+          setReview({ result: checked, session: session.state });
           setAck(false);
           setTotp('');
           setNotice(
-            tx(
-              'Los costos se actualizaron. Revisa el nuevo total y confirma de nuevo.',
-              'Costs were updated. Review the new total and confirm again.',
-            ),
+            scheduleChanged
+              ? tx(
+                  'La sesión de la bolsa cambió. Revisa la programación y confirma de nuevo.',
+                  'The exchange session changed. Review the schedule and confirm again.',
+                )
+              : tx(
+                  'Los costos se actualizaron. Revisa el nuevo total y confirma de nuevo.',
+                  'Costs were updated. Review the new total and confirm again.',
+                ),
           );
           return;
         }
@@ -411,6 +453,10 @@ export function OrderForm({
       };
       const fingerprint = JSON.stringify({
         ...draft,
+        // Changing the session after a timeout must not create a second order.
+        schedule_if_closed: automaticSchedule
+          ? undefined
+          : draft.schedule_if_closed,
         high_amount_acknowledged: ack,
       });
       if (attempt.current?.fingerprint !== fingerprint)
@@ -427,12 +473,34 @@ export function OrderForm({
           `Order placed successfully. Status: ${formatOrderStatus(result.status, result.fully_filled, locale)} (${result.status}).`,
         ),
       );
-      setPreview(null);
+      setReview(null);
       setTotp('');
       setAck(false);
       attempt.current = null;
       onOrderCreated(result);
     } catch (cause) {
+      if (automaticSchedule && cause instanceof ApiError) {
+        if (cause.metadata.code === 'MARKET_CLOSED' && preview) {
+          resetReview();
+          void session.refresh();
+          setError(
+            tx(
+              'El mercado cerró. Consulta una nueva vista previa para revisar la próxima apertura.',
+              'The market closed. Request a new preview to review the next opening.',
+            ),
+          );
+          return;
+        }
+        if (cause.metadata.code === 'IDEMPOTENCY_CONFLICT') {
+          setError(
+            tx(
+              'Esta compra ya se envió con otra programación. Revisa su estado en el historial de órdenes.',
+              'This purchase was already submitted with a different schedule. Check its status in order history.',
+            ),
+          );
+          return;
+        }
+      }
       setError(
         cause instanceof ApiError && cause.metadata.timeout
           ? preview
@@ -591,6 +659,7 @@ export function OrderForm({
             <InstrumentQuoteCard
               key={`quote-${draft.symbol}`}
               symbol={draft.symbol}
+              session={automaticSchedule ? session : undefined}
             />
           )}
 
@@ -855,30 +924,20 @@ export function OrderForm({
             </>
           )}
 
-          {showOrderFields && (!amountEntry || activeBudget) && (
+          {showOrderFields && (!automaticSchedule || draft.symbol) && (
             <label className={styles.checkRow}>
               <input
                 type="checkbox"
-                disabled={Boolean(editing)}
+                disabled={automaticSchedule || Boolean(editing)}
                 checked={draft.schedule_if_closed}
                 aria-label={tx(
                   'Programar para la próxima apertura si el mercado está cerrado',
                   'Schedule for next market open if market is closed',
                 )}
                 aria-describedby="order-schedule-help"
-                onChange={(e) => {
-                  const next = {
-                    ...draft,
-                    schedule_if_closed: e.target.checked,
-                  };
-                  setDraft(next);
-                  if (activeBudget)
-                    setBudgetCap({
-                      ...activeBudget,
-                      input: JSON.stringify(estimateInput(next)),
-                    });
-                  resetReview();
-                }}
+                onChange={(e) =>
+                  update({ schedule_if_closed: e.target.checked })
+                }
               />
               <span className={guidance.checkText}>
                 <span>
@@ -888,10 +947,15 @@ export function OrderForm({
                   )}
                 </span>
                 <span id="order-schedule-help" className={guidance.checkHint}>
-                  {tx(
-                    'Si no hay sesión disponible, solicita la siguiente apertura. No reserva la cotización ni fija el precio.',
-                    'When the market is closed, request the next open. This does not lock in the quote or execution price.',
-                  )}
+                  {automaticSchedule
+                    ? tx(
+                        'La terminal activa esta opción automáticamente cuando la bolsa está cerrada. La vista previa confirma el horario.',
+                        'The terminal enables this automatically when the exchange is closed. The preview confirms the schedule.',
+                      )
+                    : tx(
+                        'Si no hay sesión disponible, solicita la siguiente apertura. No reserva la cotización ni fija el precio.',
+                        'When the market is closed, request the next open. This does not lock in the quote or execution price.',
+                      )}
                 </span>
               </span>
             </label>

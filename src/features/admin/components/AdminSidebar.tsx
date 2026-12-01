@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { CustomSelect } from '@/components/ui/CustomSelect';
 import { useLocale } from '@/lib/i18n';
@@ -10,6 +11,7 @@ export interface AdminSidebarProps {
   activeTab: AdminTab;
   pendingCount: number;
   onSelectTab: (tab: AdminTab) => void;
+  visibleTabs?: readonly AdminTab[];
 }
 
 const navItems: ReadonlyArray<{
@@ -58,8 +60,8 @@ const navItems: ReadonlyArray<{
   },
   {
     id: 'create-admin',
-    label: 'Alta de Administradores',
-    labelEn: 'Create Administrator',
+    label: 'Alta de personal',
+    labelEn: 'Staff registration',
     icon: 'lock',
   },
   {
@@ -116,45 +118,56 @@ export function AdminSidebar({
   activeTab,
   pendingCount,
   onSelectTab,
+  visibleTabs,
 }: AdminSidebarProps) {
   const { tx } = useLocale();
+  const items = visibleTabs
+    ? navItems.filter((item) => visibleTabs.includes(item.id))
+    : navItems;
+  const title = visibleTabs
+    ? tx('Secciones del portal', 'Portal sections')
+    : tx('Módulos de Administración', 'Admin Modules');
   return (
-    <aside
-      className={styles.sidebar}
-      aria-label={tx('Módulos de Administración', 'Admin Modules')}
-    >
-      <div className={styles.sidebarTitle}>
-        {tx('Módulos de Administración', 'Admin Modules')}
-      </div>
+    <aside className={styles.sidebar} aria-label={title}>
+      <div className={styles.sidebarTitle}>{title}</div>
       <div className={styles.mobileModulePicker}>
         <label htmlFor="admin-module">
-          {tx('Sección de administración', 'Administration section')}
+          {visibleTabs
+            ? tx('Sección del portal', 'Portal section')
+            : tx('Sección de administración', 'Administration section')}
         </label>
         <CustomSelect
           id="admin-module"
           value={activeTab}
           onChange={(value) => onSelectTab(value as AdminTab)}
-          options={navItems.map((item) => ({
+          options={items.map((item) => ({
             value: item.id,
             label: `${tx(item.label, item.labelEn)}${item.showBadge && pendingCount > 0 ? ` (${pendingCount})` : ''}`,
           }))}
         />
       </div>
-      {navItems.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          aria-current={activeTab === item.id ? 'page' : undefined}
-          className={`${styles.navItem} ${activeTab === item.id ? styles.navItemActive : ''}`}
-          onClick={() => onSelectTab(item.id)}
-        >
-          <Icon name={item.icon} size={18} />
-          <span>{tx(item.label, item.labelEn)}</span>
-          {item.showBadge && pendingCount > 0 && (
-            <span className={styles.badgeCount}>{pendingCount}</span>
-          )}
-        </button>
-      ))}
+      {items.map((item) =>
+        item.id === 'create-admin' ? (
+          <Link key={item.id} href="/staff" className={styles.navItem}>
+            <Icon name={item.icon} size={18} />
+            <span>{tx(item.label, item.labelEn)}</span>
+          </Link>
+        ) : (
+          <button
+            key={item.id}
+            type="button"
+            aria-current={activeTab === item.id ? 'page' : undefined}
+            className={`${styles.navItem} ${activeTab === item.id ? styles.navItemActive : ''}`}
+            onClick={() => onSelectTab(item.id)}
+          >
+            <Icon name={item.icon} size={18} />
+            <span>{tx(item.label, item.labelEn)}</span>
+            {item.showBadge && pendingCount > 0 && (
+              <span className={styles.badgeCount}>{pendingCount}</span>
+            )}
+          </button>
+        ),
+      )}
     </aside>
   );
 }
