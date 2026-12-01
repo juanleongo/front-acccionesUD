@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Icon } from '@/components/ui/Icon';
 import { useLocale } from '@/lib/i18n';
-import { eventLabels } from './notification-labels';
+import { describeNotice } from './notice-presentation';
 import { fetchNotices, type Notice } from './notifications-api';
 import styles from './live-notifications.module.css';
 
@@ -26,7 +26,7 @@ function LiveSession({
   userId: string;
   onOpen: () => void;
 }) {
-  const { tx } = useLocale();
+  const { locale, tx } = useLocale();
   const client = useQueryClient();
   const [queue, setQueue] = useState<Notice[]>([]);
   const seen = useRef<Set<string> | null>(null);
@@ -73,40 +73,9 @@ function LiveSession({
     retry: false,
   });
   const current = queue[0];
-  const label = current ? eventLabels[current.event_type] : undefined;
-  const accepted =
-    current?.event_type === 'broker_link_updates' &&
-    String(current.payload.status).toLowerCase() === 'active';
-  const heading =
-    current?.title ||
-    (accepted
-      ? tx('Tu comisionista te aceptó', 'Your broker accepted your request')
-      : label
-        ? tx(...label)
-        : tx('Nueva notificación', 'New notification'));
-  const body =
-    current?.body ||
-    (typeof current?.payload.message === 'string'
-      ? current.payload.message
-      : accepted
-        ? tx(
-            'El vínculo con tu comisionista ya está activo.',
-            'Your broker relationship is now active.',
-          )
-        : current?.event_type === 'market_open'
-          ? tx(
-              'El mercado ha abierto. Consulta tus instrumentos y órdenes.',
-              'The market has opened. Check your instruments and orders.',
-            )
-          : current?.event_type === 'market_close'
-            ? tx(
-                'El mercado ha cerrado. Consulta el estado de tus órdenes.',
-                'The market has closed. Check the status of your orders.',
-              )
-            : tx(
-                'Hay una actualización en tu cuenta. Abre la bandeja para ver el detalle.',
-                'Your account has an update. Open the inbox for details.',
-              ));
+  const presentation = current ? describeNotice(current, locale) : null;
+  const heading = presentation?.heading ?? '';
+  const body = presentation?.body ?? '';
   return (
     <aside
       className={styles.stack}
@@ -119,7 +88,7 @@ function LiveSession({
         <section className={styles.toast} key={current.id}>
           <div className={styles.heading}>
             <span className={styles.icon}>
-              <Icon name="bell" size={19} />
+              <Icon name={presentation?.icon ?? 'bell'} size={19} />
             </span>
             <strong>{heading}</strong>
             <button

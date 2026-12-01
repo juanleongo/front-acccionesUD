@@ -618,7 +618,9 @@ it('muestra un dashboard operativo dedicado para comisionistas certificados y pe
 
   expect(await screen.findByText('Laura Gómez')).toBeVisible();
   expect(screen.getByText('Mateo Ruiz')).toBeVisible();
-  expect(screen.getByText(/5 NVDA/)).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'Abrir propuesta NVDA' }),
+  ).toBeVisible();
   expect(
     screen.getByText('1 orden espera tu firma de comisionista'),
   ).toBeVisible();

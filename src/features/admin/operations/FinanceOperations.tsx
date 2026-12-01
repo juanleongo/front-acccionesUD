@@ -72,8 +72,8 @@ export function RealKpis() {
       'Accounts created in the selected period, grouped by available profile data.',
     ],
     active_users: [
-      'Cuentas activas según el criterio de actividad del servidor.',
-      'Active accounts according to the server activity criteria.',
+      'Usuarios que verificaron su inicio de sesión con 2FA durante el período.',
+      'Users who verified their sign-in with 2FA during the period.',
     ],
     traded_volume_usd: [
       'Valor negociado en las ejecuciones del período, en USD.',
@@ -175,12 +175,12 @@ export function RealKpis() {
                         description={
                           key === 'active_users'
                             ? tx(
-                                'Cuentas con estado activo en el directorio.',
-                                'Accounts marked active in the directory.',
+                                'El indicador cuenta a quienes verificaron su inicio de sesión con 2FA durante el período. El directorio muestra las cuentas habilitadas actualmente.',
+                                'The indicator counts users who verified their sign-in with 2FA during the period. The directory shows currently enabled accounts.',
                               )
                             : tx(
-                                'Todas las cuentas del directorio, cualquiera sea su estado.',
-                                'All accounts in the directory, regardless of status.',
+                                'El indicador cuenta las cuentas registradas hasta el final del período. El directorio muestra todas las cuentas actuales.',
+                                'The indicator counts accounts registered by the end of the period. The directory shows all current accounts.',
                               )
                         }
                       >

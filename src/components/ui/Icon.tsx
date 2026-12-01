@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 
 const paths = {
+  plus: 'M12 5v14M5 12h14',
   bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4',
   cursor: 'm5 3 14 9-7 1-3 7-4-17Z',
   line: 'M4 20 20 4M3 20h2m14-16h2',

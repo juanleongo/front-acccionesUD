@@ -16,7 +16,7 @@ for (const locale of ['es', 'en'] as const) {
       };
       let notices = 0;
       let recovered = 0;
-      const published = 'Aviso de prueba / Test notice';
+      const published = es ? 'Mercado cerrado' : 'Market closed';
       await installResponsiveFixtures(page, false);
       await page.addInitScript(
         ({ locale, theme }) => {
@@ -68,10 +68,14 @@ for (const locale of ['es', 'en'] as const) {
                   previous,
                   {
                     id: 'new',
-                    title: published,
-                    body: 'Actualización de prueba.',
+                    title: 'market_close',
+                    body: 'Trading ended.',
                     event_type: 'market_close',
-                    payload: {},
+                    payload: {
+                      event: 'market_close',
+                      next_close: '2026-12-01T21:00:00Z',
+                      observed_at: instant,
+                    },
                     created_at: instant,
                   },
                 ]
@@ -115,7 +119,9 @@ for (const locale of ['es', 'en'] as const) {
       });
       await expect(toast.getByText(published, { exact: true })).toBeVisible();
       await expect(
-        toast.getByText('Earlier notice', { exact: true }),
+        toast.getByText(es ? 'Mercado abierto' : 'Market open', {
+          exact: true,
+        }),
       ).toHaveCount(0);
       await page.setViewportSize({ width: 390, height: 800 });
       await page.evaluate(() => window.scrollTo(0, 400));
@@ -139,6 +145,24 @@ for (const locale of ['es', 'en'] as const) {
           name: es ? 'Cerrar este aviso' : 'Dismiss this notice',
         })
         .click();
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await visit(es ? 'Notificaciones' : 'Notifications');
+      const marketNotice = page.getByRole('article').filter({
+        has: page.getByRole('heading', { name: published, exact: true }),
+      });
+      await expect(
+        marketNotice.getByText(es ? 'Próximo cierre' : 'Next closing', {
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(marketNotice).not.toContainText(
+        /market_close|next_close|Trading ended/,
+      );
+      await checkWidths();
+      await page.setViewportSize({ width: 390, height: 900 });
+      await marketNotice.screenshot({
+        path: info.outputPath('aviso-movil.png'),
+      });
       await page.setViewportSize({ width: 1440, height: 1000 });
       await visit(es ? 'Portafolio' : 'Portfolio');
       await page

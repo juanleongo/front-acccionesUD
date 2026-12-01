@@ -169,8 +169,8 @@ export function PreferencesStepFields({
                 <strong>{tx('Con experiencia', 'Experienced')}</strong>
                 <small>
                   {tx(
-                    'Operación activa en NYSE / NASDAQ · Órdenes avanzadas (Limit, Stop Loss, Take Profit) y análisis bursátil.',
-                    'Active NYSE / NASDAQ trading · Advanced order types (Limit, Stop Loss, Take Profit) and market analytics.',
+                    'Operación activa en las bolsas de EE. UU. · Órdenes avanzadas (Limit, Stop Loss, Take Profit) y análisis bursátil.',
+                    'Active trading on U.S. exchanges · Advanced order types (Limit, Stop Loss, Take Profit) and market analytics.',
                   )}
                 </small>
               </button>

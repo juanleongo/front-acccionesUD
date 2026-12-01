@@ -51,8 +51,8 @@ export function TermsConditionsDialog({
         <div className={styles.termsBody}>
           <p className={styles.termsIntroText}>
             {tx(
-              'Plataforma de simulación bursátil educativa en mercados de EE. UU. (NYSE, NASDAQ y NYSE Arca):',
-              'Educational stock market simulation platform focused on U.S. equities (NYSE, NASDAQ, and NYSE Arca):',
+              'Plataforma de simulación bursátil educativa en mercados de EE. UU.:',
+              'Educational stock market simulation platform focused on U.S. equities:',
             )}
           </p>
           <ul className={styles.termsList}>

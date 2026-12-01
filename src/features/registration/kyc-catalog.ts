@@ -93,11 +93,11 @@ export const KYC_AGREEMENTS_CATALOG: ReadonlyArray<{
     badge: 'Obligatorio · Alpaca & Acciones UD',
     required: true,
     summary:
-      'Contrato marco exigido por la SEC/FINRA y nuestro custodio Alpaca Securities LLC para enrutar órdenes en NYSE y NASDAQ.',
+      'Contrato marco exigido por la SEC/FINRA y nuestro custodio Alpaca Securities LLC para enrutar órdenes en las bolsas de EE. UU.',
     clauses: [
       {
         heading: '1. Relación entre Acciones UD y el Custodio (Alpaca)',
-        body: 'Acciones UD actúa como plataforma tecnológica y académica de negociación simulada conectada a la infraestructura de corretaje de Alpaca Securities LLC (miembro de FINRA/SIPC) en los mercados de Estados Unidos (NYSE, NASDAQ y AMEX).',
+        body: 'Acciones UD actúa como plataforma tecnológica y académica de negociación simulada conectada a la infraestructura de corretaje de Alpaca Securities LLC (miembro de FINRA/SIPC) en los mercados de Estados Unidos.',
       },
       {
         heading: '2. Veracidad de Identidad (KYC / CIP)',
@@ -169,12 +169,12 @@ export const KYC_AGREEMENTS_CATALOG_EN: ReadonlyArray<{
     badge: 'Required · Alpaca & Acciones UD',
     required: true,
     summary:
-      'Framework agreement required by the SEC/FINRA and our custodian Alpaca Securities LLC to route orders on NYSE and NASDAQ.',
+      'Framework agreement required by the SEC/FINRA and our custodian Alpaca Securities LLC to route orders on U.S. exchanges.',
     clauses: [
       {
         heading:
           '1. Relationship Between Acciones UD and the Custodian (Alpaca)',
-        body: 'Acciones UD acts as an academic and technological simulated trading platform connected to Alpaca Securities LLC brokerage infrastructure (member FINRA/SIPC) across US markets (NYSE, NASDAQ, and AMEX).',
+        body: 'Acciones UD acts as an academic and technological simulated trading platform connected to Alpaca Securities LLC brokerage infrastructure (member FINRA/SIPC) across US markets.',
       },
       {
         heading: '2. Identity Verification Accuracy (KYC / CIP)',
@@ -303,81 +303,14 @@ export function validateBirthDateAge(
   return null;
 }
 
-function findNonAsciiTextField(
-  payload: Record<string, unknown> | undefined,
-  locale: Locale = 'es',
-): { fieldKey: string; fieldLabel: string; sample: string } | null {
-  if (!payload) return null;
-  const contact =
-    typeof payload.contact === 'object' && payload.contact !== null
-      ? (payload.contact as Record<string, unknown>)
-      : null;
-  const identity =
-    typeof payload.identity === 'object' && payload.identity !== null
-      ? (payload.identity as Record<string, unknown>)
-      : null;
-
-  const streetVal = Array.isArray(contact?.street_address)
-    ? String(contact?.street_address[0] ?? '')
-    : typeof contact?.street_address === 'string'
-      ? contact.street_address
-      : '';
-
-  const candidates: Array<{ key: string; label: string; value: string }> = [
-    {
-      key: 'city',
-      label: tx(locale, 'Ciudad', 'City'),
-      value: String(contact?.city ?? ''),
-    },
-    {
-      key: 'state',
-      label: tx(locale, 'Departamento / Estado', 'State / Province'),
-      value: String(contact?.state ?? ''),
-    },
-    {
-      key: 'street_address',
-      label: tx(locale, 'Dirección de residencia', 'Street address'),
-      value: streetVal,
-    },
-    {
-      key: 'postal_code',
-      label: tx(locale, 'Código postal', 'Postal code'),
-      value: String(contact?.postal_code ?? ''),
-    },
-    {
-      key: 'given_name',
-      label: tx(locale, 'Nombre(s)', 'First name(s)'),
-      value: String(identity?.given_name ?? ''),
-    },
-    {
-      key: 'family_name',
-      label: tx(locale, 'Apellido(s)', 'Last name(s)'),
-      value: String(identity?.family_name ?? ''),
-    },
-  ];
-
-  for (const item of candidates) {
-    if (item.value && /[^\x20-\x7E]/.test(item.value)) {
-      return { fieldKey: item.key, fieldLabel: item.label, sample: item.value };
-    }
-  }
-  return null;
-}
-
 export function formatKycSubmissionError(
   rawMessage: string,
   invalidFields?: readonly string[],
-  submittedPayload?: Record<string, unknown>,
   locale: Locale = 'es',
 ): string {
   const lower = rawMessage.toLowerCase();
   const fieldsText = (invalidFields ?? []).join(', ').toLowerCase();
   const combined = `${lower} ${fieldsText}`;
-  const isAsciiIssue =
-    combined.includes('ascii') ||
-    combined.includes('printable') ||
-    combined.includes('non-control') ||
-    combined.includes('character');
 
   if (
     combined.includes('date_of_birth') ||
@@ -420,70 +353,11 @@ export function formatKycSubmissionError(
     );
   }
 
-  const detectedNonAscii = findNonAsciiTextField(submittedPayload, locale);
-  if (isAsciiIssue || detectedNonAscii) {
-    if (combined.includes('city') || detectedNonAscii?.fieldKey === 'city') {
-      const hint = detectedNonAscii ? ` ("${detectedNonAscii.sample}")` : '';
-      return tx(
-        locale,
-        `El campo Ciudad${hint} contiene tildes o caracteres especiales no admitidos por el custodio (ej. á, é, í, ó, ú, ñ). Escribe o elige una ciudad sin tildes.`,
-        `The City field${hint} contains accents or special characters not accepted by the custodian. Enter or select a city without accents.`,
-      );
-    }
-    if (combined.includes('state') || detectedNonAscii?.fieldKey === 'state') {
-      const hint = detectedNonAscii ? ` ("${detectedNonAscii.sample}")` : '';
-      return tx(
-        locale,
-        `El campo Departamento / Estado${hint} contiene tildes o caracteres especiales no admitidos por el custodio. Usa letras sin tilde.`,
-        `The State / Province field${hint} contains accents or special characters not accepted by the custodian. Use plain ASCII letters.`,
-      );
-    }
-    if (
-      combined.includes('street_address') ||
-      detectedNonAscii?.fieldKey === 'street_address'
-    ) {
-      const hint = detectedNonAscii ? ` ("${detectedNonAscii.sample}")` : '';
-      return tx(
-        locale,
-        `El campo Dirección de residencia${hint} contiene tildes o caracteres especiales no admitidos. Usa solo letras sin tilde, números y espacios.`,
-        `The Street address field${hint} contains accents or special characters not allowed. Use only plain letters, numbers, and spaces.`,
-      );
-    }
-    if (
-      combined.includes('given_name') ||
-      combined.includes('family_name') ||
-      detectedNonAscii?.fieldKey === 'given_name' ||
-      detectedNonAscii?.fieldKey === 'family_name'
-    ) {
-      const hint = detectedNonAscii ? ` ("${detectedNonAscii.sample}")` : '';
-      const fieldName =
-        detectedNonAscii?.fieldLabel ??
-        tx(locale, 'Nombre o Apellido', 'First or Last name');
-      return tx(
-        locale,
-        `El campo ${fieldName}${hint} contiene tildes o ñ no admitidas por el custodio en EE. UU.`,
-        `The ${fieldName} field${hint} contains accents or non-ASCII characters not accepted by the US custodian.`,
-      );
-    }
-    if (detectedNonAscii) {
-      return tx(
-        locale,
-        `El campo ${detectedNonAscii.fieldLabel} ("${detectedNonAscii.sample}") contiene tildes o caracteres especiales no admitidos por el custodio (á, é, í, ó, ú, ñ).`,
-        `The ${detectedNonAscii.fieldLabel} field ("${detectedNonAscii.sample}") contains accents or special characters not accepted by the custodian.`,
-      );
-    }
-    return tx(
-      locale,
-      'Uno de los textos enviados contiene tildes (á, é, í, ó, ú), ñ o caracteres especiales no admitidos por el custodio en EE. UU.',
-      'One of the submitted fields contains accents or special characters not accepted by the US custodian.',
-    );
-  }
-
   if (combined.includes('city')) {
     return tx(
       locale,
-      'El campo Ciudad no fue admitido por el custodio en EE. UU. Verifica el nombre o selecciona otra ciudad sin caracteres especiales.',
-      'The City field was rejected by the US custodian. Verify the name or select a city without special characters.',
+      'El custodio no pudo validar la ciudad. Verifica que corresponda al departamento y al código postal seleccionados.',
+      'The custodian could not validate the city. Check that it matches the selected state or province and postal code.',
     );
   }
   if (combined.includes('state')) {
@@ -496,8 +370,8 @@ export function formatKycSubmissionError(
   if (combined.includes('street_address')) {
     return tx(
       locale,
-      'El campo Dirección de residencia no cumple el formato requerido por el custodio (evita símbolos especiales y usa letras/números estándar).',
-      'The Street address does not meet the custodian format (avoid special symbols and use standard letters/numbers).',
+      'El custodio no pudo validar la dirección. Verifica la vía, el número y, si corresponde, el apartamento.',
+      'The custodian could not validate the address. Check the street, number and apartment, if applicable.',
     );
   }
   if (combined.includes('postal_code')) {
@@ -527,7 +401,7 @@ export function formatKycSubmissionError(
   }
   if (
     combined.includes('customer_agreement') ||
-    combined.includes('agreement')
+    combined.includes('customer agreement')
   ) {
     return tx(
       locale,
@@ -535,21 +409,10 @@ export function formatKycSubmissionError(
       'You must accept the Brokerage Customer Agreement (required) to submit KYC onboarding.',
     );
   }
-  if (
-    rawMessage &&
-    !lower.startsWith('error http') &&
-    !lower.includes('alpaca rejected the submitted data')
-  ) {
-    return tx(
-      locale,
-      `El custodio reportó el siguiente detalle de validación: "${rawMessage}".`,
-      `The custodian reported the following validation detail: "${rawMessage}".`,
-    );
-  }
   return tx(
     locale,
-    'El custodio no pudo validar los datos enviados. Revisa que ninguno de tus datos (ciudad, dirección, nombre o documento) contenga caracteres especiales o formatos inválidos.',
-    'The custodian could not validate the submitted data. Verify that your details (city, address, name, ID) have no special characters or invalid formats.',
+    'El custodio no pudo validar la solicitud. Revisa los datos de identidad, domicilio y perfil financiero.',
+    'The custodian could not validate the application. Review your identity, address and financial profile details.',
   );
 }
 

@@ -147,19 +147,18 @@ beforeEach(() => {
 it('consulta aceptadas por separado, conserva precisión y abre la propuesta concreta', async () => {
   mockApi();
   const { onOpenBrokerTab } = mount();
-  await screen.findByText(/0,000000001 NVDA/);
+  await screen.findByText('0,000000001');
   expect(browserHttp.request).toHaveBeenCalledWith(
     expect.objectContaining({
       path: '/api/v1/broker/proposals',
       query: { status: 'accepted', page_size: '10' },
     }),
   );
-  expect(screen.getByText(/5 AAPL/)).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Abrir propuesta AAPL' }),
+  ).toBeInTheDocument();
   expect(screen.queryByText(/5\.000000000/)).not.toBeInTheDocument();
-  const row = screen
-    .getByText(/0,000000001 NVDA/)
-    .closest<HTMLElement>('div[class*="itemCard"]')!;
-  fireEvent.click(within(row).getByRole('button', { name: 'Abrir' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Abrir propuesta NVDA' }));
   expect(onOpenBrokerTab).toHaveBeenCalledWith('proposals', {
     proposalId: 'old-accepted',
   });
@@ -187,7 +186,7 @@ it('no presenta una bandeja parcial como total mientras una fuente sigue cargand
   const waiting = deferred();
   mockApi({ reviews: waiting.promise });
   mount();
-  await screen.findByText(/0,000000001 NVDA/);
+  await screen.findByText('0,000000001');
   expect(
     within(metric('Bandeja Operativa')).getByText('…'),
   ).toBeInTheDocument();
@@ -240,7 +239,9 @@ it('mantiene las propuestas recientes cuando falla aceptadas y permite reintenta
   const message = await screen.findByText(
     'No se pudieron consultar las propuestas aceptadas.',
   );
-  expect(screen.getByText(/5 AAPL/)).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Abrir propuesta AAPL' }),
+  ).toBeInTheDocument();
   expect(
     within(metric('Bandeja Operativa')).getByText('—'),
   ).toBeInTheDocument();
@@ -253,7 +254,7 @@ it('mantiene las propuestas recientes cuando falla aceptadas y permite reintenta
       },
     ),
   );
-  await screen.findByText(/0,000000001 NVDA/);
+  await screen.findByText('0,000000001');
   expect(
     screen.queryByText('No se pudieron consultar las propuestas aceptadas.'),
   ).not.toBeInTheDocument();
@@ -263,7 +264,7 @@ it('no descarta aceptadas antiguas cuando falla la lista reciente', async () => 
   mockApi({ recent: new Error('offline') });
   mount();
   await screen.findByText('No se pudieron consultar las propuestas recientes.');
-  expect(screen.getByText(/0,000000001 NVDA/)).toBeInTheDocument();
+  expect(screen.getByText('0,000000001')).toBeInTheDocument();
   expect(
     screen.queryByText(/Todavía no has emitido propuestas/),
   ).not.toBeInTheDocument();
@@ -273,7 +274,7 @@ it('traduce el proceso y las acciones profesionales al inglés', async () => {
   language.locale = 'en';
   mockApi();
   const { onOpenBrokerTab } = mount();
-  await screen.findByText(/0\.000000001 NVDA/);
+  await screen.findByText('0.000000001');
   expect(
     screen.getByRole('heading', { name: 'From proposal to execution' }),
   ).toBeInTheDocument();
@@ -287,7 +288,7 @@ it('actualiza en segundo plano sin reemplazar la información por una carga', as
   const fixtures: Fixtures = {};
   mockApi(fixtures);
   const { queryClient } = mount();
-  await screen.findByText(/0,000000001 NVDA/);
+  await screen.findByText('0,000000001');
   const waiting = deferred();
   fixtures.reviews = waiting.promise;
   const refetch = queryClient.refetchQueries({

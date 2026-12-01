@@ -64,13 +64,13 @@ const steps: {
     title: 'Opera donde y cuando quieras',
     titleEn: 'Trade anywhere, anytime',
     description:
-      'Plataforma 100% responsiva para ejecutar órdenes en NYSE, NASDAQ y NYSE Arca desde cualquier dispositivo.',
+      'Plataforma 100% responsiva para ejecutar órdenes en las bolsas de EE. UU. desde cualquier dispositivo.',
     descriptionEn:
-      'Fully responsive platform to place orders across NYSE, NASDAQ, and NYSE Arca from any device.',
-    label: 'US Exchanges',
-    labelEn: 'US Exchanges',
-    value: 'NYSE · NASDAQ',
-    valueEn: 'NYSE · NASDAQ',
+      'Fully responsive platform to place orders across U.S. exchanges from any device.',
+    label: 'Mercados bursátiles',
+    labelEn: 'Stock markets',
+    value: 'Bolsas de EE. UU.',
+    valueEn: 'U.S. Exchanges',
   },
 ];
 

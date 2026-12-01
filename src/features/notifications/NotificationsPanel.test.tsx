@@ -85,12 +85,12 @@ it('pagina diez avisos, filtra y muestra el detalle sin estados de lectura inven
   });
   expect(screen.getByRole('alert')).toHaveTextContent('La fecha inicial');
 });
-it('usa el título, cuerpo y severidad renderizados por el backend', async () => {
+it('localiza una ejecución con los datos del servidor y conserva su severidad', async () => {
   vi.mocked(fetchNotices).mockResolvedValue([
     {
       id: 'rendered-1',
       event_type: 'order_executions',
-      payload: { instrument: 'AAPL' },
+      payload: { instrument: 'AAPL', qty: '10', price: '200.15', side: 'buy' },
       created_at: '2026-11-30T15:15:00Z',
       title: 'Orden ejecutada: compra de AAPL',
       body: 'Se ejecutaron 10 AAPL a 200.15 USD.',
@@ -100,11 +100,9 @@ it('usa el título, cuerpo y severidad renderizados por el backend', async () =>
   ]);
   show();
   expect(
-    await screen.findByText('Orden ejecutada: compra de AAPL'),
+    await screen.findByRole('heading', { name: 'Orden ejecutada' }),
   ).toBeInTheDocument();
-  expect(
-    screen.getByText('Se ejecutaron 10 AAPL a 200.15 USD.'),
-  ).toBeInTheDocument();
+  expect(screen.getByText('$200.15 USD')).toBeInTheDocument();
   expect(
     screen.getByRole('link', { name: 'Abrir Acciones UD' }),
   ).toHaveAttribute('href', 'https://front-acccionesud.onrender.com/dashboard');
@@ -317,7 +315,7 @@ it('ofrece preferencias administrativas del contrato sin ocultar avisos recibido
     screen.getByText('Novedades de tu cuenta y de la plataforma.'),
   ).toBeVisible();
   expect(
-    await screen.findByRole('heading', { name: 'Aviso recibido de tu cuenta' }),
+    await screen.findByRole('heading', { name: 'Alerta de precio activada' }),
   ).toBeVisible();
   expect(fetchNotices).toHaveBeenCalledWith(expect.any(AbortSignal));
   fireEvent.click(screen.getByRole('button', { name: 'Preferencias' }));

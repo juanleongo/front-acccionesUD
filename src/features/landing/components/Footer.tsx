@@ -187,13 +187,6 @@ export function Footer() {
                   </span>
                 </li>
               </ul>
-              <UpcomingButton
-                className={styles.terms}
-                feature={tx('Condiciones de uso', 'Terms of use')}
-              >
-                {tx('Condiciones de uso', 'Terms of use')}
-                <Icon name="arrow" size={14} />
-              </UpcomingButton>
             </section>
           </div>
         </div>

@@ -159,6 +159,7 @@ for (const broker of [false, true]) {
             country: 'COL',
             state: 'Antioquia',
             city: 'Medellín',
+            street_address: ['Carrera José María 10'],
           },
           agreements: {
             customer_agreement: true,
@@ -268,7 +269,7 @@ for (const broker of [false, true]) {
         for (const [key, value] of Object.entries({
           date_of_birth: '1990-01-01',
           tax_id: '2518370496',
-          street_address: 'Calle 10',
+          street_address: 'Carrera José María 10',
           postal_code: '110111',
         }))
           await page.locator('[name="' + key + '"]').fill(value);
@@ -299,6 +300,23 @@ for (const broker of [false, true]) {
           'immediate_family_exposed',
         ])
           await page.locator('[name="' + key + '"]').selectOption('no');
+        await page
+          .getByRole('button', { name: 'Leer acuerdo', exact: true })
+          .nth(1)
+          .click();
+        const agreement = page.getByRole('dialog', {
+          name: 'Acuerdo de Custodia y Liquidación de Cuenta',
+        });
+        await expect(agreement).toBeVisible();
+        await agreement
+          .getByRole('button', { name: 'Cerrar acuerdo', exact: true })
+          .click();
+        await expect(
+          page.getByLabel('Acepto el acuerdo de cuenta'),
+        ).not.toBeChecked();
+        await expect(
+          page.getByLabel('Acepto el acuerdo de margen'),
+        ).not.toBeChecked();
         await page.getByLabel('Acepto el acuerdo de cliente').check();
       }
       const submit = page.getByRole('button', {
@@ -339,6 +357,13 @@ for (const broker of [false, true]) {
         await expect(
           page.getByText(/La solicitud KYC fue rechazada/),
         ).toBeVisible();
+        await expect(
+          page.getByText(/La solicitud KYC fue rechazada/),
+        ).toContainText('El custodio no pudo validar la solicitud.');
+        await expect(
+          page.getByText(/La solicitud KYC fue rechazada/),
+        ).not.toContainText(/tilde/i);
+        await expect(page.locator('[name="city"]')).toHaveValue('Medellín');
         await expect(page.locator('[name="tax_id"]')).toHaveValue('2518370496');
         await next.click();
         await next.click();

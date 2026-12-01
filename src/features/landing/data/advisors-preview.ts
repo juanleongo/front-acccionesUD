@@ -10,13 +10,13 @@ export const advisorsPreview = [
     proposals: '(184 propuestas)',
     proposalsEn: '(184 proposals)',
     description:
-      'Especialista en Renta Variable de Estados Unidos (NYSE/NASDAQ) y Big Tech. 10 años en mesas de dinero institucionales con ejecución en tiempo real.',
+      'Especialista en Renta Variable de Estados Unidos y Big Tech. 10 años en mesas de dinero institucionales con ejecución en tiempo real.',
     descriptionEn:
-      'Specialist in U.S. Equities (NYSE/NASDAQ) and Big Tech with 10 years on institutional trading desks.',
+      'Specialist in U.S. Equities and Big Tech with 10 years on institutional trading desks.',
     portfolio: '$1.2M USD',
     success: '94.2%',
-    specialty: 'NYSE · NASDAQ Tech',
-    specialtyEn: 'NYSE · NASDAQ Tech',
+    specialty: 'Tecnología en bolsas de EE. UU.',
+    specialtyEn: 'Technology on U.S. exchanges',
     photo: '/advisors/advisor-1.jpg',
   },
   {

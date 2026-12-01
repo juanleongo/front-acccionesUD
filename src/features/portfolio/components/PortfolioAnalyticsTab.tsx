@@ -61,10 +61,7 @@ export function PortfolioStatisticsTab({
 
         <div>
           <h4 className={styles.panelTitle}>
-            {tx(
-              'Distribución por Bolsa (NYSE / NASDAQ)',
-              'Exchange Allocation (NYSE / NASDAQ)',
-            )}
+            {tx('Distribución por Bolsa', 'Exchange Allocation')}
           </h4>
           <AllocationBars
             spaced

@@ -264,16 +264,16 @@ export function PortfolioDashboard({
           </h2>
           <p className={styles.headerSubtitle}>
             {tx(
-              'Consulta la valoración de tus posiciones en NYSE y NASDAQ, la distribución por sector y tu perfil de riesgo en dólares (USD).',
-              'Review your NYSE and NASDAQ holdings valuation, sector allocation, and risk profile in USD.',
+              'Consulta la valoración de tus posiciones en las bolsas de EE. UU., la distribución por sector y tu perfil de riesgo en dólares (USD).',
+              'Review your U.S. exchange holdings valuation, sector allocation, and risk profile in USD.',
             )}
           </p>
         </div>
         <div className={styles.headerBadges}>
           <span className={`${styles.sourceBadge} ${styles.sourceBadgeLive}`}>
             {tx(
-              'Valoración en USD · NYSE & NASDAQ',
-              'USD Valuation · NYSE & NASDAQ',
+              'Valoración en USD · Bolsas de EE. UU.',
+              'USD Valuation · U.S. Exchanges',
             )}
           </span>
           <span className={styles.sourceBadge}>

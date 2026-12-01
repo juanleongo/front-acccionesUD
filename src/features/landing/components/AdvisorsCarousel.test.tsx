@@ -10,7 +10,7 @@ afterEach(() => {
   setAppLocale('es');
 });
 
-it('mantiene los perfiles únicos y detiene el movimiento automático al retirar los controles', () => {
+it('mantiene perfiles únicos y permite pausar la rotación sin flechas adicionales', () => {
   setAppLocale('es');
   const frame = vi.fn(() => 1);
   vi.stubGlobal('requestAnimationFrame', frame);
@@ -21,9 +21,13 @@ it('mantiene los perfiles únicos y detiene el movimiento automático al retirar
   );
   expect(
     screen.queryByRole('button', {
-      name: /Pausar carrusel|Reanudar carrusel|Comisionista anterior|Comisionista siguiente/,
+      name: /Comisionista anterior|Comisionista siguiente/,
     }),
   ).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Pausar carrusel' }));
+  expect(
+    screen.getByRole('button', { name: 'Reanudar carrusel' }),
+  ).toBeVisible();
   expect(
     screen.queryByText(/Perfiles, licencias y resultados de demostración/),
   ).not.toBeInTheDocument();

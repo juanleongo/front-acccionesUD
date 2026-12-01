@@ -150,6 +150,9 @@ test('signed-in visitors reach the real Premium workspace without starting check
   page,
 }) => {
   const fixture = await installPremiumFixtures(page, true);
+  await page.route('**/api/v1/notifications?**', (route) =>
+    route.fulfill({ json: [] }),
+  );
   await page.route('https://www.tradingview-widget.com/**', (route) =>
     route.abort(),
   );

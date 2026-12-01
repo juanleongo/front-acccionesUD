@@ -1,6 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
+import { AssetLogo } from '@/components/market/AssetLogo';
 import { Icon } from '@/components/ui/Icon';
 import { formatMarketDateTime, formatUsd } from '@/lib/formatters';
 import { formatShareQuantity } from '@/lib/share-quantity';
@@ -21,6 +28,10 @@ export function InvestorProposalsTab({
   proposals,
   selectedProposal,
   messages,
+  messagesLoading,
+  messagesError,
+  onRetryMessages,
+  messagePager,
   onSelectProposal,
   onDecision,
   onSendMessage,
@@ -37,7 +48,11 @@ export function InvestorProposalsTab({
     comment: string,
     totp: string,
   ) => Promise<boolean>;
-  onSendMessage: (body: string) => Promise<boolean>;
+  onSendMessage: (body: string) => Promise<void>;
+  messagesLoading: boolean;
+  messagesError: boolean;
+  onRetryMessages: () => void;
+  messagePager: ReactNode;
   onNavigateToOrder?: ((symbol: string) => void) | undefined;
 }) {
   const { locale, tx } = useLocale();
@@ -46,6 +61,10 @@ export function InvestorProposalsTab({
   const [decisionError, setDecisionError] = useState('');
   const [chatInput, setChatInput] = useState('');
   const [chatError, setChatError] = useState('');
+  const [chatStatus, setChatStatus] = useState<'idle' | 'sending' | 'sent'>(
+    'idle',
+  );
+  const sendLock = useRef(false);
   const messagesListRef = useRef<HTMLDivElement>(null);
   const lastMessageId = messages.at(-1)?.id ?? '';
 
@@ -78,18 +97,26 @@ export function InvestorProposalsTab({
   async function handleChatSubmit(event: FormEvent) {
     event.preventDefault();
     const cleaned = chatInput.trim();
-    if (!cleaned) {
+    if (!cleaned || sendLock.current) return;
+
+    sendLock.current = true;
+    setChatError('');
+    setChatStatus('sending');
+    try {
+      await onSendMessage(cleaned);
+      setChatInput('');
+      setChatStatus('sent');
+    } catch {
+      setChatStatus('idle');
       setChatError(
         tx(
-          'Escribe un mensaje antes de enviarlo a tu comisionista.',
-          'Write a message before sending it to your broker.',
+          'No se pudo enviar el mensaje. Usa Enviar para reintentar.',
+          'Could not send the message. Use Send to retry.',
         ),
       );
-      return;
+    } finally {
+      sendLock.current = false;
     }
-    setChatError('');
-    if (!(await onSendMessage(cleaned))) return;
-    setChatInput('');
   }
 
   return (
@@ -131,14 +158,14 @@ export function InvestorProposalsTab({
                   'Create a proposal for a linked client. It will appear here to track client acceptance and your decisions.',
                 )
               : tx(
-                  'Cuando tu comisionista estructure una recomendación en NYSE o NASDAQ aparecerá aquí para tu revisión y firma 2FA.',
-                  'When your broker creates a recommendation for NYSE or NASDAQ, it will appear here for review and 2FA signature.',
+                  'Cuando tu comisionista estructure una recomendación en las bolsas de EE. UU. aparecerá aquí para tu revisión y firma 2FA.',
+                  'When your broker creates a recommendation for U.S. exchanges, it will appear here for review and 2FA signature.',
                 )}
           </p>
         </div>
       ) : (
         <div className={styles.proposalsLayout}>
-          <div
+          <ul
             className={styles.proposalsList}
             role="list"
             aria-label={tx('Lista de propuestas', 'Proposals list')}
@@ -146,92 +173,100 @@ export function InvestorProposalsTab({
             {proposals.map((prop) => {
               const isSelected = selectedProposal?.id === prop.id;
               return (
-                <button
-                  key={prop.id}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => {
-                    onSelectProposal(prop.id);
-                    setTotpInput('');
-                    setDecisionComment('');
-                    setChatInput('');
-                    setDecisionError('');
-                    setChatError('');
-                  }}
-                  className={`${styles.proposalCard} ${
-                    isSelected ? styles.proposalCardActive : ''
-                  }`}
-                >
-                  <div className={styles.proposalTopRow}>
-                    <div className={styles.proposalTitleGroup}>
-                      <span
-                        className={
-                          prop.side === 'buy' ? styles.sideBuy : styles.sideSell
-                        }
-                      >
-                        {prop.side === 'buy'
-                          ? tx('Compra', 'Buy')
-                          : tx('Venta', 'Sell')}
+                <li key={prop.id}>
+                  <button
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => onSelectProposal(prop.id)}
+                    className={`${styles.proposalCard} ${
+                      isSelected ? styles.proposalCardActive : ''
+                    }`}
+                  >
+                    <span className={styles.proposalTopRow}>
+                      <span className={styles.proposalTitleGroup}>
+                        <AssetLogo symbol={prop.symbol} size="sm" />
+                        <strong className={styles.proposalSymbol}>
+                          {prop.symbol}
+                        </strong>
+                        <span
+                          className={
+                            prop.side === 'buy'
+                              ? styles.sideBuy
+                              : styles.sideSell
+                          }
+                        >
+                          {prop.side === 'buy'
+                            ? tx('Compra', 'Buy')
+                            : tx('Venta', 'Sell')}
+                        </span>
+                        <span className={styles.certChip}>
+                          {prop.type === 'limit'
+                            ? tx('Límite', 'Limit')
+                            : tx('Mercado', 'Market')}
+                        </span>
                       </span>
-                      <strong className={styles.proposalSymbol}>
-                        {formatShareQuantity(prop.qty, locale)} {prop.symbol}
-                      </strong>
-                      <span className={styles.certChip}>
-                        {prop.type === 'limit'
-                          ? tx('Límite', 'Limit')
-                          : tx('Mercado', 'Market')}
+                      <span className={statusBadgeClass(prop.status)}>
+                        {formatProposalStatus(prop.status, locale)} · v
+                        {prop.current_version}
                       </span>
-                    </div>
-                    <span className={statusBadgeClass(prop.status)}>
-                      {formatProposalStatus(prop.status, locale)} · v
-                      {prop.current_version}
                     </span>
-                  </div>
 
-                  <div className={styles.proposalMetaRow}>
-                    <span>
-                      {tx('Asesor:', 'Advisor:')} {prop.broker.name}
+                    <span className={styles.controlHint}>
+                      {brokerMode
+                        ? tx('Cliente', 'Client')
+                        : tx('Comisionista', 'Broker')}{' '}
+                      · {brokerMode ? prop.investor.name : prop.broker.name}
                     </span>
-                    <strong>
-                      {formatUsd(prop.estimated_cost, { withCode: true })}
-                    </strong>
-                  </div>
-
-                  {prop.limit_price && (
-                    <div className={styles.controlHint}>
-                      {tx('Precio límite objetivo:', 'Target limit price:')}{' '}
-                      <strong>
-                        {formatUsd(prop.limit_price, { withCode: true })}
-                      </strong>
-                    </div>
-                  )}
-                </button>
+                    <span className={styles.proposalMetaRow}>
+                      <span>
+                        {tx('Cantidad de acciones', 'Share quantity')}
+                        <strong>{formatShareQuantity(prop.qty, locale)}</strong>
+                      </span>
+                      <span>
+                        {tx('Monto estimado', 'Estimated amount')}
+                        <strong>
+                          {formatUsd(prop.estimated_cost, { withCode: true })}
+                        </strong>
+                      </span>
+                    </span>
+                  </button>
+                </li>
               );
             })}
-          </div>
+          </ul>
 
           {selectedProposal && (
             <div className={styles.chatBox}>
               <div className={styles.proposalWorkspaceHeader}>
                 <div className={styles.brokerHeader}>
                   <BrokerAvatar
-                    brokerId={selectedProposal.broker.id}
-                    name={selectedProposal.broker.name}
+                    brokerId={
+                      brokerMode
+                        ? selectedProposal.investor.id
+                        : selectedProposal.broker.id
+                    }
+                    name={
+                      brokerMode
+                        ? selectedProposal.investor.name
+                        : selectedProposal.broker.name
+                    }
                     size={46}
-                    verified
+                    verified={!brokerMode}
                   />
                   <div className={styles.brokerIdentity}>
                     <div className={styles.controlTitle}>
                       {selectedProposal.side === 'buy'
-                        ? tx('Compra de', 'Buy')
-                        : tx('Venta de', 'Sell')}{' '}
-                      {formatShareQuantity(selectedProposal.qty, locale)}{' '}
-                      {selectedProposal.symbol} ({tx('Versión', 'Version')}{' '}
-                      {selectedProposal.current_version})
+                        ? tx('Propuesta de compra', 'Buy proposal')
+                        : tx('Propuesta de venta', 'Sell proposal')}{' '}
+                      · {selectedProposal.symbol}
                     </div>
                     <div className={styles.controlHint}>
-                      {tx('Estructurada por', 'Structured by')}{' '}
-                      {selectedProposal.broker.name}
+                      {brokerMode
+                        ? selectedProposal.investor.name
+                        : selectedProposal.broker.name}
+                      {' · '}
+                      {tx('Versión', 'Version')}{' '}
+                      {selectedProposal.current_version}
                     </div>
                   </div>
                 </div>
@@ -258,42 +293,46 @@ export function InvestorProposalsTab({
                 </div>
               </div>
 
-              <div className={styles.proposalMetaGrid}>
+              <dl className={styles.proposalMetaGrid}>
                 <div className={styles.statTile}>
-                  <span>{tx('Modalidad', 'Order Type')}</span>
-                  <strong>
+                  <dt>{tx('Cantidad de acciones', 'Share quantity')}</dt>
+                  <dd>{formatShareQuantity(selectedProposal.qty, locale)}</dd>
+                </div>
+                <div className={styles.statTile}>
+                  <dt>{tx('Modalidad', 'Order Type')}</dt>
+                  <dd>
                     {selectedProposal.type === 'limit'
                       ? tx('Orden Límite', 'Limit Order')
                       : tx('Orden de Mercado', 'Market Order')}
-                  </strong>
+                  </dd>
                 </div>
                 <div className={styles.statTile}>
-                  <span>{tx('Precio límite', 'Limit Price')}</span>
-                  <strong>
+                  <dt>{tx('Precio límite', 'Limit Price')}</dt>
+                  <dd>
                     {selectedProposal.limit_price
                       ? formatUsd(selectedProposal.limit_price, {
                           withCode: true,
                         })
                       : tx('A precio de mercado', 'Market price')}
-                  </strong>
+                  </dd>
                 </div>
                 <div className={styles.statTile}>
-                  <span>{tx('Monto estimado', 'Estimated Amount')}</span>
-                  <strong>
+                  <dt>{tx('Monto estimado', 'Estimated Amount')}</dt>
+                  <dd>
                     {formatUsd(selectedProposal.estimated_cost, {
                       withCode: true,
                     })}
-                  </strong>
+                  </dd>
                 </div>
                 <div className={styles.statTile}>
-                  <span>{tx('Vigencia hasta', 'Expires')}</span>
-                  <strong>
+                  <dt>{tx('Vigencia hasta', 'Expires')}</dt>
+                  <dd>
                     {formatMarketDateTime(selectedProposal.expires_at, locale, {
                       includeTime: false,
                     })}
-                  </strong>
+                  </dd>
                 </div>
-              </div>
+              </dl>
 
               {!brokerMode && selectedProposal.status === 'sent' && (
                 <div className={styles.decisionPanel}>
@@ -347,8 +386,8 @@ export function InvestorProposalsTab({
                         type="text"
                         className={styles.inputField}
                         placeholder={tx(
-                          'Autorizo ejecución en NASDAQ...',
-                          'I authorize execution on NASDAQ...',
+                          'Escribe un comentario opcional…',
+                          'Write an optional comment…',
                         )}
                         value={decisionComment}
                         onChange={(e) => setDecisionComment(e.target.value)}
@@ -403,8 +442,20 @@ export function InvestorProposalsTab({
                     {tx('En vivo', 'Live')}
                   </span>
                 </div>
-                <div ref={messagesListRef} className={styles.messagesList}>
-                  {messages.length === 0 ? (
+                <div
+                  ref={messagesListRef}
+                  className={styles.messagesList}
+                  role="log"
+                  aria-label={tx(
+                    'Mensajes de la propuesta',
+                    'Proposal messages',
+                  )}
+                >
+                  {messagesLoading ? (
+                    <p className={styles.controlHint} role="status">
+                      {tx('Cargando conversación…', 'Loading conversation…')}
+                    </p>
+                  ) : messages.length === 0 && !messagesError ? (
                     <div className={styles.emptyNoticeCompact}>
                       {brokerMode
                         ? tx(
@@ -420,22 +471,23 @@ export function InvestorProposalsTab({
                     messages.map((m) => {
                       const isBroker =
                         m.author_id === selectedProposal.broker.id;
+                      const isMine = brokerMode === isBroker;
                       return (
                         <div
                           key={m.id}
                           className={
-                            isBroker
+                            !isMine
                               ? styles.messageBubble
                               : `${styles.messageBubble} ${styles.messageBubbleMine}`
                           }
                         >
                           <div className={styles.messageMeta}>
                             <span>
-                              {isBroker
-                                ? `${tx('Asesor', 'Advisor')} · ${selectedProposal.broker.name}`
-                                : brokerMode
-                                  ? selectedProposal.investor.name
-                                  : tx('Tú (Inversionista)', 'You (Investor)')}
+                              {isMine
+                                ? tx('Tú', 'You')
+                                : isBroker
+                                  ? selectedProposal.broker.name
+                                  : selectedProposal.investor.name}
                             </span>
                             <span>
                               {formatMarketDateTime(m.created_at, locale)}
@@ -446,7 +498,25 @@ export function InvestorProposalsTab({
                       );
                     })
                   )}
+                  {messagesError && (
+                    <div className={styles.chatReadError}>
+                      <span role="alert">
+                        {tx(
+                          'No se pudo actualizar la conversación.',
+                          'Could not refresh the conversation.',
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        className={styles.secondaryBtn}
+                        onClick={onRetryMessages}
+                      >
+                        {tx('Reintentar', 'Retry')}
+                      </button>
+                    </div>
+                  )}
                 </div>
+                {messagePager}
 
                 <form
                   onSubmit={handleChatSubmit}
@@ -466,7 +536,7 @@ export function InvestorProposalsTab({
                             'Write a message to your broker',
                           )
                     }
-                    aria-invalid={Boolean(chatError)}
+                    readOnly={chatStatus === 'sending'}
                     maxLength={1000}
                     className={styles.chatInput}
                     placeholder={
@@ -484,12 +554,27 @@ export function InvestorProposalsTab({
                     onChange={(e) => {
                       setChatInput(e.target.value);
                       setChatError('');
+                      setChatStatus('idle');
                     }}
                   />
-                  <button type="submit" className={styles.primaryBtn}>
-                    {tx('Enviar Mensaje', 'Send Message')}
+                  <button
+                    type="submit"
+                    className={styles.primaryBtn}
+                    disabled={!chatInput.trim() || chatStatus === 'sending'}
+                  >
+                    {chatStatus === 'sending'
+                      ? tx('Enviando…', 'Sending…')
+                      : tx('Enviar', 'Send')}
+                    <Icon name="arrow" size={16} />
                   </button>
                 </form>
+                <div className={styles.chatFeedback} role="status">
+                  {chatStatus === 'sending'
+                    ? tx('Enviando mensaje…', 'Sending message…')
+                    : chatStatus === 'sent'
+                      ? tx('Mensaje enviado.', 'Message sent.')
+                      : null}
+                </div>
                 {chatError && (
                   <p role="alert" className={styles.formError}>
                     {chatError}

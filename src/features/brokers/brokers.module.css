@@ -877,6 +877,9 @@
 }
 
 .proposalsList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -959,19 +962,22 @@
 }
 
 .proposalMetaRow {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.4rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--color-divider);
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
 .proposalMetaRow strong {
+  display: block;
+  margin-top: 0.15rem;
   font-size: var(--font-size-sm);
   color: var(--color-text);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .chatBox {
@@ -1005,6 +1011,7 @@
 
 .proposalMetaGrid {
   display: grid;
+  margin: 0;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   gap: 0.7rem;
 }
@@ -1021,13 +1028,15 @@
   min-width: 0;
 }
 
-.statTile span {
+.statTile span,
+.statTile dt {
   font-size: var(--font-size-xs);
   font-weight: 600;
   color: var(--color-text-subtle);
 }
 
-.statTile strong {
+.statTile strong,
+.statTile dd {
   font-size: var(--font-size-md);
   font-weight: 800;
   color: var(--color-text);
@@ -1036,6 +1045,12 @@
 }
 
 /* Barra de decisión 2FA */
+.statTile dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
 .decisionPanel {
   background: var(--color-card-accent-gradient);
   border: 1px solid var(--color-primary-border);
@@ -1076,6 +1091,10 @@
 
 /* Hilo de conversación */
 .chatThreadSection {
+  padding: clamp(0.7rem, 2vw, 1rem);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
   display: flex;
   flex-direction: column;
   gap: 0.8rem;
@@ -1096,6 +1115,7 @@
 }
 
 .messageBubble {
+  align-self: flex-start;
   background: var(--color-surface-elevated);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -1103,12 +1123,15 @@
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
-  max-width: min(90%, 34rem);
+  border-start-start-radius: var(--radius-sm);
+  max-width: min(92%, 34rem);
   box-shadow: var(--shadow-sm);
 }
 
 .messageBubbleMine {
   align-self: flex-end;
+  border-start-start-radius: var(--radius-lg);
+  border-start-end-radius: var(--radius-sm);
   background: var(--color-primary-soft);
   border-color: var(--color-primary-border);
 }
@@ -1124,6 +1147,7 @@
 }
 
 .messageText {
+  white-space: pre-wrap;
   font-size: var(--font-size-sm);
   line-height: 1.5;
   color: var(--color-text);
@@ -1135,6 +1159,38 @@
   flex-wrap: wrap;
   align-items: stretch;
   gap: 0.6rem;
+}
+
+.chatComposerForm button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.chatFeedback,
+.chatReadError {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+}
+
+.chatFeedback:empty {
+  margin-top: -0.8rem;
+}
+
+.chatReadError {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--color-error);
+}
+
+@media (max-width: 36rem) {
+  .chatComposerForm button {
+    justify-content: center;
+    width: 100%;
+  }
 }
 
 .chatInput {

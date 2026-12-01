@@ -128,10 +128,8 @@ export function Hero() {
               <Icon name="globe" size={21} />
             </span>
             <div>
-              <strong>NYSE · NASDAQ</strong>
-              <small>
-                NYSE Arca · {tx('Acciones en USD', 'Stocks in USD')}
-              </small>
+              <strong>{tx('Bolsas de EE. UU.', 'U.S. Exchanges')}</strong>
+              <small>{tx('Acciones en USD', 'Stocks in USD')}</small>
             </div>
           </div>
         </div>
@@ -144,8 +142,8 @@ export function Hero() {
             )}
           </p>
           <h1 id="hero-title" className={styles.heroTitle}>
-            {tx('De mirar la bolsa', 'From watching stocks')}{' '}
-            <span>{tx('a operar en ella.', 'to trading them.')}</span>
+            {tx('El mercado en vivo,', 'Live markets,')}{' '}
+            <span>{tx('a un clic de distancia.', 'one click away.')}</span>
           </h1>
           <ul className={styles.trustList}>
             <li>

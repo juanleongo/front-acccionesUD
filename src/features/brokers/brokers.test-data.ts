@@ -13,7 +13,7 @@ export const INITIAL_BROKERS_DIRECTORY: BrokerDirectoryItem[] = [
     id: 'a0112233-4455-6677-8899-aabbccddeeff',
     name: 'Carlos Andrés Rodríguez MSc.',
     firm_name: 'Andes Capital & Wall Street Advisory',
-    specialty: 'Tecnología, Semiconductores & S&P 500 (NASDAQ / NYSE)',
+    specialty: 'Tecnología, Semiconductores & S&P 500',
     years_experience: 11,
     certifications: ['FINRA Series 7', 'CFA Level III', 'AMV Renta Variable'],
     description:

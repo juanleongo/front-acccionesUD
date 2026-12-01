@@ -14,7 +14,8 @@ import { formatShareQuantity } from '@/lib/share-quantity';
 import { fetchNotices, type Notice } from './notifications-api';
 import { eventLabels, valueLabels } from './notification-labels';
 import { NotificationPreferences } from './NotificationPreferences';
-import { NoticeDetails } from './NoticeDetails';
+import { NoticeDetails, hasNoticeDetails } from './NoticeDetails';
+import { describeNotice } from './notice-presentation';
 import type { NotificationAudience } from './notification-audience';
 import styles from './notifications.module.css';
 
@@ -99,13 +100,13 @@ function ProposalNoticeDetail({
   if (!active) return null;
   const sideText = valueLabels[active.side]
     ? tx(...valueLabels[active.side]!)
-    : active.side;
+    : tx('No informada', 'Not provided');
   const typeText = valueLabels[active.type]
     ? tx(...valueLabels[active.type]!)
-    : active.type;
+    : tx('No informada', 'Not provided');
   const statusText = valueLabels[data.status]
     ? tx(...valueLabels[data.status]!)
-    : data.status;
+    : tx('No informado', 'Not provided');
 
   return (
     <div className={styles.proposalPreview}>
@@ -141,23 +142,54 @@ function ProposalNoticeDetail({
 
 function NoticeCard({
   item,
-  categoryTitle,
   isBroker,
   onOpenNotice,
 }: {
   item: Notice;
-  categoryTitle: string;
   isBroker: boolean;
   onOpenNotice?: (notice: Notice) => void;
 }) {
   const { locale, tx } = useLocale();
   const [detailOpen, setDetailOpen] = useState(false);
-  const body = item.body ?? item.payload.message ?? item.payload.body;
-  const noticeTitle = item.title?.trim()
-    ? item.title
-    : typeof item.payload.title === 'string' && item.payload.title.trim()
-      ? item.payload.title
-      : categoryTitle;
+  const { category, heading, body, icon, subject } = describeNotice(
+    item,
+    locale,
+  );
+  const highlights =
+    item.event_type === 'market_open'
+      ? ['observed_at', 'next_open']
+      : item.event_type === 'market_close'
+        ? ['observed_at', 'next_open', 'next_close']
+        : item.event_type === 'market_schedule_changes'
+          ? ['effective_from']
+          : item.event_type === 'daily_summary'
+            ? ['period', 'executions_count']
+            : item.event_type === 'price_changes'
+              ? ['comparator', 'threshold', 'observed_price']
+              : ['order_executions', 'execution_confirmations'].includes(
+                    item.event_type,
+                  )
+                ? ['side', 'qty', 'price', 'reference_commission']
+                : item.event_type === 'balance_changes'
+                  ? ['amount']
+                  : ['scheduled_for'];
+  const overview = Object.fromEntries(
+    highlights
+      .filter((key) => item.payload[key] != null)
+      .map((key) => [key, item.payload[key]]),
+  );
+  const detail = Object.fromEntries(
+    Object.entries(item.payload).filter(
+      ([key]) => !['event', ...highlights].includes(key),
+    ),
+  );
+  if (typeof item.payload.currency === 'string' && Object.keys(overview).length)
+    overview.currency = item.payload.currency;
+  const previewProposal = UUID_PATTERN.test(
+    typeof item.payload.proposal_id === 'string'
+      ? item.payload.proposal_id
+      : '',
+  );
   const proposalId =
     typeof item.payload.proposal_id === 'string'
       ? item.payload.proposal_id
@@ -174,7 +206,8 @@ function NoticeCard({
         ? tx('Ver vínculo →', 'View link →')
         : item.event_type === 'daily_summary'
           ? tx('Ver reportes →', 'Open reports →')
-          : item.event_type === 'order_executions' ||
+          : item.event_type === 'execution_confirmations' ||
+              item.event_type === 'order_executions' ||
               item.event_type === 'order_updates'
             ? tx('Ver órdenes →', 'View orders →')
             : item.event_type === 'balance_changes'
@@ -188,6 +221,8 @@ function NoticeCard({
     Boolean(onOpenNotice) &&
     (Boolean(item.action_url) ||
       hasProposal ||
+      item.event_type.startsWith('market_') ||
+      item.event_type === 'execution_confirmations' ||
       item.event_type === 'approval_requests' ||
       item.event_type === 'broker_link_updates' ||
       item.event_type === 'order_executions' ||
@@ -199,9 +234,14 @@ function NoticeCard({
   return (
     <article className={styles.notice} data-severity={item.severity ?? 'info'}>
       <div className={styles.toolbar}>
-        <div className={styles.noticeHeading}>
-          <span className={styles.eventBadge}>{categoryTitle}</span>
-          <h4>{noticeTitle}</h4>
+        <div className={styles.noticeIdentity}>
+          <span className={styles.noticeIcon}>
+            <Icon name={icon} size={21} />
+          </span>
+          <div className={styles.noticeHeading}>
+            <span className={styles.noticeCategory}>{category}</span>
+            <h4>{heading}</h4>
+          </div>
         </div>
         <time dateTime={item.created_at}>
           {formatMarketDateTime(item.created_at, locale, {
@@ -209,9 +249,12 @@ function NoticeCard({
           })}
         </time>
       </div>
-      {typeof body === 'string' && <p className={styles.muted}>{body}</p>}
-      {!item.body && typeof item.payload.symbol === 'string' && (
-        <p className={styles.symbol}>{item.payload.symbol}</p>
+      {body && <p className={styles.noticeMessage}>{body}</p>}
+      {subject && <p className={styles.symbol}>{subject}</p>}
+      {Object.keys(overview).length > 0 && (
+        <div className={styles.noticeHighlights}>
+          <NoticeDetails payload={overview} />
+        </div>
       )}
       <div className={styles.noticeActions}>
         {canNavigate && onOpenNotice ? (
@@ -233,20 +276,27 @@ function NoticeCard({
           </a>
         ) : null}
       </div>
-      <details
-        className={styles.detailAccordion}
-        onToggle={(event) => setDetailOpen(event.currentTarget.open)}
-      >
-        <summary>{tx('Ver detalle', 'View details')}</summary>
-        {proposalId && (
-          <ProposalNoticeDetail
-            proposalId={proposalId}
-            isBroker={isBroker}
-            enabled={detailOpen}
-          />
-        )}
-        <NoticeDetails payload={item.payload} />
-      </details>
+      {(hasNoticeDetails(detail) || previewProposal) && (
+        <details
+          className={styles.detailAccordion}
+          onToggle={(event) => setDetailOpen(event.currentTarget.open)}
+        >
+          <summary>
+            {detailOpen
+              ? tx('Ocultar detalle', 'Hide details')
+              : tx('Ver detalle', 'View details')}{' '}
+            <span aria-hidden="true">⌄</span>
+          </summary>
+          {previewProposal && (
+            <ProposalNoticeDetail
+              proposalId={proposalId}
+              isBroker={isBroker}
+              enabled={detailOpen}
+            />
+          )}
+          {hasNoticeDetails(detail) && <NoticeDetails payload={detail} />}
+        </details>
+      )}
     </article>
   );
 }
@@ -329,7 +379,9 @@ function NotificationWorkspace({
   const pages = Math.max(1, Math.ceil(filtered.length / 10));
   const current = Math.min(page, pages);
   const title = (type: string) => {
-    const label = eventLabels[type];
+    const label = Object.hasOwn(eventLabels, type)
+      ? eventLabels[type]
+      : undefined;
     return label ? tx(...label) : tx('Aviso de tu cuenta', 'Account notice');
   };
   return (
@@ -396,8 +448,8 @@ function NotificationWorkspace({
               <h3>{tx('Actividad reciente', 'Recent activity')}</h3>
               <p className={styles.muted}>
                 {tx(
-                  'Últimos 100 avisos. Filtros y páginas aplican a los avisos recuperados. Fechas en hora de Colombia.',
-                  'Latest 100 notices. Filters and pages apply to the retrieved notices. Dates use Colombia time.',
+                  'Consulta hasta 100 avisos recientes. Las fechas se muestran en hora de Colombia.',
+                  'Browse up to 100 recent notices. Dates are shown in Colombia time.',
                 )}
               </p>
             </div>
@@ -515,7 +567,6 @@ function NotificationWorkspace({
               <NoticeCard
                 key={item.id}
                 item={item}
-                categoryTitle={title(item.event_type)}
                 isBroker={isBroker}
                 {...(onOpenNotice ? { onOpenNotice } : {})}
               />

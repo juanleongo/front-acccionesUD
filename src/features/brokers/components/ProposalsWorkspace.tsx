@@ -4,7 +4,7 @@ import { formatMarketDateTime, formatUsd } from '@/lib/formatters';
 import { formatShareQuantity } from '@/lib/share-quantity';
 import { Icon } from '@/components/ui/Icon';
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocale } from '@/lib/i18n';
 import type { Locale } from '@/lib/i18n/locale';
 import * as api from '../brokers-api';
@@ -62,6 +62,7 @@ export function ProposalsWorkspace({
 }) {
   const { tx, locale } = useLocale();
   const action = useBrokerAction();
+  const queryClient = useQueryClient();
   const [filters, setFilters] = useState<api.Filters>(
     initialStatus ? { status: initialStatus } : {},
   );
@@ -103,8 +104,10 @@ export function ProposalsWorkspace({
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   });
+  const threadKey = ['brokers', userId, role, 'messages', id];
+  const messagesKey = [...threadKey, messageCursors.at(-1)];
   const messages = useQuery({
-    queryKey: ['brokers', userId, role, 'messages', id, messageCursors.at(-1)],
+    queryKey: messagesKey,
     queryFn: ({ signal }) =>
       api.fetchMessages(
         role,
@@ -123,6 +126,25 @@ export function ProposalsWorkspace({
     refetchOnReconnect: true,
   });
   const proposal = detail.data ? api.proposalView(detail.data) : null;
+  async function sendMessage(body: string) {
+    const message = await api.sendProposalMessage(role, id, body);
+    // Insert the confirmed message only if the visible page is the end of the thread
+    // and it still has room. The server remains responsible for cursor boundaries.
+    const page = messages.data;
+    if (page && !page.next_cursor && page.items.length < 10) {
+      await queryClient.cancelQueries({ queryKey: messagesKey, exact: true });
+      queryClient.setQueryData<typeof page>(messagesKey, (current) =>
+        current &&
+        !current.next_cursor &&
+        current.items.length < 10 &&
+        !current.items.some((item) => item.id === message.id)
+          ? { ...current, items: [...current.items, message] }
+          : current,
+      );
+    }
+    void queryClient.invalidateQueries({ queryKey: threadKey });
+  }
+
   return (
     <div className={styles.liveFields}>
       <HistoryFilters
@@ -152,7 +174,7 @@ export function ProposalsWorkspace({
           {action.notice}
         </p>
       )}
-      {[page, detail, messages]
+      {[page, detail]
         .filter((q) => q.isError)
         .map((q, index) => (
           <div key={index} role="alert" className={styles.formError}>
@@ -200,23 +222,28 @@ export function ProposalsWorkspace({
                   )
                 : Promise.resolve(false)
             }
-            onSendMessage={(body) =>
-              action.run(() => api.sendProposalMessage(role, id, body))
+            onSendMessage={sendMessage}
+            messagesLoading={messages.isPending}
+            messagesError={messages.isError}
+            onRetryMessages={() => void messages.refetch()}
+            messagePager={
+              messages.data &&
+              (messages.data.next_cursor || messageCursors.length > 1) ? (
+                <Pager
+                  index={messageCursors.length - 1}
+                  hasNext={Boolean(messages.data.next_cursor)}
+                  onPrevious={() => setMessageCursors((c) => c.slice(0, -1))}
+                  onNext={() => {
+                    const next = messages.data?.next_cursor;
+                    if (next) setMessageCursors((c) => [...c, next]);
+                  }}
+                />
+              ) : null
             }
             onNavigateToOrder={
               role === 'investor' ? onNavigateToOrder : undefined
             }
           />
-          {messages.data && messages.data.items.length > 0 && (
-            <Pager
-              index={messageCursors.length - 1}
-              hasNext={Boolean(messages.data.next_cursor)}
-              onPrevious={() => setMessageCursors((c) => c.slice(0, -1))}
-              onNext={() =>
-                setMessageCursors((c) => [...c, messages.data.next_cursor!])
-              }
-            />
-          )}
           {proposal &&
             (proposal.order_id ||
               proposal.failure_code ||

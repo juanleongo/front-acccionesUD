@@ -138,7 +138,7 @@ export function Dashboard({
   initialSection?: DashboardSection;
 } = {}) {
   const router = useRouter();
-  const { tx } = useLocale();
+  const { tx, locale } = useLocale();
   const mobile = useSyncExternalStore(subscribeMobile, isMobile, () => false);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -522,10 +522,15 @@ export function Dashboard({
     >('input,select,textarea')) {
       if (!control.closest('[hidden]') && !control.checkValidity()) {
         setKycErr(
-          tx(
-            'Completa todos los campos obligatorios de este paso antes de continuar.',
-            'Please fill in all required fields for this step before continuing.',
-          ),
+          control.name === 'customer_agreement'
+            ? tx(
+                'Acepta el Acuerdo de Cliente de Corretaje para radicar la solicitud. Los otros acuerdos son opcionales.',
+                'Accept the Brokerage Customer Agreement to submit your application. The other agreements are optional.',
+              )
+            : tx(
+                'Completa todos los campos obligatorios de este paso antes de continuar.',
+                'Please fill in all required fields for this step before continuing.',
+              ),
         );
         return;
       }
@@ -534,6 +539,7 @@ export function Dashboard({
     if (kycModalStep === 2) {
       const dobError = validateBirthDateAge(
         String(data.get('date_of_birth') ?? ''),
+        locale,
       );
       if (dobError) {
         setKycErr(dobError);
@@ -569,7 +575,7 @@ export function Dashboard({
 
     if (kycModalStep === 3) {
       try {
-        readKyc(data, baseInfo);
+        readKyc(data, baseInfo, locale);
       } catch (cause) {
         setKycErr(
           cause instanceof Error
@@ -587,7 +593,7 @@ export function Dashboard({
 
     let payload: Record<string, unknown>;
     try {
-      payload = readKyc(data, baseInfo);
+      payload = readKyc(data, baseInfo, locale);
     } catch (cause) {
       setKycErr(
         cause instanceof Error
@@ -625,7 +631,7 @@ export function Dashboard({
           ? formatKycSubmissionError(
               cause.message,
               cause.metadata.invalidFields,
-              payload,
+              locale,
             )
           : tx(
               'No se pudo enviar la solicitud KYC al servidor.',

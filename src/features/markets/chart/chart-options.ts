@@ -14,7 +14,7 @@ export function chartPalette(element: HTMLElement) {
   const token = (name: string) => css.getPropertyValue(name).trim();
   return {
     text: token('--color-text-muted'),
-    grid: token('--color-border-subtle'),
+    grid: token('--color-chart-grid'),
     border: token('--color-border'),
     background: token('--color-surface'),
     up: token('--color-chart-up'),

@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchPortfolioPositions } from '@/features/portfolio';
 import { AdvisorSummaryCard } from '@/features/brokers';
 import { formatPersonName } from '@/lib/format-person-name';
-import { formatUsd } from '@/lib/formatters';
+import { formatPercent, formatUsd } from '@/lib/formatters';
 import { formatShareQuantity } from '@/lib/share-quantity';
 import { useLocale } from '@/lib/i18n';
 import { Icon } from '@/components/ui/Icon';
@@ -95,10 +95,7 @@ export function DashboardOverviewSection({
     .map((position) => {
       const pnl = Number(position.unrealized_pnl);
       const cost = Number(position.cost_basis);
-      const pct =
-        cost > 0
-          ? `${((pnl / cost) * 100).toLocaleString('es-CO', { maximumFractionDigits: 2, minimumFractionDigits: 2 })}%`
-          : '—';
+      const pct = cost > 0 ? formatPercent(pnl / cost, locale) : '—';
       return {
         symbol: position.symbol,
         name: position.symbol,
@@ -106,7 +103,7 @@ export function DashboardOverviewSection({
         exchange: position.exchange,
         price: formatUsd(Number(position.price), { withCode: true }),
         negative: pnl < 0,
-        change: `${pnl > 0 ? '+' : ''}${pct} (${pnl > 0 ? '+' : ''}${formatUsd(pnl)})`,
+        change: `${pct} (${pnl > 0 ? '+' : ''}${formatUsd(pnl)})`,
       };
     });
   if (isLoadingData) {
@@ -194,8 +191,8 @@ export function DashboardOverviewSection({
                 </strong>
                 <p>
                   {tx(
-                    'Se ejecutan al instante al mejor precio de oferta en Wall Street (NYSE/NASDAQ). Ideales para tomar posiciones de forma inmediata en USD.',
-                    'Execute immediately at the best available price on Wall Street (NYSE/NASDAQ). Ideal for instant entries in USD.',
+                    'Se ejecutan al instante al mejor precio de oferta en Wall Street. Ideales para tomar posiciones de forma inmediata en USD.',
+                    'Execute immediately at the best available price on Wall Street. Ideal for instant entries in USD.',
                   )}
                 </p>
               </div>

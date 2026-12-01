@@ -53,6 +53,9 @@ export function DashboardSidebar({
   const { locale, tx } = useLocale();
   const brokerCta =
     isBroker && workspaceView === 'broker' && Boolean(onNewProposal);
+  const actionLabel = brokerCta
+    ? tx('Nueva Propuesta', 'New Proposal')
+    : tx('Nueva Orden', 'New Order');
   const items = getNavItems(isBroker, workspaceView);
   return (
     <aside
@@ -99,17 +102,17 @@ export function DashboardSidebar({
         <button
           type="button"
           className={styles.newOrder}
+          aria-label={actionLabel}
+          title={collapsed && !mobile ? actionLabel : undefined}
           onClick={() => {
             if (brokerCta && onNewProposal) onNewProposal();
             else onNavigate('orders');
           }}
         >
-          <span aria-hidden="true">⊕</span>
-          <span className={styles.sidebarText}>
-            {brokerCta
-              ? tx('Nueva Propuesta', 'New Proposal')
-              : tx('Nueva Orden', 'New Order')}
+          <span className={styles.newOrderIcon} aria-hidden="true">
+            <Icon name={brokerCta ? 'file' : 'plus'} size={17} />
           </span>
+          <span className={styles.sidebarText}>{actionLabel}</span>
         </button>
 
         <nav

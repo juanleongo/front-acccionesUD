@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/ui/Icon';
 import { useLocale } from '@/lib/i18n';
 import landing from '../landing.module.css';
 import styles from '../visual-landing.module.css';
@@ -8,6 +9,7 @@ export function Benefits() {
   const { tx } = useLocale();
   const cards = [
     {
+      icon: 'coin' as const,
       title: tx('Una comisión de referencia.', 'A reference commission.'),
       text: tx(
         'Conoce el costo estimado de tu operación antes de confirmarla. Información clara para decidir.',
@@ -15,6 +17,7 @@ export function Benefits() {
       ),
     },
     {
+      icon: 'grid' as const,
       title: tx('Para la plataforma.', 'For the platform.'),
       text: tx(
         'Del total de la comisión, la participación de Acciones UD se presenta de forma transparente.',
@@ -22,6 +25,7 @@ export function Benefits() {
       ),
     },
     {
+      icon: 'user' as const,
       title: tx('Para tu comisionista.', 'For your broker.'),
       text: tx(
         'La participación del asesor también forma parte del desglose. Entiende cómo se distribuye cada comisión.',
@@ -52,7 +56,10 @@ export function Benefits() {
       </div>
       <div className={styles.commissionGrid}>
         {cards.map((card) => (
-          <article className={styles.commissionCard} key={card.title}>
+          <article className={styles.commissionCard} key={card.icon}>
+            <span className={styles.commissionIcon}>
+              <Icon name={card.icon} size={23} />
+            </span>
             <h3>{card.title}</h3>
             <p>{card.text}</p>
           </article>
