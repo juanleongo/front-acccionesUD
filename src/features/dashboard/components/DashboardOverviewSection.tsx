@@ -56,28 +56,69 @@ export function DashboardOverviewSection({
     enabled: Boolean(user) && hasRealAccount,
     retry: false,
   });
+  const nonWithdrawableCash = realWallet?.reserved_balance_usd ?? 0;
   const metrics = [
     {
-      title: tx('Patrimonio de la cuenta', 'Account equity'),
+      title: tx('Dinero total de tu cuenta', 'Total account value'),
+      description: tx(
+        'Efectivo y valor neto de tus posiciones',
+        'Cash and the net value of your positions',
+      ),
       value: realWallet?.equity_usd,
+      note: tx('Sincronizado con tu billetera', 'Synced with your wallet'),
       icon: 'wallet',
       tone: 'blue',
     },
     {
-      title: tx('Poder de compra', 'Buying power'),
+      title: tx('Disponible para invertir', 'Available to invest'),
+      description: tx(
+        'Poder de compra en bolsas de EE. UU.',
+        'Buying power on U.S. exchanges',
+      ),
       value: realWallet?.buying_power_usd,
+      note:
+        (realWallet?.buying_power_usd ?? 0) > 0
+          ? tx(
+              'Listo para comprar acciones en EE. UU.',
+              'Ready to buy U.S. stocks',
+            )
+          : tx('Sin saldo para nuevas compras', 'No balance for new purchases'),
       icon: 'coin',
       tone: 'accent',
     },
     {
-      title: tx('Efectivo retirable', 'Withdrawable cash'),
+      title: tx('Efectivo retirable a banco', 'Withdrawable cash'),
+      description: tx(
+        'Saldo habilitado para transferir a tu banco',
+        'Balance cleared for transfer to your bank',
+      ),
       value: realWallet?.available_balance_usd,
+      note:
+        nonWithdrawableCash > 0
+          ? tx(
+              `Efectivo aún no retirable: ${formatUsd(nonWithdrawableCash, { withCode: true })}`,
+              `Cash not yet withdrawable: ${formatUsd(nonWithdrawableCash, { withCode: true })}`,
+            )
+          : (realWallet?.available_balance_usd ?? 0) > 0
+            ? tx(
+                'Disponible para retiro bancario',
+                'Available for bank withdrawal',
+              )
+            : tx('Sin efectivo para retirar', 'No cash available to withdraw'),
       icon: 'lock',
       tone: 'warning',
     },
     {
-      title: tx('Valor de posiciones largas', 'Long market value'),
+      title: tx('Valor invertido en acciones', 'Value invested in stocks'),
+      description: tx(
+        'Posiciones de compra abiertas en bolsas de EE. UU.',
+        'Open long positions on U.S. exchanges',
+      ),
       value: realWallet?.invested_equity_usd,
+      note: tx(
+        'Valorización actual de tu portafolio',
+        'Current market value of these positions',
+      ),
       icon: 'shield',
       tone: 'green',
     },
@@ -261,16 +302,26 @@ export function DashboardOverviewSection({
             className={`${styles.metric} ${styles[metric.tone]}`}
           >
             <div className={styles.metricHeading}>
-              <h3>{metric.title}</h3>
+              <div>
+                <h3>{metric.title}</h3>
+                <p>{metric.description}</p>
+              </div>
               <div className={styles.metricIcon}>
                 <Icon name={metric.icon} size={18} />
               </div>
             </div>
             <div className={styles.amount}>
-              {metric.value == null
-                ? tx('No disponible', 'Unavailable')
-                : formatUsd(metric.value, { withCode: true })}
+              {metric.value == null ? (
+                tx('No disponible', 'Unavailable')
+              ) : (
+                <>
+                  {formatUsd(metric.value)} <small>USD</small>
+                </>
+              )}
             </div>
+            {metric.value != null && metric.note && (
+              <div className={styles.metricNote}>{metric.note}</div>
+            )}
           </article>
         ))}
       </section>

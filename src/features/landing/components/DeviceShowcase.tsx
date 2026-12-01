@@ -8,6 +8,12 @@ import { useLocale } from '@/lib/i18n';
 import landing from '../landing.module.css';
 import styles from '../device-showcase.module.css';
 
+const previewCompanies = [
+  { symbol: 'AAPL', logo: '/brands/apple.svg' },
+  { symbol: 'NVDA', logo: '/brands/nvidia.svg' },
+  { symbol: 'TSLA', logo: '/brands/tesla.svg' },
+];
+
 function WorkspacePreview({ compact = false }: { compact?: boolean }) {
   const { tx } = useLocale();
   return (
@@ -33,6 +39,19 @@ function WorkspacePreview({ compact = false }: { compact?: boolean }) {
           <strong className={styles.previewTitle}>
             {tx('Explora. Aprende. Practica.', 'Explore. Learn. Practice.')}
           </strong>
+          <div className={styles.previewCompanies}>
+            {previewCompanies.map(({ symbol, logo }) => (
+              <span key={symbol}>
+                <Image src={logo} alt="" width={18} height={18} />
+                {symbol}
+              </span>
+            ))}
+          </div>
+          <div className={styles.previewChart}>
+            <svg viewBox="0 0 400 145" preserveAspectRatio="none">
+              <path d="M0 118L25 109L48 116L72 91L96 100L122 76L151 85L177 55L206 67L229 36L253 49L280 21L309 38L334 17L362 25L400 6" />
+            </svg>
+          </div>
           <div className={styles.previewBlocks}>
             <span>
               <Icon name="pie" size={17} />

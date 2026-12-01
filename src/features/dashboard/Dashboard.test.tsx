@@ -294,11 +294,22 @@ it('muestra saldos reales y permite explorar cuando no hay asesor asociado', asy
 
   renderDashboard('dashboard');
 
-  expect(await screen.findByText('Poder de compra')).toBeVisible();
+  expect(await screen.findByText('Disponible para invertir')).toBeVisible();
+  const summary = within(
+    screen.getByRole('region', { name: 'Resumen financiero' }),
+  );
+  const [equity, buyingPower, withdrawable] = summary.getAllByRole('article');
+  expect(equity).toHaveTextContent('$10,037.00 USD');
+  expect(equity).toHaveTextContent('Sincronizado con tu billetera');
+  expect(buyingPower).toHaveTextContent('$10,000.00 USD');
+  expect(withdrawable).toHaveTextContent('Efectivo retirable a banco');
+  expect(withdrawable).toHaveTextContent('$0.00 USD');
+  expect(withdrawable).toHaveTextContent(
+    'Efectivo aún no retirable: $10,000.00 USD',
+  );
   expect(
     screen.queryByText('Dinero en órdenes pendientes'),
   ).not.toBeInTheDocument();
-  expect(screen.getAllByText('$10,037.00 USD')).toHaveLength(2);
   expect(await screen.findByText('$73.10 USD')).toBeVisible();
   expect(screen.getByText('Total parcial confirmado')).toBeVisible();
   await waitFor(() =>
