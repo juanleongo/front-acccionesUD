@@ -274,9 +274,19 @@ it('muestra saldos reales y permite explorar cuando no hay asesor asociado', asy
         cash: '10000.00',
         cash_withdrawable: '0.00',
         buying_power: '10000.00',
-        equity: '10000.00',
+        equity: '10037.00',
         portfolio_value: '10000.00',
         long_market_value: '0.00',
+      }),
+    ),
+    http.get('*/api/v1/commissions', () =>
+      HttpResponse.json({
+        totals: {
+          commission: '73.10',
+          platform_share: '50.00',
+          broker_share: '23.10',
+          complete: false,
+        },
       }),
     ),
     http.get('*/api/v1/markets', () => HttpResponse.json([])),
@@ -284,13 +294,13 @@ it('muestra saldos reales y permite explorar cuando no hay asesor asociado', asy
 
   renderDashboard('dashboard');
 
-  expect(await screen.findByText('Disponible para invertir')).toBeVisible();
+  expect(await screen.findByText('Poder de compra')).toBeVisible();
   expect(
     screen.queryByText('Dinero en órdenes pendientes'),
   ).not.toBeInTheDocument();
-  expect(
-    screen.getByText('En liquidación bancaria: $10,000.00 USD'),
-  ).toBeVisible();
+  expect(screen.getAllByText('$10,037.00 USD')).toHaveLength(2);
+  expect(await screen.findByText('$73.10 USD')).toBeVisible();
+  expect(screen.getByText('Total parcial confirmado')).toBeVisible();
   await waitFor(() =>
     expect(
       screen.getByText(/Aún no tienes un comisionista asociado/),
@@ -687,7 +697,7 @@ it('muestra un dashboard operativo dedicado para comisionistas certificados y pe
   ).toHaveAttribute('aria-selected', 'true');
 });
 
-it('muestra saldos reales en cero cuando el inversionista aún no tiene cuenta KYC ni billetera', async () => {
+it('muestra los saldos como no disponibles cuando no hay cuenta KYC ni billetera', async () => {
   mockServer.use(
     http.get('*/api/v1/users/me', () => HttpResponse.json(sampleProfile)),
     http.get('*/api/v1/kyc/status', () =>
@@ -702,8 +712,10 @@ it('muestra saldos reales en cero cuando el inversionista aún no tiene cuenta K
   renderDashboard('dashboard');
 
   expect(
-    await screen.findByText('Sin cuenta KYC activa · Saldo real $0.00'),
+    await screen.findByRole('button', { name: /Completar Trámite KYC/ }),
   ).toBeVisible();
+  expect(screen.getAllByText('No disponible').length).toBeGreaterThanOrEqual(4);
+  expect(screen.queryByText('$0.00 USD')).not.toBeInTheDocument();
   expect(screen.queryByText('$100,000.00')).not.toBeInTheDocument();
   expect(screen.queryByText('$64,450.00')).not.toBeInTheDocument();
 });

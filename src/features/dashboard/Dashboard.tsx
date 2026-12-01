@@ -54,7 +54,6 @@ import {
   subscribeGuideStore,
   type DashboardSection,
 } from './dashboard-constants';
-import { dashboardPreview } from './dashboard-preview';
 import {
   fetchKycStatus,
   getCurrentUser,
@@ -306,13 +305,8 @@ export function Dashboard({
       setSessionClosed(true);
     });
   }, [queryClient]);
-  const headerAccountTotal = realWallet
-    ? formatUsd(
-        realWallet.available_balance_usd +
-          realWallet.reserved_balance_usd +
-          realWallet.invested_equity_usd,
-      )
-    : '$0.00';
+  const headerAccountTotal =
+    realWallet?.equity_usd == null ? null : formatUsd(realWallet.equity_usd);
 
   const editableLevel =
     overrideLevel ??
@@ -669,11 +663,11 @@ export function Dashboard({
 
   const userInitials = user
     ? `${normalizedFirstNames[0] ?? ''}${normalizedLastNames[0] ?? ''}`.toUpperCase()
-    : dashboardPreview.user.initials;
+    : '—';
 
   const displayName = user
     ? `${normalizedFirstNames} ${normalizedLastNames}`.trim()
-    : formatPersonName(dashboardPreview.user.name);
+    : tx('Mi cuenta', 'My account');
 
   if (sessionExpired) {
     return (
@@ -880,7 +874,6 @@ export function Dashboard({
           isLoadingBroker={brokerSummary.isLoading}
           brokerSummaryUnavailable={brokerSummary.isError}
           isLoadingAccount={isLoadingAccount}
-          hasRealWallet={Boolean(realWallet)}
           headerAccountTotal={headerAccountTotal}
           displayName={displayName}
           userInitials={userInitials}

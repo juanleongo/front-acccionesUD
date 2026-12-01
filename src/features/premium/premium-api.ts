@@ -102,3 +102,13 @@ export const deleteAlert = (id: string) =>
     method: 'DELETE',
     response: 'empty',
   });
+
+export const fetchSubscriptionPlans = (signal?: AbortSignal) =>
+  premiumRequest(
+    'subscriptions/plans',
+    z.array(planSchema),
+    'GET',
+    undefined,
+    undefined,
+    signal,
+  );

@@ -8,7 +8,6 @@ export function Benefits() {
   const { tx } = useLocale();
   const cards = [
     {
-      value: '2%',
       title: tx('Una comisión de referencia.', 'A reference commission.'),
       text: tx(
         'Conoce el costo estimado de tu operación antes de confirmarla. Información clara para decidir.',
@@ -16,7 +15,6 @@ export function Benefits() {
       ),
     },
     {
-      value: '60%',
       title: tx('Para la plataforma.', 'For the platform.'),
       text: tx(
         'Del total de la comisión, la participación de Acciones UD se presenta de forma transparente.',
@@ -24,7 +22,6 @@ export function Benefits() {
       ),
     },
     {
-      value: '40%',
       title: tx('Para tu comisionista.', 'For your broker.'),
       text: tx(
         'La participación del asesor también forma parte del desglose. Entiende cómo se distribuye cada comisión.',
@@ -55,8 +52,7 @@ export function Benefits() {
       </div>
       <div className={styles.commissionGrid}>
         {cards.map((card) => (
-          <article className={styles.commissionCard} key={card.value}>
-            <span className={styles.commissionValue}>{card.value}</span>
+          <article className={styles.commissionCard} key={card.title}>
             <h3>{card.title}</h3>
             <p>{card.text}</p>
           </article>

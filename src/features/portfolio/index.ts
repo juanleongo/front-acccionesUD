@@ -6,6 +6,6 @@ export type {
   PortfolioReportSummary,
   PortfolioRiskProfile,
   PortfolioStatistics,
-} from './portfolio-mock';
+} from './portfolio-types';
 
 export { fetchPortfolioPositions } from './portfolio-api';

@@ -933,7 +933,7 @@ export function BrokerDashboardOverview({
                       {profile?.specialty ? ` · ${profile.specialty}` : ''}
                     </span>
                     <span className={styles.itemHint}>
-                      {profile?.years_experience ?? 0}{' '}
+                      {profile?.years_experience ?? '—'}{' '}
                       {tx('años de experiencia', 'years of experience')} ·{' '}
                       {ratingLabel}
                     </span>

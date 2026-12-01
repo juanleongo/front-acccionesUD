@@ -2,15 +2,13 @@
 
 import { formatUsd } from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
-import type { WalletBalance } from './wallet-mock';
+import type { WalletBalance } from './wallet-types';
 import styles from './wallet.module.css';
 
 export function BalanceSummaryCard({ balance }: { balance: WalletBalance }) {
   const { tx } = useLocale();
-  const totalWalletCash =
-    balance.available_balance_usd + balance.reserved_balance_usd;
-  const totalEquity = totalWalletCash + balance.invested_equity_usd;
-  const investedValue = formatUsd(balance.invested_equity_usd);
+  const money = (value: number | null) =>
+    value == null ? tx('No disponible', 'Unavailable') : formatUsd(value);
 
   return (
     <section className={styles.card} aria-labelledby="balance-summary-heading">
@@ -29,7 +27,7 @@ export function BalanceSummaryCard({ balance }: { balance: WalletBalance }) {
             )}
           </p>
         </div>
-        {balance.buying_power_usd !== undefined && (
+        {balance.buying_power_usd != null && (
           <span className={`${styles.statusBadge} ${styles.badgeSuccess}`}>
             <span className={styles.tabularNum}>
               {tx('Poder de compra:', 'Buying power:')}{' '}
@@ -45,7 +43,7 @@ export function BalanceSummaryCard({ balance }: { balance: WalletBalance }) {
             {tx('Efectivo retirable', 'Withdrawable cash')}
           </span>
           <strong className={`${styles.kpiValue} ${styles.kpiValueGreen}`}>
-            {formatUsd(balance.available_balance_usd)}
+            {money(balance.available_balance_usd)}
           </strong>
           <span className={styles.kpiHint}>
             {tx(
@@ -60,7 +58,7 @@ export function BalanceSummaryCard({ balance }: { balance: WalletBalance }) {
             {tx('Efectivo no retirable', 'Non-withdrawable cash')}
           </span>
           <strong className={`${styles.kpiValue} ${styles.kpiValueAmber}`}>
-            {formatUsd(balance.reserved_balance_usd)}
+            {money(balance.reserved_balance_usd)}
           </strong>
           <span className={styles.kpiHint}>
             {tx(
@@ -74,11 +72,13 @@ export function BalanceSummaryCard({ balance }: { balance: WalletBalance }) {
           <span className={styles.kpiLabel}>
             {tx('Patrimonio total', 'Total equity')}
           </span>
-          <strong className={styles.kpiValue}>{formatUsd(totalEquity)}</strong>
+          <strong className={styles.kpiValue}>
+            {money(balance.equity_usd)}
+          </strong>
           <span className={`${styles.kpiHint} ${styles.tabularNum}`}>
             {tx(
-              `Efectivo + ${investedValue} invertido`,
-              `Cash + ${investedValue} invested`,
+              'Patrimonio informado por el custodio',
+              'Equity reported by the custodian',
             )}
           </span>
         </div>

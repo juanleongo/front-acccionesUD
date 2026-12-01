@@ -1,11 +1,5 @@
-import type { Metadata } from 'next';
-import { DesignPreview } from '@/features/account-workspace/client';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = {
-  title: 'Vista previa | Acciones UD',
-  robots: { index: false, follow: false },
-};
-
-export default function DesignPreviewPage() {
-  return <DesignPreview />;
+export default function PreviousPreviewPage() {
+  redirect('/dashboard');
 }

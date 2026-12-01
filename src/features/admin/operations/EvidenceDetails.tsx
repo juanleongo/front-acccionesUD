@@ -6,12 +6,14 @@ import { AdminDetailsButton } from '../components/AdminDetailsDialog';
 export function Evidence({
   value,
   title,
+  dialogTitle,
   description,
   unit,
   context,
 }: {
   value: Record<string, unknown>;
   title: string;
+  dialogTitle?: string;
   description?: string;
   unit?: string;
   context?: Record<string, unknown>;
@@ -20,6 +22,7 @@ export function Evidence({
     <AdminDetailsButton
       value={value}
       title={title}
+      dialogTitle={dialogTitle}
       description={description}
       unit={unit}
       context={context}

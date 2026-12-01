@@ -2,16 +2,27 @@ import { formatPersonName } from '@/lib/format-person-name';
 import { z } from 'zod';
 import { browserHttp } from '@/lib/api/client';
 
-export {
-  defaultSystemPermissions,
-  defaultSystemRoles,
-  initialAuditLogs,
-  initialManagedUsers,
-  initialMarketOverrides,
-  initialPendingBrokers,
-  type ManagedUserItem,
-  type PendingBrokerItem,
-} from './admin-mock';
+export interface PendingBrokerItem {
+  userId: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  country: string;
+  licenseAMV: string;
+  specialty: string;
+  requestedAt: string;
+  status: string;
+}
+
+export interface ManagedUserItem {
+  userId: string;
+  fullName: string;
+  email: string;
+  role: string;
+  isPremium: boolean;
+  accountStatus: string;
+  registeredAt: string;
+}
 
 export const roleAssignmentSchema = z.object({
   id: z.string(),

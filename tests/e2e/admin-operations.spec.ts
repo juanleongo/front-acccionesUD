@@ -65,7 +65,7 @@ for (const locale of ['es', 'en'] as const) {
           stale: false,
           metrics: {
             registered_users: {
-              value: 12,
+              value: 12000,
               unit: 'users',
               definition: 'kpi-v1.registered_users',
             },
@@ -141,10 +141,33 @@ for (const locale of ['es', 'en'] as const) {
       exact: true,
     });
     await expect(breakdowns).toHaveCount(3);
+    const indicatorNames =
+      locale === 'es'
+        ? [
+            'Usuarios registrados',
+            'Inversionistas por perfil',
+            'Volumen negociado',
+          ]
+        : ['Registered users', 'Investors by profile', 'Traded volume'];
     for (let index = 0; index < 3; index++) {
       await breakdowns.nth(index).click();
-      const dialog = page.getByRole('dialog');
+      const dialog = page.getByRole('dialog', { name: indicatorNames[index]! });
       await expect(dialog).toBeVisible();
+      await expect(
+        dialog.getByText(locale === 'es' ? 'Corte de datos' : 'Data as of', {
+          exact: true,
+        }),
+      ).toBeVisible();
+      if (index === 0)
+        await expect(
+          dialog.getByText(new Intl.NumberFormat(locale).format(12000), {
+            exact: true,
+          }),
+        ).toBeVisible();
+      if (index === 2)
+        await expect(
+          dialog.getByText('$5,000.25 USD', { exact: true }),
+        ).toBeVisible();
       if (index === 1) {
         await expect(
           dialog.getByRole('rowheader', {

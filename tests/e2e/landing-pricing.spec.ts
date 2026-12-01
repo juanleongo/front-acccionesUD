@@ -40,25 +40,13 @@ for (const locale of ['es', 'en'])
       await expect(
         pricing.locator('[data-plan="standard"] strong').first(),
       ).toHaveText('0');
-      await expect(pricing.locator('[data-plan="monthly"]')).toContainText(
-        '12',
-      );
-      await expect(pricing.locator('[data-plan="annual"]')).toContainText(
-        '120',
-      );
-      await expect(pricing.locator('[data-plan="annual"]')).toContainText(
-        '24 USD',
-      );
-      await expect(pricing.locator('[data-plan="annual"]')).toContainText(
-        '10 USD',
-      );
-      await expect(
-        page.getByText(/Precios de referencia en USD|Reference prices in USD/),
-      ).toHaveCount(0);
       for (const plan of ['monthly', 'annual']) {
         const card = pricing.locator(`[data-plan="${plan}"]`);
-        await expect(card).toContainText('20');
-        await expect(card).toContainText('50');
+        await expect(card).toContainText(
+          locale === 'es'
+            ? 'Inicia sesión para consultar el precio.'
+            : 'Sign in to check the price.',
+        );
         await expect(card.getByRole('link')).toHaveAttribute('href', '/login');
       }
       await expect(
@@ -68,17 +56,18 @@ for (const locale of ['es', 'en'])
         await page.setViewportSize({ width, height: 1000 });
         await checkLayout(page, `pricing-${locale}-${theme}-${width}`, info);
         const carousel = page.locator('#comisionistas');
-        const dots = carousel.getByRole('group', {
-          name:
-            locale === 'es' ? 'Diapositivas de comisionistas' : 'Broker slides',
-        });
-        const sectionBox = (await carousel.boundingBox())!;
-        const dotsBox = (await dots.boundingBox())!;
-        expect(
-          Math.abs(
-            sectionBox.x + sectionBox.width / 2 - dotsBox.x - dotsBox.width / 2,
+        await expect(
+          carousel.getByText(
+            locale === 'es'
+              ? /Perfiles y métricas de demostración/
+              : /Sample profiles and metrics/,
           ),
-        ).toBeLessThan(2);
+        ).toBeVisible();
+        await expect(
+          carousel.getByRole('button', {
+            name: locale === 'es' ? 'Ver comisionista 1' : 'View broker 1',
+          }),
+        ).toHaveAttribute('aria-pressed', 'true');
 
         if (width > 800) {
           const positions = await pricing
@@ -170,9 +159,12 @@ test('signed-in visitors reach the real Premium workspace without starting check
     .locator('[data-plan="annual"]')
     .getByRole('link', { name: 'Gestionar Premium', exact: true });
   await expect(premiumLink).toHaveAttribute('href', '/dashboard/premium');
+  await expect(
+    pricing.locator('[data-plan="annual"] [data-price-block]'),
+  ).toContainText('120');
   expect(
     fixture.reads.some((path) => path.includes('/subscriptions/plans')),
-  ).toBe(false);
+  ).toBe(true);
   await premiumLink.click();
   await expect(page).toHaveURL(/\/dashboard\/premium$/);
   await expect(

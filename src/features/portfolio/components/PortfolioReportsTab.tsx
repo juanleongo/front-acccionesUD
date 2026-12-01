@@ -13,7 +13,7 @@ import {
 import type {
   PortfolioExecution,
   PortfolioReportSummary,
-} from '../portfolio-mock';
+} from '../portfolio-types';
 import styles from '../portfolio.module.css';
 
 export function PortfolioExecutionsTab({
@@ -140,7 +140,7 @@ export function PortfolioExecutionsTab({
                     <span className={styles.exchangeBadge}>
                       {ex.commission_source === 'official'
                         ? tx('Confirmada', 'Confirmed')
-                        : tx('Estimada (2%)', 'Estimated (2%)')}
+                        : tx('Estimada', 'Estimated')}
                     </span>
                   </td>
                 </tr>

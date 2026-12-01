@@ -10,7 +10,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { browserHttp } from '@/lib/api/client';
 import type { JsonRequest } from '@/lib/api/http-port';
-import { INITIAL_BROKERS_DIRECTORY } from '../brokers-mock';
+import { INITIAL_BROKERS_DIRECTORY } from '../brokers.test-data';
 import type { ProposalItem } from '../brokers-types';
 import { BrokerDashboardOverview } from './BrokerDashboardOverview';
 

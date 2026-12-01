@@ -48,8 +48,8 @@ export function AdvisorsCarousel() {
             </h2>
             <p className={styles.advisorsSubtitle}>
               {tx(
-                'Explora perfiles profesionales, compara especialidades y encuentra acompañamiento para tus decisiones en los mercados de Estados Unidos.',
-                'Explore professional profiles, compare specialties, and find support for your decisions in U.S. markets.',
+                'Perfiles y métricas de demostración para explorar cómo se presenta el acompañamiento de un comisionista.',
+                'Sample profiles and metrics that show how broker guidance is presented.',
               )}
             </p>
           </div>

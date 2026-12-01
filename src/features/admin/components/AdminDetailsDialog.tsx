@@ -13,6 +13,7 @@ import styles from './admin-details.module.css';
 
 export interface AdminDetailsProps {
   title: string;
+  dialogTitle?: string | undefined;
   value: Record<string, unknown>;
   description?: string | undefined;
   unit?: string | undefined;
@@ -21,6 +22,7 @@ export interface AdminDetailsProps {
 
 function AdminDetailsDialog({
   title,
+  dialogTitle,
   value,
   description,
   unit,
@@ -75,7 +77,7 @@ function AdminDetailsDialog({
           <span className={styles.eyebrow}>
             {tx('Información del registro', 'Record information')}
           </span>
-          <h2 id={titleId}>{title}</h2>
+          <h2 id={titleId}>{dialogTitle ?? title}</h2>
         </div>
         {unit && <span className={styles.badge}>{unit}</span>}
         <button
@@ -101,7 +103,16 @@ function AdminDetailsDialog({
             {contextRows.map((field, index) => (
               <div key={index}>
                 <dt>{fieldPath(field.path)}</dt>
-                <dd>{formatAdminDetail(field.value, field.path, locale)}</dd>
+                <dd>
+                  {formatAdminDetail(
+                    field.value,
+                    field.path,
+                    locale,
+                    field.path.length === 1 && field.path[0] === 'value'
+                      ? unit
+                      : undefined,
+                  )}
+                </dd>
               </div>
             ))}
           </dl>

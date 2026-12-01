@@ -15,10 +15,6 @@ it('loads external logos and recovers from a missing provider without a broken i
     'https://financialmodelingprep.com/image-stock/MSFT.png',
   );
   fireEvent.error(image());
-  expect(new URL(image().src).pathname).toBe(
-    '/api/v1/public/instruments/MSFT/logo',
-  );
-  fireEvent.error(image());
   expect(container.querySelector('img')).toBeNull();
   expect(container.textContent).toBe('MS');
 });
@@ -43,7 +39,6 @@ it('resets failed image attempts when a row is reused for another company or exc
   const { container, rerender } = render(
     <AssetLogo symbol="MSFT" exchange="NASDAQ" />,
   );
-  fireEvent.error(container.querySelector('img')!);
   fireEvent.error(container.querySelector('img')!);
   fireEvent.error(container.querySelector('img')!);
   expect(container.querySelector('img')).toBeNull();

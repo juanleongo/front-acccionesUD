@@ -9,7 +9,7 @@ import {
 import type {
   PortfolioRiskProfile,
   PortfolioStatistics,
-} from '../portfolio-mock';
+} from '../portfolio-types';
 import { AllocationBars } from './AllocationBars';
 import styles from '../portfolio.module.css';
 
@@ -115,7 +115,7 @@ export function PortfolioRiskTab({
         >
           {tx('Perfil:', 'Profile:')}{' '}
           {formatRiskClassLabel(riskProfile.classification, locale)} (
-          {riskProfile.risk_score ?? '0.00'})
+          {riskProfile.risk_score ?? '—'})
         </span>
       </div>
 

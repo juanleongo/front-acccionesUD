@@ -35,7 +35,6 @@ function LogoImage({
     ...(localLogos[symbol] ? [`/brands/${localLogos[symbol]}`] : []),
     `https://logoapi.sh/ticker/${encodeURIComponent(ticker)}.svg?shape=square&fallback=404`,
     `https://financialmodelingprep.com/image-stock/${encodeURIComponent(symbol)}.png`,
-    `/api/v1/public/instruments/${encodeURIComponent(symbol)}/logo`,
   ];
   const source = sources[attempt];
   return (

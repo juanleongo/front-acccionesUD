@@ -18,6 +18,6 @@ export type {
   ProposalChatMessage,
   ProposalItem,
   TradingAuthorizationRecord,
-} from './brokers-mock';
+} from './brokers-models';
 
 export { AdvisorSummaryCard } from './AdvisorSummaryCard';

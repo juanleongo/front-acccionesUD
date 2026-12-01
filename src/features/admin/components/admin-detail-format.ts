@@ -44,6 +44,8 @@ const labels: Record<string, readonly [string, string]> = {
   date: ['Fecha', 'Date'],
   from: ['Desde', 'From'],
   to: ['Hasta', 'To'],
+  value: ['Valor', 'Value'],
+  as_of: ['Corte de datos', 'Data as of'],
   is_closed: ['Jornada cerrada', 'Closed session'],
   reason: ['Motivo', 'Reason'],
   status: ['Estado', 'Status'],

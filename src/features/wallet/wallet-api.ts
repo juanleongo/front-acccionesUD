@@ -3,21 +3,24 @@
 import { formatPersonName } from '@/lib/format-person-name';
 import { z } from 'zod';
 import { browserHttp } from '@/lib/api/client';
-import type {
-  CurrencyCode,
-  LedgerTransaction,
-  WalletBalance,
-} from './wallet-mock';
+import type { LedgerTransaction, WalletBalance } from './wallet-types';
+
+const decimal = z
+  .string()
+  .trim()
+  .regex(/^[+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i)
+  .transform(Number)
+  .refine(Number.isFinite);
 
 const balanceOutSchema = z.object({
   status: z.string(),
-  currency: z.string(),
-  cash: z.string().nullable(),
-  cash_withdrawable: z.string().nullable(),
-  buying_power: z.string().nullable(),
-  equity: z.string().nullable(),
-  portfolio_value: z.string().nullable(),
-  long_market_value: z.string().nullable(),
+  currency: z.literal('USD'),
+  cash: decimal.nullable(),
+  cash_withdrawable: decimal.nullable(),
+  buying_power: decimal.nullable(),
+  equity: decimal.nullable(),
+  portfolio_value: decimal.nullable(),
+  long_market_value: decimal.nullable(),
   retrieved_at: z.string(),
   unavailable: z.boolean(),
 });
@@ -37,8 +40,8 @@ const transferOutSchema = z.object({
   alpaca_transfer_id: z.string(),
   bank_relationship_id: z.string(),
   direction: z.enum(['INCOMING', 'OUTGOING']),
-  amount: z.string(),
-  currency: z.string(),
+  amount: z.string().refine((v) => decimal.safeParse(v).success),
+  currency: z.literal('USD'),
   status: z.string(),
   reason: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
@@ -61,19 +64,20 @@ export async function fetchWalletBalance(
     ...(signal ? { signal } : {}),
   });
   if (data.unavailable) return null;
-  const totalCash = Number(data.cash ?? 0);
-  const withdrawable = Number(data.cash_withdrawable ?? 0);
-  const buyingPower = Number(data.buying_power ?? withdrawable);
-  const reserved = Math.max(0, Number((totalCash - withdrawable).toFixed(2)));
-  const invested = Number(data.long_market_value ?? 0);
+  const { cash, cash_withdrawable } = data;
+  const reserved =
+    cash === null || cash_withdrawable === null
+      ? null
+      : Math.max(0, Number((cash - cash_withdrawable).toFixed(2)));
 
   return {
     currency: 'USD',
-    available_balance_usd: withdrawable,
+    available_balance_usd: cash_withdrawable,
     reserved_balance_usd: reserved,
-    invested_equity_usd: invested,
-    total_cash_usd: totalCash,
-    buying_power_usd: buyingPower,
+    invested_equity_usd: data.long_market_value,
+    total_cash_usd: cash,
+    buying_power_usd: data.buying_power,
+    equity_usd: data.equity,
   };
 }
 
@@ -101,7 +105,7 @@ export async function fetchWalletTransfers(
     ...(signal ? { signal } : {}),
   });
   const items: LedgerTransaction[] = page.items.map((item) => {
-    const rawAmount = Number(item.amount) || 0;
+    const rawAmount = Number(item.amount);
     const isIncoming = item.direction === 'INCOMING';
     const signedUsd = isIncoming ? rawAmount : -rawAmount;
     return {
@@ -110,7 +114,7 @@ export async function fetchWalletTransfers(
       concept:
         item.description ||
         (isIncoming ? 'Depósito de fondos (ACH)' : 'Retiro de fondos (ACH)'),
-      original_currency: (item.currency as CurrencyCode) || 'USD',
+      original_currency: item.currency,
       original_amount: rawAmount,
       amount_usd: signedUsd,
       fee_usd: null,
