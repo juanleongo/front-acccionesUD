@@ -201,3 +201,30 @@ it('informa el bloqueo temporal por demasiados intentos de inicio de sesión (HT
     'Demasiados intentos de inicio de sesión.',
   );
 });
+
+it('conserva el correo registrado y vuelve al inicio de sesión cuando el reto MFA expiró al verificar', async () => {
+  requestMock.mockClear();
+  render(
+    <RecoveryCodesProvider>
+      <LoginForm
+        initialEmail="mateo.benavides.accionesud@gmail.com"
+        registrationStatus="pending_broker_activation"
+        initialChallenge={{
+          mfa_token: 'expired-challenge',
+          mfa_expires_at: new Date(Date.now() - 1000).toISOString(),
+          totp_enrollment: {
+            secret: 'OESWUUCT4WQWLEG4MRS455JGECPCCR4E',
+            otpauth_uri: 'otpauth://totp/Acciones%20UD:mateo@gmail.com',
+          },
+        }}
+      />
+    </RecoveryCodesProvider>,
+  );
+  expect(await screen.findByLabelText('Correo electrónico')).toHaveValue(
+    'mateo.benavides.accionesud@gmail.com',
+  );
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'La verificación venció',
+  );
+  expect(requestMock).not.toHaveBeenCalled();
+});

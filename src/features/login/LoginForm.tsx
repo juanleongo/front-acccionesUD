@@ -67,11 +67,13 @@ const verifiedSchema = z.object({
 
 export function LoginForm({
   initialChallenge = null,
+  initialEmail = '',
   registrationStatus,
   onRegisteredUserVerified,
   registeredUserId,
 }: {
   initialChallenge?: Challenge | null;
+  initialEmail?: string;
   registrationStatus?: string;
   registeredUserId?: string;
   onRegisteredUserVerified?: () => Promise<void>;
@@ -92,7 +94,7 @@ export function LoginForm({
   const { codes: pendingCodes, setCodes: showDashboardCodes } =
     usePendingCodes();
   const [isAdminLogin, setIsAdminLogin] = useState(false);
-  const [emailValue, setEmailValue] = useState('');
+  const [emailValue, setEmailValue] = useState(initialEmail);
   const [passwordValue, setPasswordValue] = useState('');
   const [challenge, setChallenge] = useState(initialChallenge);
   const [recovery, setRecovery] = useState(false);
@@ -157,6 +159,18 @@ export function LoginForm({
         return;
       }
     } else {
+      const expiresAt = Date.parse(challenge.mfa_expires_at);
+      if (Number.isFinite(expiresAt) && Date.now() >= expiresAt) {
+        setChallenge(null);
+        setRecovery(false);
+        setError(
+          tx(
+            'La verificación venció. Ingresa de nuevo con tu correo y contraseña.',
+            'Verification expired. Sign in again with your email and password.',
+          ),
+        );
+        return;
+      }
       const verification = String(form.get('verification') ?? '').trim();
       if (recovery && !/^[a-zA-Z0-9]{10}$/.test(verification)) {
         setFieldError('verification');
@@ -217,6 +231,9 @@ export function LoginForm({
         if (result.recovery_codes?.length) {
           setCodes(result.recovery_codes);
           showDashboardCodes(result.recovery_codes);
+          if (typeof window.scrollTo === 'function') {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
         } else if (onRegisteredUserVerified) {
           await onRegisteredUserVerified();
         } else {
@@ -228,6 +245,21 @@ export function LoginForm({
       setNavigating(false);
       const status = cause instanceof ApiError && cause.metadata.status;
       if (status === 401) {
+        const challengeExpired =
+          Boolean(challenge) &&
+          Number.isFinite(Date.parse(challenge!.mfa_expires_at)) &&
+          Date.now() >= Date.parse(challenge!.mfa_expires_at);
+        if (challengeExpired) {
+          setChallenge(null);
+          setRecovery(false);
+          setError(
+            tx(
+              'La verificación venció. Ingresa de nuevo con tu correo y contraseña.',
+              'Verification expired. Sign in again with your email and password.',
+            ),
+          );
+          return;
+        }
         setError(
           challenge
             ? tx(

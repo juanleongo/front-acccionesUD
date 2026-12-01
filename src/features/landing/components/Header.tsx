@@ -65,7 +65,7 @@ export function Header() {
         {tx('Saltar al contenido', 'Skip to content')}
       </a>
       <header className={styles.header}>
-        <div className={`${styles.container} ${styles.headerInner}`}>
+        <div className={styles.headerInner}>
           <Brand />
           <nav
             id="main-navigation"

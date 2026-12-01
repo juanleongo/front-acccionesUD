@@ -40,11 +40,13 @@ export function OrderForm({
   editing,
   onOrderCreated,
   onStopEditing,
+  initialOrderType = 'market',
 }: {
   initialSymbol?: string | undefined;
   editing?: OrderDetail | undefined;
   onOrderCreated: (order: OrderDetail) => void;
   onStopEditing?: () => void;
+  initialOrderType?: OrderInput['type'];
 }) {
   const { locale, tx } = useLocale();
   const typeLabels = getOrderTypeLabels(locale);
@@ -53,7 +55,7 @@ export function OrderForm({
       ? {
           symbol: editing.symbol,
           side: editing.side,
-          qty: editing.qty,
+          qty: editing.qty.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, ''),
           type: editing.type,
           order_class: editing.order_class,
           time_in_force: editing.time_in_force,
@@ -83,7 +85,7 @@ export function OrderForm({
           symbol: initialSymbol ?? '',
           side: 'buy',
           qty: '1',
-          type: 'market',
+          type: initialOrderType,
           order_class: 'simple',
           time_in_force: 'day',
           schedule_if_closed: false,
@@ -115,7 +117,9 @@ export function OrderForm({
     budgetCap?.input === JSON.stringify(estimateInput(draft))
       ? budgetCap
       : null;
-  const [amountEntry, setAmountEntry] = useState(false);
+  const [amountEntry, setAmountEntry] = useState(
+    !editing && initialOrderType === 'market',
+  );
   const [estimateTouched, setEstimateTouched] = useState(Boolean(editing));
   const [preview, setPreview] = useState<Preview | null>(null);
   const [ack, setAck] = useState(false);
@@ -136,8 +140,8 @@ export function OrderForm({
 
   function update(changes: Partial<OrderInput>) {
     if ('symbol' in changes || 'side' in changes) {
-      setAmountEntry(false);
       setEstimateTouched(false);
+      setBudgetCap(null);
     } else if (
       'qty' in changes ||
       'limit_price' in changes ||
@@ -186,15 +190,19 @@ export function OrderForm({
     if (!draft.symbol)
       return tx('Selecciona un instrumento.', 'Select an instrument.');
     const qtyNum = Number(draft.qty);
-    if (!draft.qty.trim() || !Number.isFinite(qtyNum) || qtyNum <= 0) {
+    if (
+      !/^\d+(?:\.\d{1,9})?$/.test(draft.qty) ||
+      !Number.isFinite(qtyNum) ||
+      qtyNum <= 0
+    ) {
       return tx(
-        'Ingresa una cantidad válida de acciones mayor a cero.',
-        'Enter a valid share quantity greater than zero.',
+        'Ingresa una cantidad de acciones mayor a cero, con un máximo de 9 decimales.',
+        'Enter a share quantity greater than zero, with up to 9 decimal places.',
       );
     }
     const wholeRequired =
       draft.order_class === 'bracket' || draft.type === 'trailing_stop';
-    if (wholeRequired && (!Number.isInteger(qtyNum) || qtyNum < 1)) {
+    if (wholeRequired && (!/^\d+(?:\.0+)?$/.test(draft.qty) || qtyNum < 1)) {
       return tx(
         'Las órdenes bracket y trailing stop requieren una cantidad entera mínima de 1 acción.',
         'Bracket and trailing stop orders require an integer quantity of at least 1 share.',
@@ -474,15 +482,62 @@ export function OrderForm({
             />
           )}
 
-          {!editing && draft.symbol && draft.side === 'buy' && (
+          {!editing && (
+            <fieldset className={guidance.budgetModes}>
+              <legend className={guidance.title}>
+                {tx('Elige cómo operar', 'Choose how to trade')}
+              </legend>
+              {[true, false].map((byAmount) => (
+                <label
+                  key={String(byAmount)}
+                  className={`${guidance.budgetMode} ${amountEntry === byAmount ? guidance.budgetModeSelected : ''}`}
+                >
+                  <input
+                    type="radio"
+                    name="order-entry-mode"
+                    checked={amountEntry === byAmount}
+                    onChange={() => {
+                      setAmountEntry(byAmount);
+                      setBudgetCap(null);
+                      resetReview();
+                      if (byAmount) {
+                        setDraft((previous) => ({
+                          ...previous,
+                          side: 'buy',
+                          qty: '',
+                        }));
+                        setEstimateTouched(false);
+                      }
+                    }}
+                  />
+                  <span>
+                    <strong>
+                      {byAmount
+                        ? tx('Por monto en USD', 'By amount in USD')
+                        : tx('Por cantidad de acciones', 'By share quantity')}
+                    </strong>
+                    <small>
+                      {byAmount
+                        ? tx(
+                            'Elige tu presupuesto de compra; calculamos las acciones.',
+                            'Choose your purchase budget; we calculate the shares.',
+                          )
+                        : tx(
+                            'Compra o vende acciones enteras o fraccionadas.',
+                            'Buy or sell whole or fractional shares.',
+                          )}
+                    </small>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+
+          {!editing && amountEntry && draft.symbol && (
             <OrderBudgetCalculator
               key={`budget-${draft.symbol}`}
               symbol={draft.symbol}
               scheduleIfClosed={draft.schedule_if_closed}
-              onOpenChange={(value) => {
-                setAmountEntry(value);
-                resetReview();
-              }}
               onReset={() => {
                 setDraft((previous) =>
                   budgetCap?.input === JSON.stringify(estimateInput(previous))
@@ -551,28 +606,31 @@ export function OrderForm({
                   <input
                     className={`${styles.input} ${styles.tabularNum}`}
                     required
-                    type="number"
-                    min={
-                      draft.order_class === 'bracket' ||
-                      draft.type === 'trailing_stop'
-                        ? '1'
-                        : '0.000000001'
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={
+                      locale === 'es' ? draft.qty.replace('.', ',') : draft.qty
                     }
-                    step={
-                      draft.order_class === 'bracket' ||
-                      draft.type === 'trailing_stop'
-                        ? '1'
-                        : '0.000000001'
-                    }
-                    value={draft.qty}
-                    onChange={(e) => update({ qty: e.target.value })}
+                    onChange={(e) => {
+                      const value = e.target.value.replace(',', '.');
+                      update({
+                        qty: value.startsWith('.') ? `0${value}` : value,
+                      });
+                    }}
+                    onBlur={() => {
+                      const normalized = draft.qty
+                        .replace(/(\.\d*?)0+$/, '$1')
+                        .replace(/\.$/, '');
+                      if (normalized !== draft.qty) update({ qty: normalized });
+                    }}
                     aria-describedby="order-quantity-help"
                     aria-labelledby="order-quantity-label"
                   />
                   <span id="order-quantity-help" className={styles.fieldHint}>
                     {tx(
-                      'Es el número de acciones, no el importe en dólares. 1 significa una acción.',
-                      'This is the number of shares, not a dollar amount. 1 means one share.',
+                      '1 equivale a una acción; 0,5 equivale a media acción. Para elegir un importe en dólares, usa «Por monto en USD».',
+                      '1 means one share; 0.5 means half a share. To choose a dollar amount, use “By amount in USD”.',
                     )}
                   </span>
                 </label>

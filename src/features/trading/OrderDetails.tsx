@@ -6,6 +6,7 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { QUERY_STALE_TIMES, queryKeys } from '@/lib/api';
 import { formatMarketDateTime } from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
+import { formatShareQuantity } from '@/lib/share-quantity';
 import {
   OrderActionConfirmForm,
   type OrderPendingAction,
@@ -105,6 +106,7 @@ export function OrderDetails({
   }
 
   const order = query.data;
+  const singleShare = order && formatShareQuantity(order.qty, locale) === '1';
   const pending = order?.reauthorizations.find(
     (item) => item.decision === null,
   );
@@ -128,7 +130,8 @@ export function OrderDetails({
               {order.side === 'buy'
                 ? tx('Compra de', 'Buy')
                 : tx('Venta de', 'Sell')}{' '}
-              {order.qty} {tx('acciones', 'shares')} ·{' '}
+              {formatShareQuantity(order.qty, locale)}{' '}
+              {singleShare ? tx('acción', 'share') : tx('acciones', 'shares')} ·{' '}
               {formatTimeInForce(order.time_in_force, locale)}
             </p>
           )}
@@ -185,7 +188,11 @@ export function OrderDetails({
                 {tx('Ejecutadas', 'Filled')}
               </span>
               <span className={styles.detailTileValue}>
-                {order.filled_qty} / {order.qty} {tx('acciones', 'shares')}
+                {formatShareQuantity(order.filled_qty, locale)} {tx('de', 'of')}{' '}
+                {formatShareQuantity(order.qty, locale)}{' '}
+                {singleShare
+                  ? tx('acción solicitada', 'requested share')
+                  : tx('acciones solicitadas', 'requested shares')}
               </span>
             </div>
             <div className={styles.detailTile}>

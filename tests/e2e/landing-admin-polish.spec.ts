@@ -26,7 +26,9 @@ for (const locale of ['es', 'en'] as const) {
     await page.goto('/');
     const hero = page.locator('section[aria-labelledby="hero-title"]');
     await expect(hero.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(hero.getByRole('link')).toHaveCount(0);
+    await expect(
+      hero.locator('a[href="/login"], a[href="/registro"]'),
+    ).toHaveCount(0);
     await expect(hero.getByRole('button')).toHaveCount(0);
     await expect(hero).not.toContainText(
       /Simulación bursátil profesional|Real-time professional stock/,

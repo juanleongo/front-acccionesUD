@@ -20,6 +20,13 @@ const VERSION_TABLE: ReadonlyArray<readonly [number, number, number]> = [
   [346, 18, 4], // V10: 271 bytes
 ];
 
+const VERSION_INFO_BITS: Readonly<Record<number, number>> = {
+  7: 0x07c94,
+  8: 0x085bc,
+  9: 0x09a99,
+  10: 0x0a4d3,
+};
+
 const ALIGNMENT_POS: ReadonlyArray<readonly number[]> = [
   [],
   [],
@@ -76,7 +83,7 @@ function rsRemainder(data: number[], degree: number): number[] {
   return rem;
 }
 
-function buildQrMatrix(text: string): boolean[][] {
+export function buildQrMatrix(text: string): boolean[][] {
   const bytes = Array.from(new TextEncoder().encode(text));
   let version = 1;
   while (version <= 10) {
@@ -209,6 +216,17 @@ function buildQrMatrix(text: string): boolean[][] {
   }
   setFunction(size - 8, 8, true); // Dark module
 
+  const versionBits = VERSION_INFO_BITS[version];
+  if (versionBits !== undefined) {
+    for (let k = 0; k < 18; k++) {
+      const dark = ((versionBits >> k) & 1) === 1;
+      const major = Math.floor(k / 3);
+      const minor = size - 11 + (k % 3);
+      setFunction(major, minor, dark);
+      setFunction(minor, major, dark);
+    }
+  }
+
   // Place data bits + apply mask 0 ((r + c) % 2 === 0)
   let bitIdx = 0;
   const totalBits = finalCodewords.length * 8;
@@ -234,14 +252,14 @@ function buildQrMatrix(text: string): boolean[][] {
     upward = !upward;
   }
 
-  // Format bits for EC Level L (01) and Mask 0 (000) -> 0x77c4
+  // Format bits for EC Level L (01) and Mask 0 (000) -> 0x77c4 (ISO 18004 places bit 14..0).
   const formatBits = 0x77c4;
   const getFormatBit = (i: number) => ((formatBits >> i) & 1) === 1;
-  for (let i = 0; i <= 5; i++) modules[8]![i] = getFormatBit(i);
-  modules[8]![7] = getFormatBit(6);
+  for (let i = 0; i <= 5; i++) modules[8]![i] = getFormatBit(14 - i);
+  modules[8]![7] = getFormatBit(8);
   modules[8]![8] = getFormatBit(7);
-  modules[7]![8] = getFormatBit(8);
-  for (let i = 9; i < 15; i++) modules[14 - i]![8] = getFormatBit(i);
+  modules[7]![8] = getFormatBit(6);
+  for (let i = 9; i < 15; i++) modules[14 - i]![8] = getFormatBit(14 - i);
   for (let i = 0; i < 8; i++) modules[8]![size - 1 - i] = getFormatBit(i);
   for (let i = 8; i < 15; i++) modules[size - 15 + i]![8] = getFormatBit(i);
 

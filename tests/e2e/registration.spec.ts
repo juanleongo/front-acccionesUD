@@ -1,5 +1,109 @@
 import { expect, test } from '@playwright/test';
 
+for (const locale of ['es', 'en'] as const)
+  for (const theme of ['light', 'dark'] as const) {
+    test(`intereses profesionales del comisionista ${locale}/${theme}`, async ({
+      page,
+    }, info) => {
+      await page.addInitScript(
+        ({ locale, theme }) => {
+          localStorage.setItem('acciones_ud_locale', locale);
+          localStorage.setItem('acciones_ud_theme', theme);
+        },
+        { locale, theme },
+      );
+      await page.route('**/api/**', (route) =>
+        route.fulfill({ status: 401, json: { code: 'NOT_AUTHENTICATED' } }),
+      );
+      await page.route('**/api/v1/auth/interest-options', (route) =>
+        route.fulfill({
+          json: {
+            markets: ['NASDAQ', 'NYSE'],
+            sectors: ['Tecnología', 'Finanzas'],
+          },
+        }),
+      );
+      await page.goto('/registro/broker');
+      for (const [name, value] of Object.entries({
+        first_names: 'Ana',
+        last_names: 'Ruiz',
+        email: 'ana@example.org',
+        phone: '+573001234567',
+        password: 'Prueba123',
+      }))
+        await page.locator(`[name="${name}"]`).fill(value);
+      await page.locator('select[name="country"]').selectOption('CO');
+      const next = page.getByRole('button', {
+        name: locale === 'es' ? 'Continuar' : 'Continue',
+        exact: true,
+      });
+      await next.click();
+      await page.locator('[name="firm_name"]').fill('Firma Uno');
+      await page.locator('[name="license_number"]').fill('LIC-24');
+      await next.click();
+      const preferences = page.getByRole('group', {
+        name:
+          locale === 'es'
+            ? 'Intereses profesionales'
+            : 'Professional interests',
+        exact: true,
+      });
+      await expect(preferences).toBeVisible();
+      await expect(preferences.getByRole('radiogroup')).toHaveCount(0);
+      await expect(
+        preferences.locator(
+          '[name="investor_level"], [name="broker_requested"], [name="premium_requested"]',
+        ),
+      ).toHaveCount(0);
+      await preferences
+        .getByRole('button', { name: 'NASDAQ', exact: true })
+        .click();
+      await preferences
+        .getByRole('button', { name: 'Tecnología', exact: true })
+        .click();
+      await preferences.locator('[name="monthly_report"]').check();
+      for (const width of [320, 390, 768, 1440, 2560]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect
+          .poll(() =>
+            page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          )
+          .toBe(true);
+        for (const control of await preferences.getByRole('button').all()) {
+          const box = await control.boundingBox();
+          if (box) {
+            expect(box.x).toBeGreaterThanOrEqual(0);
+            expect(box.x + box.width).toBeLessThanOrEqual(width);
+          }
+        }
+        if ([390, 1440].includes(width)) {
+          await page.evaluate(() =>
+            window.scrollTo({ top: 0, behavior: 'instant' }),
+          );
+          await page.screenshot({
+            path: info.outputPath(`broker-interests-${width}.png`),
+            fullPage: true,
+          });
+        }
+      }
+      await next.click();
+      await page
+        .getByRole('button', {
+          name: locale === 'es' ? 'Atrás' : 'Back',
+          exact: true,
+        })
+        .click();
+      await expect(
+        preferences.getByRole('button', { name: 'NASDAQ', exact: true }),
+      ).toHaveAttribute('aria-pressed', 'true');
+      await expect(
+        preferences.locator('[name="monthly_report"]'),
+      ).toBeChecked();
+    });
+  }
+
 for (const broker of [false, true]) {
   test(
     'registro de ' + (broker ? 'comisionista' : 'inversionista'),
@@ -17,9 +121,9 @@ for (const broker of [false, true]) {
         terms_accepted: true,
         monthly_report: broker,
         interests: broker ? ['NASDAQ', 'Tecnología'] : [],
-        investor_level: broker ? 'experienced' : null,
+        investor_level: null,
         broker_requested: false,
-        premium_requested: broker,
+        premium_requested: false,
         ...(broker ? { firm_name: 'Firma Uno', license_number: 'LIC-24' } : {}),
       };
       let attempts = 0;
@@ -146,15 +250,15 @@ for (const broker of [false, true]) {
         await page.getByLabel('Nombre de la firma').fill('Firma Uno');
         await page.getByLabel('Número de licencia profesional').fill('LIC-24');
         await next.click();
-        await page
-          .getByLabel('Nivel de experiencia')
-          .selectOption('experienced');
+        await expect(page.getByRole('radiogroup')).toHaveCount(0);
+        await expect(
+          page.locator('[name="premium_requested"], [name="broker_requested"]'),
+        ).toHaveCount(0);
         await page.getByRole('button', { name: 'NASDAQ', exact: true }).click();
         await page
           .getByRole('button', { name: 'Tecnología', exact: true })
           .click();
         await page.getByLabel('Recibir el informe mensual').check();
-        await page.getByLabel('Solicitar el plan prémium').check();
       }
       await next.click();
       if (!broker) {

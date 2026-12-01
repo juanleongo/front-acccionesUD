@@ -6,9 +6,13 @@ import {
   formatMarketDateTime,
   formatUsd,
 } from '@/lib/formatters';
+import { formatShareQuantity } from '@/lib/share-quantity';
 import { useLocale } from '@/lib/i18n';
 import { fieldLabels, valueLabels } from './notification-labels';
 import styles from './notifications.module.css';
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const monetaryFields = new Set([
   'amount',
@@ -43,6 +47,11 @@ export function NoticeDetails({
 
   function render(value: unknown, key: string, depth = 0): ReactNode {
     if (value == null) return tx('No informado', 'Not provided');
+    if (
+      /(^|_)(qty|quantity)$/.test(key) &&
+      (typeof value === 'string' || typeof value === 'number')
+    )
+      return formatShareQuantity(value, locale);
     if (depth > 6) return tx('Detalle no disponible', 'Detail unavailable');
     if (Array.isArray(value))
       return value.length ? (
@@ -95,6 +104,13 @@ export function NoticeDetails({
         locale,
         { timeZone: 'America/Bogota', includeTime: value.length > 10 },
       );
+    if (typeof value === 'string' && UUID_PATTERN.test(value)) {
+      return (
+        <code className={styles.refCode} title={value}>
+          #{value.slice(0, 8).toUpperCase()}
+        </code>
+      );
+    }
     return typeof value === 'string' && valueLabels[value]
       ? tx(...valueLabels[value])
       : String(value);

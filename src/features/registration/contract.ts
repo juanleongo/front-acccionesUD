@@ -16,6 +16,7 @@ export const resultSchema = z.object({
 
 export function readRegistration(form: FormData, kind: RegistrationKind) {
   const value = (key: string) => String(form.get(key) ?? '');
+  const investor = kind === 'investor';
   // Interest values come from the backend catalog; the UI only toggles them.
   const interests = form
     .getAll('interests')
@@ -31,9 +32,9 @@ export function readRegistration(form: FormData, kind: RegistrationKind) {
     terms_accepted: form.has('terms_accepted'),
     monthly_report: form.has('monthly_report'),
     interests: [...new Set(interests)],
-    investor_level: value('investor_level') || null,
-    broker_requested: form.has('broker_requested'),
-    premium_requested: form.has('premium_requested'),
+    investor_level: investor ? value('investor_level') || null : null,
+    broker_requested: investor && form.has('broker_requested'),
+    premium_requested: investor && form.has('premium_requested'),
     ...(kind === 'broker'
       ? {
           firm_name: value('firm_name').trim(),

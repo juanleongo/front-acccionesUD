@@ -453,3 +453,257 @@ it('una edición local del perfil no conserva roles que el servidor ya cambió',
   await waitFor(() => expect(replace).toHaveBeenCalledWith('/admin'));
   expect(screen.queryByText('Nueva Orden')).not.toBeInTheDocument();
 });
+
+it('muestra estado de activación pendiente y perfil sin consultar APIs de inversión para comisionistas pendientes', async () => {
+  let investmentReads = 0;
+  mockServer.use(
+    http.get('*/api/v1/users/me', () =>
+      HttpResponse.json({
+        ...sampleProfile,
+        account_status: 'pending_broker_activation',
+        roles: [],
+        kyc_status: null,
+        broker_requested: true,
+      }),
+    ),
+    http.get(/\/api\/v1\/(wallet|kyc|instruments|portfolio|orders)/, () => {
+      investmentReads++;
+      return HttpResponse.json({}, { status: 403 });
+    }),
+  );
+  renderDashboard();
+  expect(
+    await screen.findByRole('heading', {
+      name: 'Tu cuenta de comisionista está pendiente de activación',
+    }),
+  ).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Mi perfil' })).toBeVisible();
+  expect(investmentReads).toBe(0);
+});
+
+it('muestra un dashboard operativo dedicado para comisionistas certificados y permite alternar al espacio inversionista', async () => {
+  let personalReads = 0;
+  const instant = '2026-11-30T14:00:00Z';
+  mockServer.use(
+    http.get('*/api/v1/users/me', () =>
+      HttpResponse.json({
+        ...sampleProfile,
+        user_id: 'broker-1',
+        first_names: 'CARLOS',
+        last_names: 'RODRIGUEZ',
+        roles: ['broker', 'investor'],
+        investor_level: 'beginner',
+      }),
+    ),
+    http.get('*/api/v1/kyc/status', () => {
+      personalReads++;
+      return HttpResponse.json({ has_account: false, status: null });
+    }),
+    http.get('*/api/v1/wallet/balances', () => {
+      personalReads++;
+      return HttpResponse.json(sampleWalletBalance);
+    }),
+    http.get('*/api/v1/broker/clients', () =>
+      HttpResponse.json([
+        {
+          investor_id: 'inv-1',
+          name: 'Laura Gómez',
+          link_id: 'link-1',
+          since: instant,
+          trading_authorized: true,
+          order_review_enabled: true,
+        },
+      ]),
+    ),
+    http.get('*/api/v1/broker/link-requests', () =>
+      HttpResponse.json([
+        {
+          id: 'req-1',
+          investor_id: 'inv-2',
+          investor_name: 'Mateo Ruiz',
+          requested_at: instant,
+        },
+      ]),
+    ),
+    http.get('*/api/v1/broker/proposals', () =>
+      HttpResponse.json({
+        items: [
+          {
+            id: 'prop-1',
+            link_id: 'link-1',
+            status: 'accepted',
+            status_reason: null,
+            current_version: 1,
+            accepted_version: 1,
+            order_id: null,
+            failure_code: null,
+            broker: { id: 'broker-1', name: 'Carlos Rodriguez' },
+            investor: { id: 'inv-1', name: 'Laura Gómez' },
+            created_at: instant,
+            updated_at: instant,
+            expires_at: instant,
+            symbol: 'NVDA',
+            side: 'buy',
+            qty: '5',
+            type: 'market',
+            estimated_cost: '710.00',
+          },
+        ],
+        next_cursor: null,
+      }),
+    ),
+    http.get('*/api/v1/broker/order-reviews', () =>
+      HttpResponse.json([
+        {
+          id: 'ord-1',
+          symbol: 'AAPL',
+          side: 'buy',
+          qty: '2',
+          type: 'market',
+          status: 'pending_broker_review',
+          limit_price: null,
+          estimated_amount: '440.00',
+          created_at: instant,
+        },
+      ]),
+    ),
+    http.get('*/api/v1/brokers/broker-1', () =>
+      HttpResponse.json({
+        id: 'broker-1',
+        name: 'Carlos Rodriguez',
+        firm_name: 'UD Capital S.A.',
+        specialty: '',
+        years_experience: 8,
+        certifications: ['AMV', 'CFA'],
+        description: '',
+        reputation: {
+          broker_id: 'broker-1',
+          name: 'Carlos Rodriguez',
+          average: '4.9',
+          reviews_count: 14,
+          converted_proposals: 11,
+          distinct_investors: 6,
+          years_experience: 8,
+          broker_since: instant,
+        },
+      }),
+    ),
+  );
+
+  renderDashboard('dashboard');
+
+  expect(
+    await screen.findByRole('heading', {
+      name: 'Portal del Comisionista · Resumen Operativo',
+    }),
+  ).toBeVisible();
+  expect(screen.getByText('Comisionista Certificado')).toBeVisible();
+  expect(
+    await screen.findByRole('button', { name: 'Nueva Propuesta' }),
+  ).toBeVisible();
+  expect(screen.queryByText('Nueva Orden')).not.toBeInTheDocument();
+  expect(
+    screen.queryByText(/Guía Didáctica Activa · Modo Principiante/),
+  ).not.toBeInTheDocument();
+
+  expect(await screen.findByText('Laura Gómez')).toBeVisible();
+  expect(screen.getByText('Mateo Ruiz')).toBeVisible();
+  expect(screen.getByText(/5 NVDA/)).toBeVisible();
+  expect(
+    screen.getByText('1 orden espera tu firma de comisionista'),
+  ).toBeVisible();
+  expect(
+    screen.getByText('Completa tu ficha pública en el directorio de asesores'),
+  ).toBeVisible();
+  expect(screen.getByText('1 cliente activo · 1 solicitud')).toBeVisible();
+  expect(screen.queryByText('Accesos Rápidos')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Reportes' })).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'Revisión de órdenes' }),
+  ).toBeVisible();
+  expect(
+    within(screen.getByRole('main')).getByText(sampleProfile.email),
+  ).toBeVisible();
+  expect(personalReads).toBe(0);
+  expect(
+    screen.queryByRole('button', { name: 'Terminal de Órdenes' }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Premium' }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Mi cuenta y seguridad' }),
+  );
+  const accountDialog = screen.getByRole('dialog', {
+    name: 'Mi cuenta y seguridad',
+  });
+  expect(
+    within(accountDialog).queryByText('Nivel de Inversor'),
+  ).not.toBeInTheDocument();
+  expect(
+    within(accountDialog).queryByRole('button', { name: /Editar Intereses/ }),
+  ).not.toBeInTheDocument();
+  expect(
+    within(accountDialog).queryByText(/Trámite KYC/),
+  ).not.toBeInTheDocument();
+  fireEvent.click(
+    within(accountDialog).getByRole('button', { name: 'Cerrar ventana' }),
+  );
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Espacio Inversionista' }),
+  );
+  expect(
+    await screen.findByRole('heading', {
+      name: 'Panel de Control · Resumen General',
+    }),
+  ).toBeVisible();
+  expect(
+    await screen.findByText(/Tus inversiones activas · Principales posiciones/),
+  ).toBeVisible();
+  expect(personalReads).toBeGreaterThan(0);
+  expect(
+    screen.getByRole('button', { name: 'Terminal de Órdenes' }),
+  ).toBeVisible();
+
+  fireEvent.click(
+    screen.getByRole('button', { name: '← Volver a Portal Comisionista' }),
+  );
+  expect(
+    await screen.findByRole('heading', {
+      name: 'Portal del Comisionista · Resumen Operativo',
+    }),
+  ).toBeVisible();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Reportes' }));
+  expect(await screen.findByRole('tab', { name: 'Reportes' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Nueva Propuesta' }));
+  expect(
+    await screen.findByRole('tab', { name: 'Emitir propuesta' }),
+  ).toHaveAttribute('aria-selected', 'true');
+});
+
+it('muestra saldos reales en cero cuando el inversionista aún no tiene cuenta KYC ni billetera', async () => {
+  mockServer.use(
+    http.get('*/api/v1/users/me', () => HttpResponse.json(sampleProfile)),
+    http.get('*/api/v1/kyc/status', () =>
+      HttpResponse.json({ has_account: false, status: null }),
+    ),
+    http.get('*/api/v1/wallet/balances', () =>
+      HttpResponse.json({ code: 'KYC_REQUIRED' }, { status: 404 }),
+    ),
+    http.get('*/api/v1/markets', () => HttpResponse.json([])),
+  );
+
+  renderDashboard('dashboard');
+
+  expect(
+    await screen.findByText('Sin cuenta KYC activa · Saldo real $0.00'),
+  ).toBeVisible();
+  expect(screen.queryByText('$100,000.00')).not.toBeInTheDocument();
+  expect(screen.queryByText('$64,450.00')).not.toBeInTheDocument();
+});

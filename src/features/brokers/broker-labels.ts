@@ -1,5 +1,16 @@
 import type { Locale } from '@/lib/i18n/locale';
 
+export function formatBrokerOrderType(type: string, locale: Locale = 'es') {
+  const labels: Record<string, [string, string]> = {
+    market: ['Mercado', 'Market'],
+    limit: ['Límite', 'Limit'],
+    stop: ['Stop', 'Stop'],
+    stop_limit: ['Stop con límite', 'Stop limit'],
+    trailing_stop: ['Stop dinámico', 'Trailing stop'],
+  };
+  return labels[type]?.[locale === 'es' ? 0 : 1] ?? type;
+}
+
 export const linkStatusLabels: Record<string, string> = {
   requested: 'Solicitud enviada',
   active: 'Vínculo activo',

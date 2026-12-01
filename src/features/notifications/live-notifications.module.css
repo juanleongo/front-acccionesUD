@@ -1,0 +1,125 @@
+.stack {
+  position: fixed;
+  bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + 3.5rem);
+  right: max(1rem, env(safe-area-inset-right));
+  z-index: 35;
+  width: min(26rem, calc(100vw - 2rem));
+  max-height: min(27rem, calc(100dvh - 7rem));
+  overflow-y: auto;
+  display: grid;
+  gap: 0.65rem;
+  pointer-events: none;
+  font-family: var(--font-family-body);
+}
+.toast,
+.connection {
+  pointer-events: auto;
+  padding: 1rem;
+  background: var(--color-card-accent-gradient);
+  color: var(--color-text);
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  overflow-wrap: anywhere;
+}
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.icon {
+  display: grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: var(--radius-md);
+  background: var(--color-primary-soft);
+  flex-shrink: 0;
+  color: var(--color-primary);
+}
+.heading strong {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-size-base);
+  font-weight: 800;
+}
+.toast p {
+  max-height: 13rem;
+  overflow-y: auto;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  line-height: 1.6;
+  margin: 0.75rem 0;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.actions span,
+.connection {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+.stack button {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-control);
+  color: var(--color-primary);
+  padding: 0.6rem 0.8rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+.stack .primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  background: var(--color-button);
+  border-color: var(--color-button);
+  color: var(--color-on-button);
+}
+.stack button:hover:not(:disabled) {
+  border-color: var(--color-primary);
+}
+.announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.stack .close {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  padding: 0.5rem;
+}
+.stack button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.connection {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast {
+    animation: arrive 180ms ease-out;
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: translateY(0.5rem);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}

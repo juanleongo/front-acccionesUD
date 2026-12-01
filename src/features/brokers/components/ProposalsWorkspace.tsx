@@ -1,7 +1,12 @@
 'use client';
+
+import { formatMarketDateTime, formatUsd } from '@/lib/formatters';
+import { formatShareQuantity } from '@/lib/share-quantity';
+import { Icon } from '@/components/ui/Icon';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocale } from '@/lib/i18n';
+import type { Locale } from '@/lib/i18n/locale';
 import * as api from '../brokers-api';
 import * as s from '../brokers-schemas';
 import { proposalStatusLabels, formatProposalStatus } from '../broker-labels';
@@ -11,20 +16,60 @@ import { BrokerPortalNewProposalTab } from './BrokerPortalNewProposalTab';
 import { BrokerConfirmDialog, type Confirmation } from './BrokerConfirmDialog';
 import { HistoryFilters, Pager } from './HistoryFilters';
 import styles from '../brokers.module.css';
+
+function formatActorRole(actorRole: string, locale: Locale): string {
+  const key = actorRole.toLowerCase();
+  if (key === 'investor') return locale === 'es' ? 'Inversionista' : 'Investor';
+  if (key === 'broker') return locale === 'es' ? 'Comisionista' : 'Broker';
+  return actorRole;
+}
+
+function formatDecisionLabel(decision: string, locale: Locale): string {
+  const key = decision.toLowerCase();
+  if (key === 'accept') return locale === 'es' ? 'Aceptada' : 'Accepted';
+  if (key === 'reject') return locale === 'es' ? 'Rechazada' : 'Rejected';
+  if (key === 'approve') return locale === 'es' ? 'Aprobada' : 'Approved';
+  if (key === 'decline' || key === 'declined_by_broker')
+    return locale === 'es' ? 'Declinada' : 'Declined';
+  if (key === 'withdraw') return locale === 'es' ? 'Retirada' : 'Withdrawn';
+  return decision;
+}
+
+function decisionBadgeClass(decision: string): string | undefined {
+  const key = decision.toLowerCase();
+  if (key === 'accept' || key === 'approve') return styles.badgeSuccess;
+  if (
+    key === 'reject' ||
+    key === 'decline' ||
+    key === 'declined_by_broker' ||
+    key === 'withdraw'
+  )
+    return styles.badgeError;
+  return styles.badgeWarning;
+}
 export function ProposalsWorkspace({
   role,
   userId,
   onNavigateToOrder,
+  initialProposalId,
+  initialStatus,
 }: {
   role: api.BrokerRole;
   userId: string;
+  initialProposalId?: string | undefined;
+  initialStatus?: string | undefined;
   onNavigateToOrder?: ((symbol: string) => void) | undefined;
 }) {
   const { tx, locale } = useLocale();
   const action = useBrokerAction();
-  const [filters, setFilters] = useState<api.Filters>({});
+  const [filters, setFilters] = useState<api.Filters>(
+    initialStatus ? { status: initialStatus } : {},
+  );
   const [cursors, setCursors] = useState(['']);
-  const [selected, setSelected] = useState('');
+  const [selected, setSelected] = useState(initialProposalId ?? '');
+  const [entrySelected, setEntrySelected] = useState(
+    Boolean(initialProposalId),
+  );
   const [messageCursors, setMessageCursors] = useState(['']);
   const [editing, setEditing] = useState(false);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
@@ -37,9 +82,15 @@ export function ProposalsWorkspace({
         signal,
       ),
     retry: false,
+    refetchInterval: 3000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   });
   const id =
-    page.data?.items.find((p) => p.id === selected)?.id ??
+    (entrySelected
+      ? selected
+      : page.data?.items.find((p) => p.id === selected)?.id) ??
     page.data?.items[0]?.id ??
     '';
   const detail = useQuery({
@@ -47,6 +98,10 @@ export function ProposalsWorkspace({
     queryFn: ({ signal }) => api.fetchProposalDetail(role, id, signal),
     enabled: Boolean(id),
     retry: false,
+    refetchInterval: 3000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   });
   const messages = useQuery({
     queryKey: ['brokers', userId, role, 'messages', id, messageCursors.at(-1)],
@@ -62,11 +117,16 @@ export function ProposalsWorkspace({
       ),
     enabled: Boolean(id),
     retry: false,
+    refetchInterval: 3000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   });
   const proposal = detail.data ? api.proposalView(detail.data) : null;
   return (
     <div className={styles.liveFields}>
       <HistoryFilters
+        initialStatus={initialStatus}
         states={Object.fromEntries(
           Object.keys(proposalStatusLabels).map((status) => [
             status,
@@ -77,6 +137,7 @@ export function ProposalsWorkspace({
           setFilters(value);
           setCursors(['']);
           setSelected('');
+          setEntrySelected(false);
           setMessageCursors(['']);
           setEditing(false);
         }}
@@ -112,7 +173,7 @@ export function ProposalsWorkspace({
       {page.isSuccess && (
         <fieldset
           className={styles.liveFields}
-          disabled={action.busy || detail.isFetching}
+          disabled={action.busy || (Boolean(id) && detail.isPending)}
         >
           <InvestorProposalsTab
             key={id}
@@ -122,6 +183,7 @@ export function ProposalsWorkspace({
             brokerMode={role === 'broker'}
             onSelectProposal={(next) => {
               setSelected(next);
+              setEntrySelected(false);
               setEditing(false);
               setMessageCursors(['']);
             }}
@@ -141,7 +203,9 @@ export function ProposalsWorkspace({
             onSendMessage={(body) =>
               action.run(() => api.sendProposalMessage(role, id, body))
             }
-            onNavigateToOrder={onNavigateToOrder}
+            onNavigateToOrder={
+              role === 'investor' ? onNavigateToOrder : undefined
+            }
           />
           {messages.data && messages.data.items.length > 0 && (
             <Pager
@@ -153,14 +217,36 @@ export function ProposalsWorkspace({
               }
             />
           )}
-          {proposal && (
-            <p className={styles.fieldHint}>
-              {proposal.order_id
-                ? `${tx('Orden creada', 'Order created')}: ${proposal.order_id}`
-                : ''}{' '}
-              {proposal.failure_code || proposal.status_reason || ''}
-            </p>
-          )}
+          {proposal &&
+            (proposal.order_id ||
+              proposal.failure_code ||
+              proposal.status_reason) && (
+              <div
+                className={
+                  proposal.failure_code
+                    ? `${styles.orderLinkedBanner} ${styles.orderLinkedBannerWarn}`
+                    : styles.orderLinkedBanner
+                }
+              >
+                {proposal.order_id && (
+                  <div className={styles.orderLinkedTitle}>
+                    <Icon name="check" size={16} />
+                    <span>{tx('Orden creada', 'Order created')}</span>
+                    <span
+                      className={styles.orderIdChip}
+                      title={proposal.order_id}
+                    >
+                      #{proposal.order_id.slice(0, 8).toUpperCase()}
+                    </span>
+                  </div>
+                )}
+                {(proposal.failure_code || proposal.status_reason) && (
+                  <span className={styles.versionMeta}>
+                    {proposal.failure_code || proposal.status_reason}
+                  </span>
+                )}
+              </div>
+            )}
           {role === 'broker' &&
             proposal &&
             ['sent', 'accepted'].includes(proposal.status) && (
@@ -279,8 +365,9 @@ export function ProposalsWorkspace({
                         type: proposal.type,
                         limitPrice: proposal.limit_price ?? '',
                       }}
+                      mode="edit"
                       onCreateProposal={(draft) => {
-                        void action
+                        return action
                           .run(() =>
                             api.brokerRequest(
                               `broker/proposals/${id}`,
@@ -300,6 +387,7 @@ export function ProposalsWorkspace({
                           )
                           .then((ok) => {
                             if (ok) setEditing(false);
+                            return ok;
                           });
                       }}
                     />
@@ -308,22 +396,110 @@ export function ProposalsWorkspace({
               </div>
             )}
           {detail.data && (
-            <details className={styles.card}>
-              <summary className={styles.controlTitle}>
-                {tx('Versiones y decisiones', 'Versions and decisions')}
+            <details className={styles.historyAccordion}>
+              <summary className={styles.historySummary}>
+                <span className={styles.historySummaryTitle}>
+                  <Icon name="file" size={16} />
+                  <span>
+                    {tx('Versiones y decisiones', 'Versions and decisions')}
+                  </span>
+                </span>
+                <span className={styles.historySummaryMeta}>
+                  {tx(
+                    `${detail.data.versions.length} ${detail.data.versions.length === 1 ? 'versión' : 'versiones'} · ${detail.data.decisions.length} ${detail.data.decisions.length === 1 ? 'decisión' : 'decisiones'}`,
+                    `${detail.data.versions.length} ${detail.data.versions.length === 1 ? 'version' : 'versions'} · ${detail.data.decisions.length} ${detail.data.decisions.length === 1 ? 'decision' : 'decisions'}`,
+                  )}
+                </span>
               </summary>
-              {detail.data.versions.map((v) => (
-                <p key={v.version} className={styles.controlHint}>
-                  v{v.version} · {v.symbol} · {v.qty} · {v.estimated_cost} USD ·{' '}
-                  {v.created_at}
-                </p>
-              ))}
-              {detail.data.decisions.map((d) => (
-                <p key={d.id} className={styles.controlHint}>
-                  {d.actor_role} · {d.decision} · v{d.version} ·{' '}
-                  {d.comment || d.evidence_text} · {d.at}
-                </p>
-              ))}
+              <div className={styles.historyBody}>
+                <div className={styles.historySection}>
+                  <h4 className={styles.historySectionTitle}>
+                    {tx('Historial de versiones', 'Version history')}
+                  </h4>
+                  <div className={styles.versionList}>
+                    {detail.data.versions.map((v) => (
+                      <div key={v.version} className={styles.versionCard}>
+                        <div className={styles.versionMain}>
+                          <span className={styles.versionPill}>
+                            v{v.version}
+                          </span>
+                          <span className={styles.versionSymbol}>
+                            {v.symbol}
+                          </span>
+                          <span className={styles.badge}>
+                            {v.side === 'buy'
+                              ? tx('Compra', 'Buy')
+                              : tx('Venta', 'Sell')}
+                            {' · '}
+                            {v.type === 'limit'
+                              ? tx('Límite', 'Limit')
+                              : tx('Mercado', 'Market')}
+                          </span>
+                          <span className={styles.versionNumbers}>
+                            {formatShareQuantity(v.qty, locale)}{' '}
+                            {tx('acc.', 'sh.')} ·{' '}
+                            {formatUsd(v.estimated_cost, {
+                              withCode: true,
+                            })}
+                          </span>
+                        </div>
+                        <time
+                          dateTime={v.created_at}
+                          className={styles.versionMeta}
+                        >
+                          {formatMarketDateTime(v.created_at, locale, {
+                            timeZone: 'America/Bogota',
+                          })}
+                        </time>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                {detail.data.decisions.length > 0 && (
+                  <div className={styles.historySection}>
+                    <h4 className={styles.historySectionTitle}>
+                      {tx('Registro de decisiones', 'Decision log')}
+                    </h4>
+                    <div className={styles.decisionList}>
+                      {detail.data.decisions.map((d) => {
+                        const note = d.comment || d.evidence_text;
+                        return (
+                          <div key={d.id} className={styles.decisionCard}>
+                            <div className={styles.decisionHeader}>
+                              <div className={styles.decisionBadges}>
+                                <span className={styles.actorBadge}>
+                                  {formatActorRole(d.actor_role, locale)}
+                                </span>
+                                <span
+                                  className={`${styles.badge} ${decisionBadgeClass(d.decision) ?? ''}`}
+                                >
+                                  {formatDecisionLabel(d.decision, locale)}
+                                </span>
+                                <span className={styles.versionPill}>
+                                  v{d.version}
+                                </span>
+                              </div>
+                              <time
+                                dateTime={d.at}
+                                className={styles.versionMeta}
+                              >
+                                {formatMarketDateTime(d.at, locale, {
+                                  timeZone: 'America/Bogota',
+                                })}
+                              </time>
+                            </div>
+                            {note && (
+                              <blockquote className={styles.decisionQuote}>
+                                {note}
+                              </blockquote>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
             </details>
           )}
         </fieldset>
@@ -332,12 +508,14 @@ export function ProposalsWorkspace({
         index={cursors.length - 1}
         hasNext={Boolean(page.data?.next_cursor) && !page.isFetching}
         onPrevious={() => {
+          setEntrySelected(false);
           setCursors((c) => c.slice(0, -1));
           setSelected('');
           setEditing(false);
           setMessageCursors(['']);
         }}
         onNext={() => {
+          setEntrySelected(false);
           setCursors((c) => [...c, page.data!.next_cursor!]);
           setSelected('');
           setEditing(false);

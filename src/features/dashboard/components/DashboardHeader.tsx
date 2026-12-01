@@ -38,9 +38,16 @@ function getServerThemeSnapshot(): Theme {
 export interface DashboardHeaderProps {
   menuRef: RefObject<HTMLButtonElement | null>;
   activeSection: DashboardSection;
+  activeBrokerTab?: string;
   mobile: boolean;
   mobileOpen: boolean;
   collapsed: boolean;
+  isBroker?: boolean;
+  workspaceView?: 'broker' | 'investor';
+  brokerClientsCount?: number;
+  brokerPendingCount?: number;
+  isLoadingBroker?: boolean;
+  brokerSummaryUnavailable?: boolean;
   isLoadingAccount?: boolean;
   hasRealWallet: boolean;
   headerAccountTotal: string;
@@ -55,9 +62,16 @@ export interface DashboardHeaderProps {
 export function DashboardHeader({
   menuRef,
   activeSection,
+  activeBrokerTab,
   mobile,
   mobileOpen,
   collapsed,
+  isBroker = false,
+  workspaceView = isBroker ? 'broker' : 'investor',
+  brokerClientsCount,
+  brokerPendingCount = 0,
+  isLoadingBroker = false,
+  brokerSummaryUnavailable = false,
   isLoadingAccount = false,
   hasRealWallet,
   headerAccountTotal,
@@ -74,6 +88,7 @@ export function DashboardHeader({
     getDocumentTheme,
     getServerThemeSnapshot,
   );
+  const showBrokerSummary = isBroker && workspaceView === 'broker';
 
   return (
     <header className={styles.header}>
@@ -89,21 +104,60 @@ export function DashboardHeader({
         >
           <Icon name="menu" size={20} />
         </button>
-        <h1>{getSectionTitle(activeSection, locale)}</h1>
+        <h1>
+          {getSectionTitle(
+            activeSection,
+            locale,
+            isBroker,
+            workspaceView,
+            activeBrokerTab,
+          )}
+        </h1>
         <div className={styles.headerActions}>
           <div className={styles.account}>
-            <span>
-              {isLoadingAccount
-                ? tx('Sincronizando Cuenta', 'Syncing Account')
-                : hasRealWallet
-                  ? tx('Valor Real Cuenta (USD)', 'Real Account Value (USD)')
-                  : tx('Valor Cuenta Simulación', 'Simulation Account Value')}
-            </span>
-            <strong>
-              {isLoadingAccount
-                ? tx('Cargando…', 'Loading…')
-                : `${headerAccountTotal} USD`}
-            </strong>
+            {showBrokerSummary ? (
+              <>
+                <span>{tx('Cartera de Asesoría', 'Advisory Portfolio')}</span>
+                <strong>
+                  {isLoadingBroker
+                    ? tx('Sincronizando…', 'Syncing…')
+                    : brokerSummaryUnavailable
+                      ? tx('Datos no disponibles', 'Data unavailable')
+                      : brokerClientsCount !== undefined
+                        ? `${brokerClientsCount} ${
+                            brokerClientsCount === 1
+                              ? tx('cliente activo', 'active client')
+                              : tx('clientes activos', 'active clients')
+                          }${
+                            brokerPendingCount > 0
+                              ? ` · ${brokerPendingCount} ${brokerPendingCount === 1 ? tx('solicitud', 'request') : tx('solicitudes', 'requests')}`
+                              : ''
+                          }`
+                        : tx('Comisionista Certificado', 'Certified Broker')}
+                </strong>
+              </>
+            ) : (
+              <>
+                <span>
+                  {isLoadingAccount
+                    ? tx('Sincronizando Cuenta', 'Syncing Account')
+                    : hasRealWallet
+                      ? tx(
+                          'Valor Real Cuenta (USD)',
+                          'Real Account Value (USD)',
+                        )
+                      : tx(
+                          'Valor Cuenta Simulación',
+                          'Simulation Account Value',
+                        )}
+                </span>
+                <strong>
+                  {isLoadingAccount
+                    ? tx('Cargando…', 'Loading…')
+                    : `${headerAccountTotal} USD`}
+                </strong>
+              </>
+            )}
           </div>
 
           <button

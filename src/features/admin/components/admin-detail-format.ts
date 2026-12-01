@@ -1,4 +1,5 @@
 import { formatMarketDateTime, formatUsd } from '@/lib/formatters';
+import { formatShareQuantity } from '@/lib/share-quantity';
 import { tx, type Locale } from '@/lib/i18n/locale';
 
 const labels: Record<string, readonly [string, string]> = {
@@ -268,6 +269,11 @@ export function formatAdminDetail(
   )
     return String(value);
   if (identifierPath(path)) return String(value);
+  if (
+    /(^|_)(qty|quantity)$/.test(field) &&
+    (typeof value === 'string' || typeof value === 'number')
+  )
+    return formatShareQuantity(value, locale);
   if (
     typeof value === 'string' &&
     /^\d{4}-\d{2}-\d{2}T/.test(value) &&

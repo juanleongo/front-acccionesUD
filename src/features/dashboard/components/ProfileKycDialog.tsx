@@ -3,6 +3,8 @@
 import type { FormEvent, RefObject } from 'react';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { PersonalProfileForm } from './PersonalProfileForm';
+import { RecoveryCodesManager } from './RecoveryCodesManager';
+import { AccountProfilePanel } from './AccountProfilePanel';
 import type { PersonalProfile } from '../user-api';
 import { Icon } from '@/components/ui/Icon';
 import { countries, CustomSelect, KycFields } from '@/features/registration';
@@ -17,6 +19,8 @@ import type { KycStatus, UserProfile } from '../user-api';
 import styles from '../dashboard.module.css';
 
 export interface ProfileKycDialogProps {
+  professionalMode?: boolean;
+  loggingOut?: boolean;
   dialogRef: RefObject<HTMLDialogElement | null>;
   user: UserProfile | undefined;
   kycData: KycStatus | undefined;
@@ -49,6 +53,8 @@ export interface ProfileKycDialogProps {
 }
 
 export function ProfileKycDialog({
+  professionalMode = false,
+  loggingOut = false,
   dialogRef,
   user,
   kycData,
@@ -102,6 +108,30 @@ export function ProfileKycDialog({
     user?.account_status,
     locale,
   );
+
+  if (professionalMode && user)
+    return (
+      <dialog
+        ref={dialogRef}
+        className={`${styles.profileDialog} ${styles.professionalAccountDialog}`}
+        aria-label={tx('Mi cuenta y seguridad', 'My account & security')}
+      >
+        <form method="dialog">
+          <button
+            className={styles.modalCloseBtn}
+            aria-label={tx('Cerrar ventana', 'Close dialog')}
+          >
+            <Icon name="close" size={16} />
+          </button>
+        </form>
+        <AccountProfilePanel
+          user={user}
+          onSaved={onPersonalProfileSaved}
+          onLogout={onLogout}
+          loggingOut={loggingOut}
+        />
+      </dialog>
+    );
 
   return (
     <dialog ref={dialogRef} className={styles.profileDialog}>
@@ -162,6 +192,12 @@ export function ProfileKycDialog({
 
       {profileTab === 'info' ? (
         <>
+          {user && (
+            <RecoveryCodesManager
+              key={user.user_id}
+              enrolled={user.mfa_enrolled}
+            />
+          )}
           {user && (
             <PersonalProfileForm
               user={user}

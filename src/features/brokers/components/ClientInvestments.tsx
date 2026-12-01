@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { CustomSelect } from '@/components/ui/CustomSelect';
 import { useLocale } from '@/lib/i18n';
 import { formatUsd, formatMarketDateTime } from '@/lib/formatters';
+import { formatShareQuantity } from '@/lib/share-quantity';
 import { AssetLogo } from '@/components/market/AssetLogo';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { formatOrderStatus } from '@/features/trading';
@@ -12,6 +13,7 @@ import { brokerRequest } from '../brokers-api';
 import { positionsSchema, pageSchema, orderSchema } from '../brokers-schemas';
 import type { BrokerClientItem } from '../brokers-types';
 import { Pager } from './HistoryFilters';
+import { ClientReportLookup } from './ClientReportLookup';
 import styles from '../brokers.module.css';
 export function ClientInvestments({
   clients,
@@ -133,7 +135,9 @@ export function ClientInvestments({
                           <strong>{p.symbol}</strong>
                         </span>
                       </td>
-                      <td data-label={tx('Cantidad', 'Quantity')}>{p.qty}</td>
+                      <td data-label={tx('Cantidad', 'Quantity')}>
+                        {formatShareQuantity(p.qty, locale)}
+                      </td>
                       <td data-label={tx('Valor de mercado', 'Market value')}>
                         {formatUsd(p.market_value, { withCode: true })}
                       </td>
@@ -206,7 +210,9 @@ export function ClientInvestments({
                             : tx('Venta', 'Sell')}
                         </span>
                       </td>
-                      <td data-label={tx('Cantidad', 'Quantity')}>{o.qty}</td>
+                      <td data-label={tx('Cantidad', 'Quantity')}>
+                        {formatShareQuantity(o.qty, locale)}
+                      </td>
                       <td data-label={tx('Estado', 'Status')}>
                         <span className={ui.badge}>
                           {formatOrderStatus(o.status, false, locale)}
@@ -230,6 +236,7 @@ export function ClientInvestments({
             onPrevious={() => setCursors((c) => c.slice(0, -1))}
             onNext={() => setCursors((c) => [...c, orders.data!.next_cursor!])}
           />
+          <ClientReportLookup key={id} investorId={id} userId={userId} />
         </>
       )}
     </div>

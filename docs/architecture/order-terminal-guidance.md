@@ -30,5 +30,24 @@ que el usuario cambia los datos.
 
 Se añaden ayudas ES/EN para cantidad (acciones frente a dólares), mercado,
 límite de compra/venta, stop, stop-limit, trailing stop, bracket y programación.
-No se añade compra por importe: el contrato actual envía `qty`.
-No se modificó el backend.
+
+## Entrada por monto y presentación de cantidades
+
+La compra nueva comienza en «Por monto en USD», con elección entre incluir la
+comisión en el presupuesto o sumarla al importe destinado a acciones. La
+calculadora obtiene la referencia y la comisión del servidor, calcula una
+cantidad fraccionada cuando el instrumento lo permite y verifica el presupuesto
+antes de habilitar la revisión. El contrato sigue enviando `qty`; no se añade
+`notional` ni se modifica el backend. Cambiar de modalidad invalida la revisión
+anterior y no envía órdenes.
+
+«Por cantidad de acciones» permite comprar o vender y mantiene los tipos de
+orden existentes. Su entrada de texto con teclado decimal admite coma o punto,
+normaliza el separador a punto para la API y valida como máximo nueve decimales.
+No utiliza las flechas de un input numérico con incrementos de una milmillonésima.
+
+`formatShareQuantity` localiza la presentación ES/EN y elimina ceros sobrantes
+mediante cadenas e enteros BigInt. Conserva todos los decimales significativos:
+`5.000000000` se muestra como `5`; `0.000000001` sigue siendo esa fracción. Las
+tablas distinguen «Solicitadas» y «Ejecutadas», y el detalle utiliza «0 de 5
+acciones solicitadas». El formato no redondea las cantidades de las órdenes.

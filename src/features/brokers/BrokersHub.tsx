@@ -1,4 +1,6 @@
 'use client';
+
+import { formatShareQuantity } from '@/lib/share-quantity';
 import { useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -10,6 +12,7 @@ import { formatMarketDateTime } from '@/lib/formatters';
 import * as api from './brokers-api';
 import * as schemas from './brokers-schemas';
 import { useBrokerAction } from './use-broker-action';
+import type { BrokerEntryContext } from './brokers-types';
 import { formatLinkStatus, linkStatusLabels } from './broker-labels';
 import {
   BrokerConfirmDialog,
@@ -26,30 +29,78 @@ import {
 import { ProposalsWorkspace } from './components/ProposalsWorkspace';
 import { BrokerProfileDialog } from './components/BrokerProfileDialog';
 import { ClientInvestments } from './components/ClientInvestments';
+import { BrokerReports } from './components/BrokerReports';
 import { HistoryFilters, Pager } from './components/HistoryFilters';
 import styles from './brokers.module.css';
+export type BrokerEntryTab =
+  | 'current'
+  | 'directory'
+  | 'clients'
+  | 'create'
+  | 'proposals'
+  | 'reviews'
+  | 'reports'
+  | 'profile';
+
 export interface BrokersHubProps {
-  initialTab?: 'current' | 'directory';
+  lockRole?: boolean;
+  initialContext?: BrokerEntryContext;
+  initialTab?: BrokerEntryTab;
+  initialRole?: 'broker' | 'investor';
   userRoles?: string[];
   userId?: string;
+  onTabChange?: ((tab: BrokerEntryTab) => void) | undefined;
   onNavigateToOrder?: ((symbol: string) => void) | undefined;
 }
 export function BrokersHub({
+  lockRole = false,
+  initialContext = {},
   initialTab,
+  initialRole,
   userRoles = [],
   userId = '',
+  onTabChange,
   onNavigateToOrder,
 }: BrokersHubProps) {
   const { tx, locale } = useLocale();
   const canBroker = userRoles.includes('broker');
   const canInvestor = userRoles.includes('investor') || !canBroker;
-  const [mode, setMode] = useState<api.BrokerRole>(
-    canBroker && !(initialTab && canInvestor) ? 'broker' : 'investor',
-  );
+  const isInvestorEntry =
+    initialTab === 'current' || initialTab === 'directory';
+  const isBrokerEntry =
+    initialTab === 'clients' ||
+    initialTab === 'create' ||
+    initialTab === 'reviews' ||
+    initialTab === 'reports' ||
+    initialTab === 'profile';
+  const defaultRole: api.BrokerRole = canBroker
+    ? initialRole === 'investor' && canInvestor
+      ? 'investor'
+      : isInvestorEntry && canInvestor && initialRole !== 'broker'
+        ? 'investor'
+        : 'broker'
+    : 'investor';
+  const [mode, setMode] = useState<api.BrokerRole>(defaultRole);
   const role = canBroker ? mode : 'investor';
-  const [tab, setTab] = useState(initialTab && canInvestor ? initialTab : '');
+  const [tab, setTab] = useState(() => {
+    if (!initialTab) return '';
+    if (
+      defaultRole === 'broker' &&
+      (isBrokerEntry || initialTab === 'proposals')
+    ) {
+      return initialTab;
+    }
+    if (
+      defaultRole === 'investor' &&
+      (isInvestorEntry || initialTab === 'proposals')
+    ) {
+      return initialTab;
+    }
+    return '';
+  });
   const activeTab = tab || (role === 'broker' ? 'clients' : 'current');
   const [profileId, setProfileId] = useState('');
+  const [createdProposalId, setCreatedProposalId] = useState('');
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<api.Filters>({});
   const [cursors, setCursors] = useState<string[]>(['']);
@@ -170,6 +221,7 @@ export function BrokersHub({
   );
   function selectTab(next: string) {
     setTab(next);
+    onTabChange?.(next as BrokerEntryTab);
     setCursors(['']);
     setFilters({});
   }
@@ -189,6 +241,7 @@ export function BrokersHub({
           ['create', tx('Emitir propuesta', 'Create proposal')],
           ['proposals', tx('Propuestas y chat', 'Proposals & chat')],
           ['reviews', tx('Revisión de órdenes', 'Order reviews')],
+          ['reports', tx('Reportes', 'Reports')],
           ['profile', tx('Mi perfil profesional', 'My professional profile')],
         ];
   return (
@@ -210,13 +263,18 @@ export function BrokersHub({
                 )}
           </h2>
           <p className={styles.topSubtitle}>
-            {tx(
-              'Vínculos, autorizaciones y propuestas de tu cuenta.',
-              'Your account links, authorizations and proposals.',
-            )}
+            {role === 'broker'
+              ? tx(
+                  'Gestiona clientes vinculados, propuestas y órdenes pendientes de revisión.',
+                  'Manage linked clients, proposals and orders awaiting review.',
+                )
+              : tx(
+                  'Vínculos, autorizaciones y propuestas de tu cuenta.',
+                  'Your account links, authorizations and proposals.',
+                )}
           </p>
         </div>
-        {canBroker && canInvestor && (
+        {!lockRole && canBroker && canInvestor && (
           <div className={styles.roleSwitcher}>
             {(['investor', 'broker'] as const).map((value) => (
               <button
@@ -458,6 +516,8 @@ export function BrokersHub({
             key={role}
             role={role}
             userId={userId}
+            initialProposalId={createdProposalId || initialContext.proposalId}
+            initialStatus={initialContext.status}
             onNavigateToOrder={onNavigateToOrder}
           />
         )}
@@ -576,9 +636,22 @@ export function BrokersHub({
         {role === 'broker' && activeTab === 'create' && clients.isSuccess && (
           <BrokerPortalNewProposalTab
             brokerClients={clients.data}
-            onCreateProposal={(draft) => {
-              void action.run(() =>
-                api.brokerRequest(
+            {...(initialContext.clientId
+              ? {
+                  initialDraft: {
+                    clientId: initialContext.clientId,
+                    symbol: '',
+                    side: 'buy' as const,
+                    qty: '1',
+                    type: 'limit' as const,
+                    limitPrice: '',
+                  },
+                }
+              : {})}
+            onCreateProposal={async (draft) => {
+              let createdId = '';
+              const ok = await action.run(async () => {
+                const created = await api.brokerRequest(
                   'broker/proposals',
                   schemas.proposalDetailSchema,
                   'POST',
@@ -592,8 +665,14 @@ export function BrokersHub({
                       ? { limit_price: draft.limitPrice }
                       : {}),
                   },
-                ),
-              );
+                );
+                createdId = created.id;
+              });
+              if (ok) {
+                setCreatedProposalId(createdId);
+                selectTab('proposals');
+              }
+              return ok;
             }}
           />
         )}
@@ -608,7 +687,7 @@ export function BrokersHub({
             onApproveOrder={(order) =>
               setConfirmation({
                 title: tx('Aprobar y enviar orden', 'Approve and submit order'),
-                description: `${order.side} · ${order.qty} ${order.symbol}`,
+                description: `${order.side} · ${formatShareQuantity(order.qty, locale)} ${order.symbol}`,
                 action: () =>
                   api.brokerRequest(
                     `broker/order-reviews/${order.id}/approve`,
@@ -631,6 +710,13 @@ export function BrokersHub({
                   ),
               })
             }
+          />
+        )}
+        {role === 'broker' && activeTab === 'reports' && userId && (
+          <BrokerReports
+            key={userId}
+            userId={userId}
+            clients={clients.data ?? []}
           />
         )}
         {role === 'broker' && activeTab === 'profile' && profile.isSuccess && (

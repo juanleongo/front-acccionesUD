@@ -4,6 +4,8 @@ package-lock.json
 coverage
 playwright-report
 test-results
+.playwright-cli/
+output/playwright/
 src/lib/api/generated.ts
 contracts/openapi.json
 next-env.d.ts

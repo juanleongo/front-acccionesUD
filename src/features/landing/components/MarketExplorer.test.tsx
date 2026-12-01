@@ -64,25 +64,18 @@ it('updates the external document when language or the current-tab theme changes
   });
 });
 
-it('provides the official company search through the chart and keeps only one active widget', async () => {
+it('keeps only the stock explorer screener view without chart search tab', async () => {
   render(<MarketExplorer />);
   await screen.findByTitle('Explorador de acciones de TradingView');
-  fireEvent.click(screen.getByRole('button', { name: 'Buscar y analizar' }));
-  const frame = screen.getByTitle(
-    'Gráfico y búsqueda de acciones de TradingView',
-  );
-  const url = new URL(frame.getAttribute('src')!);
-  expect(url.pathname).toBe('/embed-widget/advanced-chart/');
-  expect(JSON.parse(decodeURIComponent(url.hash.slice(1)))).toMatchObject({
-    allow_symbol_change: true,
-    timezone: 'America/New_York',
-  });
   expect(
-    screen.queryByTitle('Explorador de acciones de TradingView'),
+    screen.getByRole('button', { name: 'Explorar acciones' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  expect(
+    screen.queryByRole('button', { name: 'Buscar y analizar' }),
   ).not.toBeInTheDocument();
   expect(
-    screen.getByRole('button', { name: 'Buscar y analizar' }),
-  ).toHaveAttribute('aria-pressed', 'true');
+    screen.queryByTitle('Gráfico y búsqueda de acciones de TradingView'),
+  ).not.toBeInTheDocument();
 });
 
 it('bounds the loading state, retries with a new document and never substitutes sample prices', async () => {

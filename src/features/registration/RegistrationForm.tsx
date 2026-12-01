@@ -174,7 +174,7 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
     ? [
         tx('Datos personales', 'Personal details'),
         tx('Datos profesionales', 'Professional details'),
-        tx('Preferencias', 'Preferences'),
+        tx('Intereses profesionales', 'Professional interests'),
         tx('Acuerdos', 'Agreements'),
       ]
     : [
@@ -189,6 +189,7 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
   const [country, setCountry] = useState('');
   const router = useRouter();
   const [registeredId, setRegisteredId] = useState('');
+  const [registeredEmail, setRegisteredEmail] = useState('');
   const [verify, setVerify] = useState(false);
   const [kycPending, setKycPending] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -473,6 +474,7 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
       });
       setStatus(result.account_status);
       setRegisteredId(result.user_id);
+      setRegisteredEmail(body.email);
       const passwordInput = form.elements.namedItem(
         'password',
       ) as HTMLInputElement;
@@ -489,6 +491,9 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
         );
       }
       setVerify(true);
+      if (typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     } catch (cause) {
       const code =
         cause instanceof ApiError ? cause.metadata.status : undefined;
@@ -536,6 +541,7 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
       {verify && (
         <LoginForm
           initialChallenge={challenge}
+          initialEmail={registeredEmail}
           registrationStatus={status}
           registeredUserId={registeredId}
           {...(!broker ? { onRegisteredUserVerified: finishKyc } : {})}
@@ -960,6 +966,7 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
                 )}
 
                 <PreferencesStepFields
+                  kind={kind}
                   hidden={step !== preferencesStep}
                   disabled={busy}
                   investorLevel={investorLevel}

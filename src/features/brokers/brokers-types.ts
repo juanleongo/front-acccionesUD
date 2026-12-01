@@ -120,3 +120,8 @@ export interface BrokerClientItem {
   trading_authorized: boolean;
   order_review_enabled: boolean;
 }
+export interface BrokerEntryContext {
+  clientId?: string;
+  proposalId?: string;
+  status?: string;
+}

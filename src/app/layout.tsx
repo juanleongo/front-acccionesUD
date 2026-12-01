@@ -5,7 +5,7 @@ import { ScrollToTop } from '@/components/ui/ScrollToTop';
 import '@/styles/globals.css';
 
 export const metadata: Metadata = {
-  title: 'Acciones UD | Simulación bursátil en Wall Street',
+  title: 'Acciones UD',
   description:
     'Plataforma de simulación bursátil y aprendizaje en mercados estadounidenses de la Universidad Distrital Francisco José de Caldas.',
   icons: {

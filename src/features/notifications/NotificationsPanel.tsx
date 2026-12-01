@@ -2,18 +2,254 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { z } from 'zod';
 import { CustomSelect } from '@/components/ui/CustomSelect';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { Icon } from '@/components/ui/Icon';
 import { LoadingState } from '@/components/ui/LoadingState';
-import { formatMarketDateTime } from '@/lib/formatters';
+import { browserHttp } from '@/lib/api/client';
+import { formatMarketDateTime, formatUsd } from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
-import { fetchNotices } from './notifications-api';
-import { eventLabels } from './notification-labels';
+import { formatShareQuantity } from '@/lib/share-quantity';
+import { fetchNotices, type Notice } from './notifications-api';
+import { eventLabels, valueLabels } from './notification-labels';
 import { NotificationPreferences } from './NotificationPreferences';
 import { NoticeDetails } from './NoticeDetails';
 import type { NotificationAudience } from './notification-audience';
 import styles from './notifications.module.css';
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const proposalPreviewSchema = z.object({
+  id: z.string(),
+  status: z.string(),
+  current_version: z.number(),
+  broker: z.object({ id: z.string(), name: z.string() }),
+  investor: z.object({ id: z.string(), name: z.string() }),
+  versions: z.array(
+    z.object({
+      version: z.number(),
+      symbol: z.string(),
+      side: z.string(),
+      qty: z.union([z.string(), z.number()]).transform(String),
+      type: z.string(),
+      estimated_cost: z.union([z.string(), z.number()]).transform(String),
+    }),
+  ),
+});
+
+function ProposalNoticeDetail({
+  proposalId,
+  isBroker,
+  enabled,
+}: {
+  proposalId: string;
+  isBroker: boolean;
+  enabled: boolean;
+}) {
+  const { locale, tx } = useLocale();
+  const query = useQuery({
+    queryKey: ['notifications', 'proposal-preview', proposalId, isBroker],
+    enabled: enabled && UUID_PATTERN.test(proposalId),
+    retry: false,
+    staleTime: 30_000,
+    queryFn: async ({ signal }) => {
+      const primary = isBroker
+        ? `/api/v1/broker/proposals/${proposalId}`
+        : `/api/v1/proposals/${proposalId}`;
+      const secondary = isBroker
+        ? `/api/v1/proposals/${proposalId}`
+        : `/api/v1/broker/proposals/${proposalId}`;
+      try {
+        return await browserHttp.request({
+          path: primary,
+          response: 'json',
+          parse: proposalPreviewSchema.parse,
+          signal,
+        });
+      } catch {
+        return await browserHttp.request({
+          path: secondary,
+          response: 'json',
+          parse: proposalPreviewSchema.parse,
+          signal,
+        });
+      }
+    },
+  });
+
+  if (!enabled) return null;
+  if (query.isPending) {
+    return (
+      <LoadingState
+        mode="compact"
+        label={tx(
+          'Consultando detalle de la propuesta…',
+          'Loading proposal details…',
+        )}
+      />
+    );
+  }
+  const data = query.data;
+  if (!data) return null;
+  const active =
+    data.versions.find((v) => v.version === data.current_version) ??
+    data.versions.at(-1);
+  if (!active) return null;
+  const sideText = valueLabels[active.side]
+    ? tx(...valueLabels[active.side]!)
+    : active.side;
+  const typeText = valueLabels[active.type]
+    ? tx(...valueLabels[active.type]!)
+    : active.type;
+  const statusText = valueLabels[data.status]
+    ? tx(...valueLabels[data.status]!)
+    : data.status;
+
+  return (
+    <div className={styles.proposalPreview}>
+      <div className={styles.proposalPreviewHead}>
+        <strong>
+          {sideText} · {formatShareQuantity(active.qty, locale)} {active.symbol}
+        </strong>
+        <span className={styles.eventBadge}>{statusText}</span>
+      </div>
+      <div className={styles.proposalPreviewGrid}>
+        <div>
+          <span>{tx('Modalidad', 'Order type')}</span>
+          <strong>{typeText}</strong>
+        </div>
+        <div>
+          <span>{tx('Costo estimado', 'Estimated cost')}</span>
+          <strong>
+            {formatUsd(active.estimated_cost, { withCode: true })}
+          </strong>
+        </div>
+        <div>
+          <span>{tx('Comisionista', 'Broker')}</span>
+          <strong>{data.broker.name}</strong>
+        </div>
+        <div>
+          <span>{tx('Inversionista', 'Investor')}</span>
+          <strong>{data.investor.name}</strong>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NoticeCard({
+  item,
+  categoryTitle,
+  isBroker,
+  onOpenNotice,
+}: {
+  item: Notice;
+  categoryTitle: string;
+  isBroker: boolean;
+  onOpenNotice?: (notice: Notice) => void;
+}) {
+  const { locale, tx } = useLocale();
+  const [detailOpen, setDetailOpen] = useState(false);
+  const body = item.body ?? item.payload.message ?? item.payload.body;
+  const noticeTitle = item.title?.trim()
+    ? item.title
+    : typeof item.payload.title === 'string' && item.payload.title.trim()
+      ? item.payload.title
+      : categoryTitle;
+  const proposalId =
+    typeof item.payload.proposal_id === 'string'
+      ? item.payload.proposal_id
+      : '';
+  const hasProposal =
+    Boolean(proposalId) ||
+    item.event_type === 'proposal_updates' ||
+    item.event_type === 'proposals';
+  const actionLabel = hasProposal
+    ? tx('Ir a la propuesta →', 'Open proposal →')
+    : item.event_type === 'approval_requests'
+      ? tx('Revisar órdenes →', 'Review orders →')
+      : item.event_type === 'broker_link_updates'
+        ? tx('Ver vínculo →', 'View link →')
+        : item.event_type === 'daily_summary'
+          ? tx('Ver reportes →', 'Open reports →')
+          : item.event_type === 'order_executions' ||
+              item.event_type === 'order_updates'
+            ? tx('Ver órdenes →', 'View orders →')
+            : item.event_type === 'balance_changes'
+              ? tx('Ver fondos →', 'View funds →')
+              : item.event_type === 'price_changes' ||
+                  item.event_type.startsWith('market_')
+                ? tx('Ver mercados →', 'View markets →')
+                : tx('Abrir Acciones UD', 'Open Acciones UD');
+
+  const canNavigate =
+    Boolean(onOpenNotice) &&
+    (Boolean(item.action_url) ||
+      hasProposal ||
+      item.event_type === 'approval_requests' ||
+      item.event_type === 'broker_link_updates' ||
+      item.event_type === 'order_executions' ||
+      item.event_type === 'order_updates' ||
+      item.event_type === 'balance_changes' ||
+      item.event_type === 'daily_summary' ||
+      item.event_type === 'price_changes');
+
+  return (
+    <article className={styles.notice} data-severity={item.severity ?? 'info'}>
+      <div className={styles.toolbar}>
+        <div className={styles.noticeHeading}>
+          <span className={styles.eventBadge}>{categoryTitle}</span>
+          <h4>{noticeTitle}</h4>
+        </div>
+        <time dateTime={item.created_at}>
+          {formatMarketDateTime(item.created_at, locale, {
+            timeZone: 'America/Bogota',
+          })}
+        </time>
+      </div>
+      {typeof body === 'string' && <p className={styles.muted}>{body}</p>}
+      {!item.body && typeof item.payload.symbol === 'string' && (
+        <p className={styles.symbol}>{item.payload.symbol}</p>
+      )}
+      <div className={styles.noticeActions}>
+        {canNavigate && onOpenNotice ? (
+          <button
+            type="button"
+            className={styles.action}
+            onClick={() => onOpenNotice(item)}
+          >
+            {actionLabel}
+          </button>
+        ) : item.action_url ? (
+          <a
+            className={styles.action}
+            href={item.action_url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {tx('Abrir Acciones UD', 'Open Acciones UD')}
+          </a>
+        ) : null}
+      </div>
+      <details
+        className={styles.detailAccordion}
+        onToggle={(event) => setDetailOpen(event.currentTarget.open)}
+      >
+        <summary>{tx('Ver detalle', 'View details')}</summary>
+        {proposalId && (
+          <ProposalNoticeDetail
+            proposalId={proposalId}
+            isBroker={isBroker}
+            enabled={detailOpen}
+          />
+        )}
+        <NoticeDetails payload={item.payload} />
+      </details>
+    </article>
+  );
+}
 
 const colombiaDate = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Bogota',
@@ -27,15 +263,24 @@ export function noticeDate(value: string) {
 export function NotificationsPanel({
   userId,
   audience = 'account',
+  liveUpdates = false,
+  isBroker = false,
+  onOpenNotice,
 }: {
   userId: string;
   audience?: NotificationAudience;
+  liveUpdates?: boolean;
+  isBroker?: boolean;
+  onOpenNotice?: (notice: Notice) => void;
 }) {
   return (
     <NotificationWorkspace
       key={`${userId}:${audience}`}
       userId={userId}
       audience={audience}
+      liveUpdates={liveUpdates}
+      isBroker={isBroker}
+      onOpenNotice={onOpenNotice}
     />
   );
 }
@@ -43,11 +288,17 @@ export function NotificationsPanel({
 function NotificationWorkspace({
   userId,
   audience,
+  liveUpdates,
+  isBroker,
+  onOpenNotice,
 }: {
   userId: string;
   audience: NotificationAudience;
+  liveUpdates: boolean;
+  isBroker: boolean;
+  onOpenNotice?: ((notice: Notice) => void) | undefined;
 }) {
-  const { locale, tx } = useLocale();
+  const { tx } = useLocale();
   const [tab, setTab] = useState('activity');
   const [event, setEvent] = useState('');
   const [from, setFrom] = useState('');
@@ -57,10 +308,11 @@ function NotificationWorkspace({
     queryKey: ['notifications', userId],
     queryFn: ({ signal }) => fetchNotices(signal),
     enabled: Boolean(userId) && tab === 'activity',
-    staleTime: 15000,
-    refetchInterval: 30000,
+    staleTime: liveUpdates ? 0 : 15000,
+    refetchInterval: liveUpdates ? 3000 : 30000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   });
   const items = [...(query.data ?? [])].sort(
     (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
@@ -259,57 +511,15 @@ function NotificationWorkspace({
             </p>
           ) : null}
           <div className={styles.list}>
-            {filtered.slice((current - 1) * 10, current * 10).map((item) => {
-              const body =
-                item.body ?? item.payload.message ?? item.payload.body;
-              const noticeTitle = item.title?.trim()
-                ? item.title
-                : typeof item.payload.title === 'string' &&
-                    item.payload.title.trim()
-                  ? item.payload.title
-                  : title(item.event_type);
-              return (
-                <article
-                  className={styles.notice}
-                  key={item.id}
-                  data-severity={item.severity ?? 'info'}
-                >
-                  <div className={styles.toolbar}>
-                    <div className={styles.noticeHeading}>
-                      <span className={styles.eventBadge}>
-                        {title(item.event_type)}
-                      </span>
-                      <h4>{noticeTitle}</h4>
-                    </div>
-                    <time dateTime={item.created_at}>
-                      {formatMarketDateTime(item.created_at, locale, {
-                        timeZone: 'America/Bogota',
-                      })}
-                    </time>
-                  </div>
-                  {typeof body === 'string' && (
-                    <p className={styles.muted}>{body}</p>
-                  )}
-                  {item.action_url && (
-                    <a
-                      className={styles.action}
-                      href={item.action_url}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {tx('Abrir Acciones UD', 'Open Acciones UD')}
-                    </a>
-                  )}
-                  {!item.body && typeof item.payload.symbol === 'string' && (
-                    <p className={styles.symbol}>{item.payload.symbol}</p>
-                  )}
-                  <details>
-                    <summary>{tx('Ver detalle', 'View details')}</summary>
-                    <NoticeDetails payload={item.payload} />
-                  </details>
-                </article>
-              );
-            })}
+            {filtered.slice((current - 1) * 10, current * 10).map((item) => (
+              <NoticeCard
+                key={item.id}
+                item={item}
+                categoryTitle={title(item.event_type)}
+                isBroker={isBroker}
+                {...(onOpenNotice ? { onOpenNotice } : {})}
+              />
+            ))}
           </div>
           <div className={styles.pagination}>
             <button

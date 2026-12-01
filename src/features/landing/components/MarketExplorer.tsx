@@ -6,7 +6,7 @@ import { Icon } from '@/components/ui/Icon';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { useLocale } from '@/lib/i18n';
 import { getDocumentTheme, subscribeDocumentTheme } from '@/lib/theme';
-import { tradingViewWidgetUrl, type MarketView } from '../tradingview';
+import { tradingViewWidgetUrl } from '../tradingview';
 import type { Locale } from '@/lib/i18n';
 import type { Theme } from '@/lib/theme';
 import landing from '../landing.module.css';
@@ -14,21 +14,13 @@ import styles from '../market-explorer.module.css';
 
 const serverTheme = (): Theme => 'dark';
 
-function TradingViewFrame({
-  locale,
-  theme,
-  view,
-}: {
-  locale: Locale;
-  theme: Theme;
-  view: MarketView;
-}) {
+function TradingViewFrame({ locale, theme }: { locale: Locale; theme: Theme }) {
   const { tx } = useLocale();
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
     'loading',
   );
   const [url] = useState(() =>
-    tradingViewWidgetUrl(locale, theme, window.location.origin, view),
+    tradingViewWidgetUrl(locale, theme, window.location.origin, 'screener'),
   );
   useEffect(() => {
     if (status !== 'loading') return;
@@ -61,19 +53,12 @@ function TradingViewFrame({
         </div>
       )}
       <iframe
-        title={
-          view === 'chart'
-            ? tx(
-                'Gráfico y búsqueda de acciones de TradingView',
-                'TradingView chart and stock search',
-              )
-            : tx(
-                'Explorador de acciones de TradingView',
-                'TradingView stock screener',
-              )
-        }
+        title={tx(
+          'Explorador de acciones de TradingView',
+          'TradingView stock screener',
+        )}
         src={url}
-        className={`${styles.frame} ${view === 'screener' ? styles.screenerFrame : ''} ${status === 'loading' ? styles.pending : ''}`}
+        className={`${styles.frame} ${styles.screenerFrame} ${status === 'loading' ? styles.pending : ''}`}
         aria-busy={status === 'loading'}
         referrerPolicy="strict-origin-when-cross-origin"
         sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
@@ -94,7 +79,6 @@ export function MarketExplorer() {
   const host = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [view, setView] = useState<MarketView>('screener');
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') {
       const timer = setTimeout(() => setActive(true), 0);
@@ -149,40 +133,27 @@ export function MarketExplorer() {
             role="group"
             aria-label={tx('Vista del explorador', 'Market explorer view')}
           >
-            <button
-              type="button"
-              aria-pressed={view === 'screener'}
-              onClick={() => setView('screener')}
-            >
+            <button type="button" aria-pressed="true">
               <Icon name="grid" size={16} />
               {tx('Explorar acciones', 'Explore stocks')}
-            </button>
-            <button
-              type="button"
-              aria-pressed={view === 'chart'}
-              onClick={() => setView('chart')}
-            >
-              <Icon name="search" size={16} />
-              {tx('Buscar y analizar', 'Search and analyze')}
             </button>
           </div>
         </div>
         <div
           ref={host}
-          className={`${styles.widget} ${view === 'screener' ? styles.scrollable : ''}`}
+          className={`${styles.widget} ${styles.scrollable}`}
           role="region"
           aria-label={tx(
             'Contenido de mercado de TradingView',
             'TradingView market content',
           )}
-          tabIndex={view === 'screener' ? 0 : -1}
+          tabIndex={0}
         >
           {active ? (
             <TradingViewFrame
-              key={`${locale}-${theme}-${view}-${attempt}`}
+              key={`${locale}-${theme}-${attempt}`}
               locale={locale}
               theme={theme}
-              view={view}
             />
           ) : (
             <div className={styles.feedback}>
@@ -195,21 +166,15 @@ export function MarketExplorer() {
         </div>
         <div className={styles.tools}>
           <a
-            href={
-              view === 'chart'
-                ? 'https://www.tradingview.com/chart/'
-                : 'https://www.tradingview.com/screener/'
-            }
+            href="https://www.tradingview.com/screener/"
             target="_blank"
             rel="noopener noreferrer"
             className={styles.credit}
           >
-            {view === 'chart'
-              ? tx('Gráficos por TradingView ↗', 'Charts by TradingView ↗')
-              : tx(
-                  'Analizador de acciones por TradingView ↗',
-                  'Stock Screener by TradingView ↗',
-                )}
+            {tx(
+              'Analizador de acciones por TradingView ↗',
+              'Stock Screener by TradingView ↗',
+            )}
           </a>
           <button
             type="button"

@@ -10,6 +10,11 @@ import { PortfolioDateFilters } from './components/PortfolioDateFilters';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { useLocale } from '@/lib/i18n';
 import {
+  PortfolioPreferencesEditor,
+  usePortfolioPreferences,
+  useSavePortfolioPreferences,
+} from '@/features/view-preferences';
+import {
   PortfolioRiskTab,
   PortfolioStatisticsTab,
 } from './components/PortfolioAnalyticsTab';
@@ -43,9 +48,31 @@ export function PortfolioDashboard({
     month: '2-digit',
     day: '2-digit',
   }).format(new Date());
-  const [viewMode, setViewMode] = useState<'table' | 'cards' | 'chart'>(
-    'table',
-  );
+  const preferences = usePortfolioPreferences();
+  const { save: saveView, saving: savingView } = useSavePortfolioPreferences();
+  const [temporaryView, setTemporaryView] = useState<
+    'table' | 'cards' | 'chart' | null
+  >(null);
+  const [viewError, setViewError] = useState('');
+  async function setViewMode(view_type: 'table' | 'cards' | 'chart') {
+    if (savingView || view_type === viewMode) return;
+    setViewError('');
+    if (!preferences.data) {
+      setTemporaryView(view_type);
+      return;
+    }
+    try {
+      await saveView({ view_type });
+      setTemporaryView(null);
+    } catch {
+      setViewError(
+        tx(
+          'No se pudo guardar la vista. Inténtalo de nuevo.',
+          'Could not save the view. Please retry.',
+        ),
+      );
+    }
+  }
   const [symbolFilter, setSymbolFilter] = useState('');
   const [periodFrom, setPeriodFrom] = useState(today.slice(0, 7) + '-01');
   const [periodTo, setPeriodTo] = useState(today);
@@ -123,6 +150,11 @@ export function PortfolioDashboard({
     retry: false,
   });
   const positionsData = positionQuery.data;
+  const viewMode =
+    preferences.data?.view_type ??
+    temporaryView ??
+    positionsData?.view_type ??
+    'table';
   const riskProfile = riskQuery.data;
   const statistics = statisticsQuery.data;
   const executions = executionsQuery.data?.items ?? [];
@@ -434,27 +466,44 @@ export function PortfolioDashboard({
             <button
               type="button"
               className={`${styles.viewBtn} ${viewMode === 'table' ? styles.viewBtnActive : ''}`}
-              onClick={() => setViewMode('table')}
+              disabled={savingView}
+              aria-pressed={viewMode === 'table'}
+              onClick={() => void setViewMode('table')}
             >
               {tx('Tabla', 'Table')}
             </button>
             <button
               type="button"
               className={`${styles.viewBtn} ${viewMode === 'cards' ? styles.viewBtnActive : ''}`}
-              onClick={() => setViewMode('cards')}
+              disabled={savingView}
+              aria-pressed={viewMode === 'cards'}
+              onClick={() => void setViewMode('cards')}
             >
               {tx('Tarjetas', 'Cards')}
             </button>
             <button
               type="button"
               className={`${styles.viewBtn} ${viewMode === 'chart' ? styles.viewBtnActive : ''}`}
-              onClick={() => setViewMode('chart')}
+              disabled={savingView}
+              aria-pressed={viewMode === 'chart'}
+              onClick={() => void setViewMode('chart')}
             >
               {tx('Participación %', 'Allocation %')}
             </button>
           </div>
         )}
       </div>
+
+      {activeTab === 'positions' && (
+        <>
+          <PortfolioPreferencesEditor />
+          {viewError && (
+            <p role="alert" className={styles.alertError}>
+              {viewError}
+            </p>
+          )}
+        </>
+      )}
 
       {(activeTab === 'executions' || activeTab === 'statistics') && (
         <PortfolioDateFilters
@@ -477,10 +526,15 @@ export function PortfolioDashboard({
         )}
       {activeTab === 'positions' && positionsData.positions.length === 0 && (
         <p className={styles.emptyNotice}>
-          {tx(
-            'No tienes posiciones abiertas. Las compras aparecerán aquí cuando se ejecuten.',
-            'You have no open positions. Purchases appear here once executed.',
-          )}
+          {Number(preferences.data?.hide_threshold) > 0
+            ? tx(
+                'No hay posiciones visibles. Revisa el importe mínimo en las preferencias.',
+                'No visible positions. Check the minimum value in your preferences.',
+              )
+            : tx(
+                'No tienes posiciones abiertas. Las compras aparecerán aquí cuando se ejecuten.',
+                'You have no open positions. Purchases appear here once executed.',
+              )}
         </p>
       )}
       {activeTab === 'positions' && (

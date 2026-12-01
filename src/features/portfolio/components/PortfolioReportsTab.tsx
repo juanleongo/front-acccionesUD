@@ -1,8 +1,9 @@
 'use client';
 
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { formatMarketDateTime } from '@/lib/formatters';
+import { formatShareQuantity } from '@/lib/share-quantity';
 import { useLocale } from '@/lib/i18n';
 import {
   formatOwnerRole,
@@ -119,7 +120,7 @@ export function PortfolioExecutionsTab({
                     className={styles.monoCell}
                     data-label={tx('Cantidad', 'Qty')}
                   >
-                    {ex.qty}
+                    {formatShareQuantity(ex.qty, locale)}
                   </td>
                   <td
                     className={styles.monoCell}
@@ -147,6 +148,50 @@ export function PortfolioExecutionsTab({
             )}
           </tbody>
         </table>
+      </div>
+    </div>
+  );
+}
+
+function ReportId({ id }: { id: string }) {
+  const { tx } = useLocale();
+  const [copy, setCopy] = useState<'idle' | 'copied' | 'error'>('idle');
+  async function copyId() {
+    try {
+      await navigator.clipboard.writeText(id);
+      setCopy('copied');
+    } catch {
+      setCopy('error');
+    }
+  }
+  return (
+    <div className={styles.reportShare}>
+      <div className={styles.reportShareRow}>
+        <div>
+          <strong>{tx('ID del reporte', 'Report ID')}</strong>
+          <code className={styles.reportId}>{id}</code>
+        </div>
+        <button
+          className={styles.secondaryBtn}
+          type="button"
+          onClick={() => void copyId()}
+        >
+          {tx('Copiar ID', 'Copy ID')}
+        </button>
+      </div>
+      <p className={styles.kpiHint}>
+        {tx(
+          'Comparte este ID con tu comisionista vinculado para que pueda consultar el reporte.',
+          'Share this ID with your linked broker to let them open the report.',
+        )}
+      </p>
+      <div role="status" className={styles.kpiHint}>
+        {copy === 'copied' && tx('ID copiado.', 'ID copied.')}
+        {copy === 'error' &&
+          tx(
+            'Selecciona el ID para copiarlo manualmente.',
+            'Select the ID to copy it manually.',
+          )}
       </div>
     </div>
   );
@@ -300,6 +345,7 @@ export function PortfolioReportsTab({
               {tx('Titular:', 'Holder:')}{' '}
               {formatOwnerRole(selectedReport.owner_role, locale)}
             </div>
+            <ReportId key={selectedReport.id} id={selectedReport.id} />
             <div className={styles.factorsGrid}>
               <div className={styles.factorCard}>
                 <span className={styles.factorName}>
