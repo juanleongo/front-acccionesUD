@@ -375,6 +375,7 @@
   justify-content: center;
   gap: 0.45rem;
   width: 100%;
+  text-decoration: none;
   min-height: var(--size-control-min);
   padding: 0.78rem 1.15rem;
   border-radius: var(--radius-md);
@@ -818,4 +819,46 @@
   min-width: 0;
   margin-inline: auto;
   align-self: center;
+}
+
+.forgotRow {
+  margin: 0.25rem 0 0;
+  text-align: right;
+}
+
+.forgotLink {
+  color: var(--color-primary);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.forgotLink:hover {
+  text-decoration: underline;
+}
+
+.forgotLink:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.recoveryDescription {
+  margin: 0 0 1.25rem;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.recoverySuccess {
+  margin: 0 0 1.25rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--color-success-border);
+  border-radius: var(--radius-md);
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  font-size: var(--font-size-sm);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
 }

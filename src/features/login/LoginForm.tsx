@@ -581,6 +581,17 @@ export function LoginForm({
                           />
                         </button>
                       </div>
+                      <p className={styles.forgotRow}>
+                        <Link
+                          href="/recuperar-contrasena"
+                          className={styles.forgotLink}
+                        >
+                          {tx(
+                            '¿Olvidaste tu contraseña?',
+                            'Forgot your password?',
+                          )}
+                        </Link>
+                      </p>
                     </>
                   )}
                   <button type="submit" className={styles.submitButton}>
