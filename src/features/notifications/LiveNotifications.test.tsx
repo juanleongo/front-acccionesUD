@@ -39,20 +39,16 @@ it('ignora el historial inicial y detecta la aceptación al consultar cinco segu
   await act(async () => {
     await vi.advanceTimersByTimeAsync(1);
   });
-  expect(
-    screen.queryByText('Tu comisionista te aceptó'),
-  ).not.toBeInTheDocument();
+  expect(screen.queryByText('Vínculo activo')).not.toBeInTheDocument();
   await act(async () => {
     await vi.advanceTimersByTimeAsync(5000);
   });
-  expect(screen.getByText('Tu comisionista te aceptó')).toBeInTheDocument();
+  expect(screen.getByText('Vínculo activo')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Cerrar este aviso' }));
   await act(async () => {
     await vi.advanceTimersByTimeAsync(5000);
   });
-  expect(
-    screen.queryByText('Tu comisionista te aceptó'),
-  ).not.toBeInTheDocument();
+  expect(screen.queryByText('Vínculo activo')).not.toBeInTheDocument();
   unmount();
   const calls = vi.mocked(fetchNotices).mock.calls.length;
   await act(async () => {
@@ -72,7 +68,7 @@ it('encola apertura y cierre sin duplicados y abre la bandeja', async () => {
       [notice('open', 'market_open'), notice('close', 'market_close')],
     );
   });
-  expect(screen.getByText('Apertura del mercado')).toBeInTheDocument();
+  expect(screen.getByText('Mercado abierto')).toBeInTheDocument();
   expect(screen.getByText('1 aviso más')).toBeInTheDocument();
   act(() => {
     client.setQueryData(
@@ -81,10 +77,10 @@ it('encola apertura y cierre sin duplicados y abre la bandeja', async () => {
     );
   });
   fireEvent.click(screen.getByRole('button', { name: 'Cerrar este aviso' }));
-  expect(screen.getByText('Cierre del mercado')).toBeInTheDocument();
+  expect(screen.getByText('Mercado cerrado')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Ver notificaciones' }));
   expect(open).toHaveBeenCalledOnce();
-  expect(screen.queryByText('Cierre del mercado')).not.toBeInTheDocument();
+  expect(screen.queryByText('Mercado cerrado')).not.toBeInTheDocument();
 });
 it('no genera avisos falsos cuando falla una consulta y se recupera', async () => {
   vi.mocked(fetchNotices).mockResolvedValue([]);
@@ -102,7 +98,7 @@ it('no genera avisos falsos cuando falla una consulta y se recupera', async () =
   const invalidate = vi.spyOn(client, 'invalidateQueries');
   vi.mocked(fetchNotices).mockResolvedValue([notice('new', 'market_open')]);
   fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
-  expect(await screen.findByText('Apertura del mercado')).toBeInTheDocument();
+  expect(await screen.findByText('Mercado abierto')).toBeInTheDocument();
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ['brokers'] });
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ['orders'] });
 });

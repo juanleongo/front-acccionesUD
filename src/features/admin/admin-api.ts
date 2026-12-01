@@ -2,16 +2,27 @@ import { formatPersonName } from '@/lib/format-person-name';
 import { z } from 'zod';
 import { browserHttp } from '@/lib/api/client';
 
-export {
-  defaultSystemPermissions,
-  defaultSystemRoles,
-  initialAuditLogs,
-  initialManagedUsers,
-  initialMarketOverrides,
-  initialPendingBrokers,
-  type ManagedUserItem,
-  type PendingBrokerItem,
-} from './admin-mock';
+export interface PendingBrokerItem {
+  userId: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  country: string;
+  licenseAMV: string;
+  specialty: string;
+  requestedAt: string;
+  status: string;
+}
+
+export interface ManagedUserItem {
+  userId: string;
+  fullName: string;
+  email: string;
+  role: string;
+  isPremium: boolean;
+  accountStatus: string;
+  registeredAt: string;
+}
 
 export const roleAssignmentSchema = z.object({
   id: z.string(),
@@ -341,12 +352,28 @@ export async function updateMarketOverride(
 
 export async function getAdminUsersDirectory(
   signal?: AbortSignal,
+  filters?: {
+    account_status?: 'active';
+    q?: string;
+    limit: number;
+    offset: number;
+  },
 ): Promise<UserDirectoryPage> {
   return browserHttp.request({
     path: '/api/v1/admin/users',
     method: 'GET',
     response: 'json',
     parse: userDirectoryPageSchema.parse,
+    ...(filters && {
+      query: {
+        limit: String(filters.limit),
+        offset: String(filters.offset),
+        ...(filters.q && { q: filters.q }),
+        ...(filters.account_status && {
+          account_status: filters.account_status,
+        }),
+      },
+    }),
     ...(signal ? { signal } : {}),
   });
 }

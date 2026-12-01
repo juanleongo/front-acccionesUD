@@ -335,7 +335,6 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
         const reason = formatKycSubmissionError(
           rawDetail,
           invalidFields,
-          draft.current ?? undefined,
           locale,
         );
         setError(
@@ -618,8 +617,8 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
                 </h1>
                 <p className={styles.subtitle}>
                   {tx(
-                    'Opera sin riesgo con capital simulado en acciones y ETFs de Wall Street (NYSE, NASDAQ y NYSE Arca) bajo seguridad 2FA.',
-                    'Trade risk-free with simulated capital in Wall Street stocks and ETFs (NYSE, NASDAQ, and NYSE Arca) protected by 2FA.',
+                    'Opera sin riesgo con capital simulado en acciones y ETFs de Wall Street bajo seguridad 2FA.',
+                    'Trade risk-free with simulated capital in Wall Street stocks and ETFs protected by 2FA.',
                   )}
                 </p>
               </div>

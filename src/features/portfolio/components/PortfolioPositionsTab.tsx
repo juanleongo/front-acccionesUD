@@ -4,7 +4,7 @@ import { formatPercent } from '@/lib/formatters';
 import { formatShareQuantity } from '@/lib/share-quantity';
 import { useLocale } from '@/lib/i18n';
 import { formatPortfolioUsd, formatSectorLabel } from '../portfolio-formatters';
-import type { PortfolioPositionsData } from '../portfolio-mock';
+import type { PortfolioPositionsData } from '../portfolio-types';
 import { AllocationBars } from './AllocationBars';
 import styles from '../portfolio.module.css';
 

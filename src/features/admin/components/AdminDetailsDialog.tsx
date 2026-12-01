@@ -1,6 +1,13 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/components/ui/Icon';
 import { useLocale } from '@/lib/i18n';
@@ -13,7 +20,9 @@ import styles from './admin-details.module.css';
 
 export interface AdminDetailsProps {
   title: string;
-  value: Record<string, unknown>;
+  dialogTitle?: string | undefined;
+  value?: Record<string, unknown>;
+  children?: ReactNode;
   description?: string | undefined;
   unit?: string | undefined;
   context?: Record<string, unknown> | undefined;
@@ -21,7 +30,9 @@ export interface AdminDetailsProps {
 
 function AdminDetailsDialog({
   title,
+  dialogTitle,
   value,
+  children,
   description,
   unit,
   context,
@@ -34,7 +45,7 @@ function AdminDetailsDialog({
   const { locale, tx } = useLocale();
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const details = collectAdminDetails(value);
+  const details = collectAdminDetails(value ?? {});
   const contextRows = collectAdminDetails(context ?? {}, false).rows;
   const fieldPath = (path: string[]) =>
     path
@@ -75,7 +86,7 @@ function AdminDetailsDialog({
           <span className={styles.eyebrow}>
             {tx('Información del registro', 'Record information')}
           </span>
-          <h2 id={titleId}>{title}</h2>
+          <h2 id={titleId}>{dialogTitle ?? title}</h2>
         </div>
         {unit && <span className={styles.badge}>{unit}</span>}
         <button
@@ -101,7 +112,16 @@ function AdminDetailsDialog({
             {contextRows.map((field, index) => (
               <div key={index}>
                 <dt>{fieldPath(field.path)}</dt>
-                <dd>{formatAdminDetail(field.value, field.path, locale)}</dd>
+                <dd>
+                  {formatAdminDetail(
+                    field.value,
+                    field.path,
+                    locale,
+                    field.path.length === 1 && field.path[0] === 'value'
+                      ? unit
+                      : undefined,
+                  )}
+                </dd>
               </div>
             ))}
           </dl>
@@ -211,7 +231,7 @@ function AdminDetailsDialog({
             </div>
           </section>
         )}
-        {!Object.keys(value).length && (
+        {value && !Object.keys(value).length && (
           <p className={styles.empty}>
             {tx(
               'El servidor no proporciona categorías adicionales para este indicador.',
@@ -219,6 +239,7 @@ function AdminDetailsDialog({
             )}
           </p>
         )}
+        {children}
       </div>
       <footer className={styles.footer}>
         <button type="button" className={styles.closeButton} onClick={onClose}>

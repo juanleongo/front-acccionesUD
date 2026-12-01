@@ -17,7 +17,7 @@ import {
   INITIAL_BROKERS_DIRECTORY,
   INITIAL_CURRENT_LINK,
   INITIAL_PROPOSALS,
-} from './brokers-mock';
+} from './brokers.test-data';
 vi.mock('@/lib/api/client', () => ({ browserHttp: { request: vi.fn() } }));
 const broker = INITIAL_BROKERS_DIRECTORY[0]!;
 let link: unknown;

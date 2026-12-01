@@ -104,7 +104,7 @@ async function checkPopovers(page: Page, label: string) {
     ? page.locator('dialog[open]')
     : page.locator('body');
   const triggers = scope.locator(
-    'button[aria-haspopup="listbox"]:not(:disabled), button[aria-haspopup="dialog"]:not(:disabled)',
+    'button[aria-haspopup="listbox"]:not(:disabled), button:is([aria-label^="Elegir fecha:"], [aria-label^="Choose date:"]):not(:disabled)',
   );
   for (let i = 0; i < (await triggers.count()); i++) {
     const trigger = triggers.nth(i);

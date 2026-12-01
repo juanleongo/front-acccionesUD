@@ -83,7 +83,7 @@ El script `scripts/check-boundaries.mjs` valida el grafo de dependencias en cada
     - `POST /api/v1/wallet/deposits` y `POST /api/v1/wallet/withdrawals` → solicitudes de depósito y retiro ACH con `Idempotency-Key` y validación de saldo retirable.
     - `GET /api/v1/wallet/transfers` → historial de depósitos y retiros en `TransactionLedgerTable`.
 - **Módulo 05 — Portafolio y Seguimiento de Activos (`src/features/portfolio/`):**
-  - Implementado en `PortfolioDashboard.tsx`, `portfolio-api.ts` y `portfolio-mock.ts`.
+  - Implementado en `PortfolioDashboard.tsx`, `portfolio-api.ts` y `portfolio-types.ts`.
   - Endpoints conectados:
     - `GET /api/v1/portfolio/positions` → Posiciones en vivo (tabla, tarjetas y barras de peso %), valor de mercado, costo base y P&L no realizado.
     - `PUT /api/v1/users/preferences/portfolio` → Persistencia de preferencia visual (`table`, `cards`, `chart`).
@@ -92,7 +92,7 @@ El script `scripts/check-boundaries.mjs` valida el grafo de dependencias en cada
     - `GET /api/v1/portfolio/executions` → Libro mayor de ejecuciones y comisiones (2%).
     - `POST /api/v1/portfolio/reports` y `GET /api/v1/portfolio/reports` → Generador y visor de reportes auditables.
 - **Módulo 06 — Comisionistas, Vínculos, Propuestas y Portal Broker (`src/features/brokers/`):**
-  - Implementado en `BrokersHub.tsx`, `brokers-api.ts` y `brokers-mock.ts` con selector de rol (**Vista Inversionista** y **Portal Comisionista**).
+  - Implementado en `BrokersHub.tsx`, `brokers-api.ts` y `brokers-models.ts` con selector de rol (**Vista Inversionista** y **Portal Comisionista**).
   - Endpoints conectados:
     - `GET /api/v1/brokers`, `GET /api/v1/brokers/suggestions`, `GET /api/v1/brokers/{id}/reputation`, `GET /api/v1/brokers/{id}/reviews`, `PUT /api/v1/brokers/{id}/rating` → Directorio público, reputación y calificaciones 1–5 estrellas.
     - `GET /api/v1/broker-links/current`, `POST /api/v1/broker-links`, `POST /api/v1/broker-links/{id}/trading-authorization`, `POST /api/v1/broker-links/{id}/trading-authorization/revoke`, `PUT /api/v1/broker-links/{id}/order-review`, `POST /api/v1/broker-links/{id}/end` → Gestión integral del vínculo y permisos del asesor.

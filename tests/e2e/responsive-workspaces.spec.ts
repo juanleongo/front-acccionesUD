@@ -25,7 +25,7 @@ for (const locale of ['es', 'en']) {
             json: { code: 'TEST_ENDPOINT_UNAVAILABLE' },
           }),
         );
-        await installResponsiveFixtures(page);
+        await installResponsiveFixtures(page, false);
       });
 
       test('rutas públicas, registro y autenticación', async ({
@@ -42,7 +42,9 @@ for (const locale of ['es', 'en']) {
           await page.goto(path);
           await expect(page.locator('main')).toBeVisible();
           if (path === '/')
-            await expect(page.locator('#mercados')).toContainText('Fixture UP');
+            await expect(page.locator('#mercados')).toContainText(
+              'TradingView',
+            );
           if (path === '/markets')
             await expect(
               page.locator('[data-chart-mode] canvas').first(),
@@ -91,6 +93,10 @@ for (const locale of ['es', 'en']) {
           await page.locator('main').getByRole('heading').first().waitFor();
           await checkMatrix(page, es!, info);
           if (es === 'Terminal de Órdenes') {
+            const byShares = page.getByRole('radio', {
+              name: /^Por cantidad de acciones|^By share quantity/,
+            });
+            await byShares.check();
             for (const type of [
               'limit',
               'stop',
@@ -101,14 +107,13 @@ for (const locale of ['es', 'en']) {
               await page.locator('#order-type').selectOption(type);
               await checkMatrix(page, `orden-${type}`, info, false);
             }
-            const budget = page.locator('summary').filter({
-              hasText:
-                /Calcular una compra por monto|Calculate a purchase by amount/,
-            });
-            await budget.click();
+            await page
+              .getByRole('radio', {
+                name: /^Por monto en USD|^By amount in USD/,
+              })
+              .check();
             await expect(page.locator('#order-budget')).toBeVisible();
             await checkMatrix(page, 'compra-por-monto', info, false);
-            await budget.click();
             await expect(
               page.getByRole('region', {
                 name: locale === 'es' ? 'Precio de AAPL' : 'AAPL price',
@@ -197,7 +202,14 @@ for (const locale of ['es', 'en']) {
       test('comisionistas, portal profesional y perfil', async ({
         page,
       }, info) => {
+        await installResponsiveFixtures(page, true);
         await page.goto('/dashboard');
+        await page
+          .getByRole('button', {
+            name: locale === 'es' ? 'Espacio Inversionista' : 'Investor Space',
+            exact: true,
+          })
+          .click();
         await expect(
           page.getByRole('heading', { name: /Hola|Hello/ }),
         ).toBeVisible();
@@ -250,16 +262,20 @@ for (const locale of ['es', 'en']) {
               .click();
           }
         }
-        await page
-          .getByRole('button', {
-            name: /Portal Comisionista|Broker Portal/,
-            exact: true,
-          })
-          .click();
-        for (let i = 0; i < 5; i++) {
-          await page.getByRole('tab').nth(i).click();
-          await checkMatrix(page, `portal-comisionista-${i}`, info);
-          if (i === 0) {
+        await navigateWorkspace(
+          page,
+          locale === 'es' ? 'Portal comisionista' : 'Broker portal',
+        );
+        for (const [es, en] of [
+          ['Clientes y propuestas', 'Clients & proposals'],
+          ['Propuestas y chat', 'Proposals & chat'],
+          ['Revisión de órdenes', 'Order reviews'],
+          ['Reportes', 'Reports'],
+          ['Mi perfil profesional', 'My professional profile'],
+        ]) {
+          await navigateWorkspace(page, locale === 'es' ? es! : en!);
+          await checkMatrix(page, es!, info);
+          if (es === 'Clientes y propuestas') {
             await page
               .locator('#broker-client-inspect')
               .selectOption('00000000-0000-4000-8000-000000000001');
@@ -267,6 +283,10 @@ for (const locale of ['es', 'en']) {
             await checkMatrix(page, 'cartera-y-ordenes-del-cliente', info);
           }
         }
+        await navigateWorkspace(
+          page,
+          locale === 'es' ? 'Mi cuenta de inversión' : 'My investment account',
+        );
         await navigateWorkspace(
           page,
           locale === 'es' ? 'Mi Perfil & KYC' : 'My Profile & KYC',
@@ -336,10 +356,14 @@ for (const locale of ['es', 'en']) {
       });
 
       test('administración completa', async ({ page }, info) => {
+        await installResponsiveFixtures(page, false, ['administrator']);
         await page.goto('/admin');
-        const nav = page.getByRole('complementary');
-        await expect(nav.getByRole('button')).toHaveCount(12);
-        for (let i = 0; i < 12; i++) {
+        const nav = page.getByRole('complementary', {
+          name: locale === 'es' ? 'Módulos de Administración' : 'Admin Modules',
+        });
+        const sections = 15;
+        await expect(nav.getByRole('button')).toHaveCount(sections);
+        for (let i = 0; i < sections; i++) {
           await page.setViewportSize({ width: 1440, height: 1000 });
           await nav.getByRole('button').nth(i).click();
           await expect(nav.getByRole('button').nth(i)).toHaveAttribute(
@@ -347,7 +371,7 @@ for (const locale of ['es', 'en']) {
             'page',
           );
           await checkMatrix(page, `administracion-${i}`, info);
-          if (i === 9) {
+          if (i === 10) {
             await page
               .getByLabel(
                 locale === 'es'
@@ -371,7 +395,7 @@ for (const locale of ['es', 'en']) {
               .click();
             await checkMatrix(page, 'cumplimiento-revision-restriccion', info);
           }
-          if (i === 10) {
+          if (i === 11) {
             await page
               .getByLabel(locale === 'es' ? 'ID de la orden' : 'Order ID', {
                 exact: true,
@@ -394,7 +418,7 @@ for (const locale of ['es', 'en']) {
             path: info.outputPath(`admin-${i}.png`),
             fullPage: true,
           });
-          if (i === 7) {
+          if (i === 8) {
             await page
               .getByLabel(
                 locale === 'es'

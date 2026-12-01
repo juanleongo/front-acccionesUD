@@ -9,6 +9,8 @@ import { AssetLogo } from '@/components/market/AssetLogo';
 import { CustomSelect } from '@/components/ui/CustomSelect';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { useLocale } from '@/lib/i18n';
+import { formatAdminDetail } from '../components/admin-detail-format';
+import { AdminDetailsButton } from '../components/AdminDetailsDialog';
 import {
   adminRead,
   adminWrite,
@@ -33,6 +35,7 @@ import {
   type Column,
 } from './OperationsUi';
 import styles from './operations.module.css';
+import { UserDirectoryBreakdown } from './UserDirectoryBreakdown';
 
 export function RealKpis() {
   const { tx, locale } = useLocale();
@@ -44,6 +47,7 @@ export function RealKpis() {
     staleTime: 30_000,
     retry: false,
   });
+  const { data } = query;
   const labels: Record<string, [string, string]> = {
     registered_users: ['Usuarios registrados', 'Registered users'],
     new_registrations: ['Nuevos registros', 'New registrations'],
@@ -68,8 +72,8 @@ export function RealKpis() {
       'Accounts created in the selected period, grouped by available profile data.',
     ],
     active_users: [
-      'Cuentas activas según el criterio de actividad del servidor.',
-      'Active accounts according to the server activity criteria.',
+      'Usuarios que verificaron su inicio de sesión con 2FA durante el período.',
+      'Users who verified their sign-in with 2FA during the period.',
     ],
     traded_volume_usd: [
       'Valor negociado en las ejecuciones del período, en USD.',
@@ -123,59 +127,94 @@ export function RealKpis() {
       ) : query.isError ? (
         <AdminError error={query.error} retry={() => void query.refetch()} />
       ) : (
-        <>
-          <p className={styles.hint}>
-            {tx('Corte de datos:', 'Data as of:')}{' '}
-            {dateValue(query.data.as_of, locale)}{' '}
-            {query.data.stale && (
-              <span className={styles.badge}>
-                {tx(
-                  'Datos pendientes de actualización',
-                  'Data awaiting refresh',
-                )}
-              </span>
-            )}
-          </p>
-          <div className={styles.metricsGrid}>
-            {Object.entries(query.data.metrics).map(([key, metric]) => (
-              <article className={styles.metric} key={key}>
-                <span className={styles.hint}>
-                  {labels[key] ? tx(...labels[key]) : key.replaceAll('_', ' ')}
-                </span>
-                <strong>
-                  {metric.unit === 'USD'
-                    ? moneyValue(metric.value)
-                    : new Intl.NumberFormat(
-                        locale === 'en' ? 'en-US' : 'es-CO',
-                      ).format(Number(metric.value))}
-                </strong>
-                {metric.complete === false && (
-                  <span className={styles.badge}>
-                    {tx('Cifra parcial', 'Partial figure')}
-                  </span>
-                )}
-                <Evidence
-                  title={tx('Ver desglose', 'View breakdown')}
-                  description={
-                    descriptions[key]
-                      ? tx(...descriptions[key])
-                      : tx(
-                          'Detalle del indicador seleccionado.',
-                          'Details of the selected indicator.',
-                        )
-                  }
-                  unit={metric.unit}
-                  value={Object.fromEntries(
-                    Object.entries(metric).filter(
-                      ([name]) =>
-                        !['value', 'definition', 'unit'].includes(name),
-                    ),
+        data && (
+          <>
+            <p className={styles.hint}>
+              {tx('Corte de datos:', 'Data as of:')}{' '}
+              {dateValue(data.as_of, locale)}{' '}
+              {data.stale && (
+                <span className={styles.badge}>
+                  {tx(
+                    'Datos pendientes de actualización',
+                    'Data awaiting refresh',
                   )}
-                />
-              </article>
-            ))}
-          </div>
-        </>
+                </span>
+              )}
+            </p>
+            <div className={styles.metricsGrid}>
+              {Object.entries(data.metrics).map(([key, metric]) => {
+                const label = labels[key]
+                  ? tx(...labels[key])
+                  : key.replaceAll('_', ' ');
+                const { value, unit } = metric;
+                const breakdown = Object.fromEntries(
+                  Object.entries(metric).filter(
+                    ([field]) =>
+                      !['value', 'definition', 'unit'].includes(field),
+                  ),
+                );
+                const displayValue = formatAdminDetail(
+                  value,
+                  ['value'],
+                  locale,
+                  unit,
+                );
+                return (
+                  <article className={styles.metric} key={key}>
+                    <span className={styles.hint}>{label}</span>
+                    <strong>{displayValue}</strong>
+                    {metric.complete === false && (
+                      <span className={styles.badge}>
+                        {tx('Cifra parcial', 'Partial figure')}
+                      </span>
+                    )}
+                    {key === 'registered_users' || key === 'active_users' ? (
+                      <AdminDetailsButton
+                        title={tx('Ver desglose', 'View breakdown')}
+                        dialogTitle={label}
+                        description={
+                          key === 'active_users'
+                            ? tx(
+                                'El indicador cuenta a quienes verificaron su inicio de sesión con 2FA durante el período. El directorio muestra las cuentas habilitadas actualmente.',
+                                'The indicator counts users who verified their sign-in with 2FA during the period. The directory shows currently enabled accounts.',
+                              )
+                            : tx(
+                                'El indicador cuenta las cuentas registradas hasta el final del período. El directorio muestra todas las cuentas actuales.',
+                                'The indicator counts accounts registered by the end of the period. The directory shows all current accounts.',
+                              )
+                        }
+                      >
+                        <UserDirectoryBreakdown
+                          activeOnly={key === 'active_users'}
+                        />
+                      </AdminDetailsButton>
+                    ) : (
+                      <Evidence
+                        title={tx('Ver desglose', 'View breakdown')}
+                        dialogTitle={label}
+                        description={
+                          descriptions[key]
+                            ? tx(...descriptions[key])
+                            : tx(
+                                'Detalle del indicador seleccionado.',
+                                'Details of the selected indicator.',
+                              )
+                        }
+                        unit={unit}
+                        context={{
+                          value,
+                          ...period,
+                          as_of: data.as_of,
+                        }}
+                        value={breakdown}
+                      />
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </>
+        )
       )}
     </Panel>
   );

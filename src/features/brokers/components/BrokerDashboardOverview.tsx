@@ -7,6 +7,7 @@ import { Icon } from '@/components/ui/Icon';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { formatMarketDateTime, formatUsd } from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
+import { AssetLogo } from '@/components/market/AssetLogo';
 import { formatShareQuantity } from '@/lib/share-quantity';
 import type { BrokerEntryContext } from '../brokers-types';
 import * as api from '../brokers-api';
@@ -789,8 +790,8 @@ export function BrokerDashboardOverview({
               prioritizedProposals.length === 0 && (
                 <div className={styles.emptyBox}>
                   {tx(
-                    'Todavía no has emitido propuestas de inversión. Selecciona un cliente vinculado para recomendar su próxima operación en NYSE o NASDAQ.',
-                    'You have not sent any investment proposals yet. Select a linked client to recommend a trade on NYSE or NASDAQ.',
+                    'Todavía no has emitido propuestas de inversión. Selecciona un cliente vinculado para recomendar su próxima operación en las bolsas de EE. UU.',
+                    'You have not sent any investment proposals yet. Select a linked client to recommend a trade on U.S. exchanges.',
                   )}
                 </div>
               )}
@@ -805,11 +806,14 @@ export function BrokerDashboardOverview({
                         ? styles.badgeError
                         : styles.badgeWarning;
                   return (
-                    <div key={item.id} className={styles.itemCard}>
+                    <div key={item.id} className={styles.recentProposal}>
                       <div className={styles.itemIdentity}>
-                        <span className={styles.symbolChip}>{item.symbol}</span>
+                        <AssetLogo symbol={item.symbol} />
                         <div className={styles.itemMeta}>
                           <div className={styles.badgesRow}>
+                            <strong className={styles.itemName}>
+                              {item.symbol}
+                            </strong>
                             <span
                               className={
                                 item.side === 'buy'
@@ -821,29 +825,41 @@ export function BrokerDashboardOverview({
                                 ? tx('Compra', 'Buy')
                                 : tx('Venta', 'Sell')}
                             </span>
-                            <span className={styles.itemName}>
-                              {formatShareQuantity(item.qty, locale)}{' '}
-                              {item.symbol} ·{' '}
-                              {formatUsd(item.estimated_cost, {
-                                withCode: true,
-                              })}
-                            </span>
                           </div>
                           <span className={styles.itemHint}>
-                            {tx('Cliente:', 'Client:')} {item.investor.name} ·{' '}
+                            {item.investor.name} ·{' '}
                             {item.type === 'limit'
-                              ? tx('Límite', 'Limit')
-                              : tx('Mercado', 'Market')}
+                              ? tx('Orden límite', 'Limit order')
+                              : tx('Orden de mercado', 'Market order')}
                           </span>
                         </div>
                       </div>
-                      <div className={styles.badgesRow}>
+                      <dl className={styles.recentMetrics}>
+                        <div>
+                          <dt>
+                            {tx('Cantidad de acciones', 'Share quantity')}
+                          </dt>
+                          <dd>{formatShareQuantity(item.qty, locale)}</dd>
+                        </div>
+                        <div>
+                          <dt>{tx('Monto estimado', 'Estimated amount')}</dt>
+                          <dd>
+                            {formatUsd(item.estimated_cost, { withCode: true })}
+                          </dd>
+                        </div>
+                      </dl>
+                      <div className={styles.recentActions}>
                         <span className={badgeClass}>
                           {formatProposalStatus(item.status, locale)}
                         </span>
                         <button
                           type="button"
                           className={styles.secondaryBtn}
+                          aria-label={
+                            tx('Abrir propuesta', 'Open proposal') +
+                            ' ' +
+                            item.symbol
+                          }
                           onClick={() =>
                             onOpenBrokerTab('proposals', {
                               proposalId: item.id,
@@ -851,6 +867,7 @@ export function BrokerDashboardOverview({
                           }
                         >
                           {tx('Abrir', 'Open')}
+                          <Icon name="arrow" size={15} />
                         </button>
                       </div>
                     </div>
@@ -933,7 +950,7 @@ export function BrokerDashboardOverview({
                       {profile?.specialty ? ` · ${profile.specialty}` : ''}
                     </span>
                     <span className={styles.itemHint}>
-                      {profile?.years_experience ?? 0}{' '}
+                      {profile?.years_experience ?? '—'}{' '}
                       {tx('años de experiencia', 'years of experience')} ·{' '}
                       {ratingLabel}
                     </span>

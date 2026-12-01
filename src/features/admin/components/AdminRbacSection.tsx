@@ -1,7 +1,9 @@
 'use client';
 
 import { useLocale } from '@/lib/i18n';
-import { defaultSystemPermissions, defaultSystemRoles } from '../admin-api';
+import { useQuery } from '@tanstack/react-query';
+import { LoadingState } from '@/components/ui/LoadingState';
+import { getAdminRoles, getAdminPermissions } from '../admin-api';
 import {
   formatPermissionDescription,
   formatPermissionLabel,
@@ -12,6 +14,46 @@ import styles from '../admin.module.css';
 
 export function AdminRbacSection() {
   const { locale, tx } = useLocale();
+  const roles = useQuery({
+    queryKey: ['admin', 'roles'],
+    queryFn: getAdminRoles,
+    retry: false,
+  });
+  const permissions = useQuery({
+    queryKey: ['admin', 'permissions'],
+    queryFn: getAdminPermissions,
+    retry: false,
+  });
+  if (roles.isPending || permissions.isPending)
+    return (
+      <LoadingState
+        label={tx(
+          'Consultando roles y permisos…',
+          'Loading roles and permissions…',
+        )}
+      />
+    );
+  if (roles.isError || permissions.isError)
+    return (
+      <div className={styles.tableCard} role="alert">
+        <p>
+          {tx(
+            'No se pudieron consultar los roles y permisos.',
+            'Could not load roles and permissions.',
+          )}
+        </p>
+        <button
+          type="button"
+          className={styles.btnSecondary}
+          onClick={() => {
+            void roles.refetch();
+            void permissions.refetch();
+          }}
+        >
+          {tx('Reintentar', 'Retry')}
+        </button>
+      </div>
+    );
   return (
     <div>
       <div className={styles.pageHeader}>
@@ -39,7 +81,7 @@ export function AdminRbacSection() {
             )}
           </h2>
           <span className={styles.headerMeta}>
-            {defaultSystemRoles.length} {tx('roles activos', 'active roles')}
+            {roles.data.length} {tx('roles registrados', 'registered roles')}
           </span>
         </div>
         <div className={styles.tableResponsive}>
@@ -54,7 +96,7 @@ export function AdminRbacSection() {
               </tr>
             </thead>
             <tbody>
-              {defaultSystemRoles.map((r) => (
+              {roles.data.map((r) => (
                 <tr key={r.role}>
                   <td data-label={tx('Rol del Sistema', 'System Role')}>
                     <span className={styles.roleCode}>
@@ -95,7 +137,7 @@ export function AdminRbacSection() {
         <div className={styles.tableHeader}>
           <h2>{tx('Permisos disponibles', 'Available Permissions')}</h2>
           <span className={styles.headerMeta}>
-            {defaultSystemPermissions.length}{' '}
+            {permissions.data.length}{' '}
             {tx('capacidades registradas', 'registered capabilities')}
           </span>
         </div>
@@ -108,7 +150,7 @@ export function AdminRbacSection() {
               </tr>
             </thead>
             <tbody>
-              {defaultSystemPermissions.map((perm) => (
+              {permissions.data.map((perm) => (
                 <tr key={perm.code}>
                   <td data-label={tx('Permiso', 'Permission')}>
                     <strong>{formatPermissionLabel(perm.code, locale)}</strong>

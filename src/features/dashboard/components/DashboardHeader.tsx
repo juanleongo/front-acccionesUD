@@ -49,8 +49,7 @@ export interface DashboardHeaderProps {
   isLoadingBroker?: boolean;
   brokerSummaryUnavailable?: boolean;
   isLoadingAccount?: boolean;
-  hasRealWallet: boolean;
-  headerAccountTotal: string;
+  headerAccountTotal: string | null;
   displayName: string;
   userInitials: string;
   onToggleMobileMenu: () => void;
@@ -73,7 +72,6 @@ export function DashboardHeader({
   isLoadingBroker = false,
   brokerSummaryUnavailable = false,
   isLoadingAccount = false,
-  hasRealWallet,
   headerAccountTotal,
   displayName,
   userInitials,
@@ -141,20 +139,17 @@ export function DashboardHeader({
                 <span>
                   {isLoadingAccount
                     ? tx('Sincronizando Cuenta', 'Syncing Account')
-                    : hasRealWallet
-                      ? tx(
-                          'Valor Real Cuenta (USD)',
-                          'Real Account Value (USD)',
-                        )
-                      : tx(
-                          'Valor Cuenta Simulación',
-                          'Simulation Account Value',
-                        )}
+                    : tx(
+                        'Patrimonio de la cuenta (USD)',
+                        'Account equity (USD)',
+                      )}
                 </span>
                 <strong>
                   {isLoadingAccount
                     ? tx('Cargando…', 'Loading…')
-                    : `${headerAccountTotal} USD`}
+                    : headerAccountTotal === null
+                      ? tx('No disponible', 'Unavailable')
+                      : `${headerAccountTotal} USD`}
                 </strong>
               </>
             )}

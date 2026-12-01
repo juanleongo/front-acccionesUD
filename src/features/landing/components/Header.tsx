@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Icon } from '@/components/ui/Icon';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
@@ -46,6 +46,32 @@ export function Brand() {
 
 export function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+  const navigationRef = useRef<HTMLElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    navigationRef.current?.querySelector('a')?.focus();
+
+    const compact = window.matchMedia('(max-width: 74rem)');
+    function closeOnOutsidePress(event: PointerEvent) {
+      if (
+        event.target instanceof Node &&
+        !headerRef.current?.contains(event.target)
+      )
+        setMenuOpen(false);
+    }
+    function closeOnExpand(event: MediaQueryListEvent) {
+      if (!event.matches) setMenuOpen(false);
+    }
+    document.addEventListener('pointerdown', closeOnOutsidePress);
+    compact.addEventListener('change', closeOnExpand);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePress);
+      compact.removeEventListener('change', closeOnExpand);
+    };
+  }, [menuOpen]);
   const { tx } = useLocale();
   const activeTheme = useSyncExternalStore(
     subscribeDocumentTheme,
@@ -64,10 +90,20 @@ export function Header() {
       <a href="#contenido" className={styles.skipLink}>
         {tx('Saltar al contenido', 'Skip to content')}
       </a>
-      <header className={styles.header}>
+      <header
+        ref={headerRef}
+        className={styles.header}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || !menuOpen) return;
+          event.preventDefault();
+          setMenuOpen(false);
+          menuButtonRef.current?.focus();
+        }}
+      >
         <div className={styles.headerInner}>
           <Brand />
           <nav
+            ref={navigationRef}
             id="main-navigation"
             aria-label={tx('Navegación principal', 'Main navigation')}
             className={`${styles.navigation} ${menuOpen ? styles.navigationOpen : ''}`}
@@ -180,6 +216,7 @@ export function Header() {
               </>
             )}
             <button
+              ref={menuButtonRef}
               type="button"
               className={`${styles.iconButton} ${styles.menuButton}`}
               aria-label={

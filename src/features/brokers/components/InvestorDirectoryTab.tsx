@@ -41,8 +41,8 @@ export function InvestorDirectoryTab({
           </h3>
           <p className={styles.cardDesc}>
             {tx(
-              'Conoce la trayectoria, especialidad y calificaciones de los asesores disponibles para acompañarte en NYSE y NASDAQ.',
-              'Review track record, specialties, and ratings of certified advisors available for NYSE and NASDAQ.',
+              'Conoce la trayectoria, especialidad y calificaciones de los asesores disponibles para acompañarte en las bolsas de EE. UU.',
+              'Review track record, specialties, and ratings of certified advisors available for U.S. exchanges.',
             )}
           </p>
         </div>

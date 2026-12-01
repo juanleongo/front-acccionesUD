@@ -22,10 +22,11 @@ for (const locale of ['es', 'en']) {
     expect(sections.indexOf('comisionistas')).toBeLessThan(
       sections.indexOf('mercados'),
     );
-    await expect(page.locator('#dispositivos figcaption')).toHaveText(
+    await expect(page.locator('#dispositivos figure')).toHaveAttribute(
+      'aria-label',
       locale === 'es'
-        ? 'Vista ilustrativa de la plataforma'
-        : 'Platform illustration',
+        ? 'Vista ilustrativa de Acciones UD en computador, tablet y móvil'
+        : 'Illustration of Acciones UD on a computer, tablet and phone',
     );
     await expect(page.locator('#seguridad')).not.toContainText(
       /2FA|two-factor|dos pasos/i,

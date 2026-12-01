@@ -537,17 +537,19 @@ export function KycFields({
             </span>
             <p className={styles.kycAgreementsIntro}>
               {tx(
-                'Para habilitar tu cuenta de corretaje en EE. UU., revisa cada acuerdo haciendo clic en',
-                'To enable your US brokerage account, review each agreement by clicking',
-              )}{' '}
-              <strong>{tx('Leer documento', 'Read document')}</strong>{' '}
-              {tx('y marca tu aceptación:', 'and check your acceptance:')}
+                'Lee y acepta el acuerdo de cliente para radicar tu solicitud. Puedes dejar los otros dos acuerdos sin marcar.',
+                'Read and accept the customer agreement to submit your application. You may leave the other two agreements unchecked.',
+              )}
             </p>
           </div>
 
           <div className={styles.kycAgreements}>
             {agreementsCatalog.map((item) => (
-              <div key={item.key} className={styles.kycAgreementCard}>
+              <div
+                key={item.key}
+                className={styles.kycAgreementCard}
+                data-required={item.required}
+              >
                 <div className={styles.kycAgreementMain}>
                   <label className={styles.kycAgreementCheckLabel}>
                     <input
@@ -574,7 +576,8 @@ export function KycFields({
                   className={styles.kycReadBtn}
                   onClick={() => openAgreementModal(item.key)}
                 >
-                  {tx('Leer documento', 'Read document')}
+                  <Icon name="file" size={16} />
+                  {tx('Leer acuerdo', 'Read agreement')}
                 </button>
               </div>
             ))}
@@ -610,7 +613,7 @@ export function KycFields({
                 type="button"
                 className={styles.termsCloseBtn}
                 onClick={() => agreementDialogRef.current?.close()}
-                aria-label={tx('Cerrar documento', 'Close document')}
+                aria-label={tx('Cerrar acuerdo', 'Close agreement')}
               >
                 ✕
               </button>

@@ -37,3 +37,30 @@ it('respeta la moneda informada por la fuente y no repite el cuerpo del aviso', 
   expect(container).not.toHaveTextContent('USD');
   expect(container).not.toHaveTextContent('Texto principal');
 });
+
+it('presenta el horario y los cierres sin exponer campos internos', () => {
+  const { container } = render(
+    <NoticeDetails
+      payload={{
+        event: 'market_close',
+        next_close: '2026-12-01T21:00:00Z',
+        before: { open_time: '09:30:00', close_time: '16:00:00' },
+        after: {
+          closed: true,
+          open_time: null,
+          close_time: null,
+          market_code: 'OTC',
+          id: 'internal-id',
+        },
+        change_id: 'hidden-id',
+      }}
+    />,
+  );
+  expect(screen.getByText('Cierre del mercado')).toBeVisible();
+  expect(screen.getByText('Próximo cierre')).toBeVisible();
+  expect(screen.getByText('Hora de apertura')).toBeVisible();
+  expect(screen.getByText('Cerrada')).toBeVisible();
+  expect(container).not.toHaveTextContent(
+    /market_close|next_close|open_time|internal-id|hidden-id/,
+  );
+});

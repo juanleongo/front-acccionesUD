@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale } from '@/lib/i18n';
 import { advisorsPreview } from '../data/advisors-preview';
 import { Icon } from '@/components/ui/Icon';
@@ -10,23 +10,52 @@ import styles from '../landing.module.css';
 
 export function AdvisorsCarousel() {
   const { locale, tx } = useLocale();
+  const section = useRef<HTMLElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
 
-  function navigate(index: number) {
+  const [paused, setPaused] = useState(false);
+  const navigate = useCallback((index: number, smooth = false) => {
     const next = (index + advisorsPreview.length) % advisorsPreview.length;
     const element = viewport.current;
     if (element) {
       const maxScroll = Math.max(0, element.scrollWidth - element.clientWidth);
-      element.scrollLeft =
-        (next / Math.max(1, advisorsPreview.length - 1)) * maxScroll;
+      const left = (next / Math.max(1, advisorsPreview.length - 1)) * maxScroll;
+      if (smooth)
+        element.scrollTo({ left, behavior: next === 0 ? 'instant' : 'smooth' });
+      else element.scrollLeft = left;
     }
     setActive(next);
-  }
+  }, []);
+
+  useEffect(() => {
+    if (paused) return;
+    const reducedMotion = window.matchMedia?.(
+      '(prefers-reduced-motion: reduce)',
+    );
+    const advance = () => {
+      const target = section.current;
+      const track = viewport.current;
+      if (
+        !target ||
+        !track ||
+        reducedMotion?.matches ||
+        document.hidden ||
+        target.matches(':hover, :focus-within') ||
+        track.scrollWidth <= track.clientWidth
+      )
+        return;
+      const { top, bottom } = track.getBoundingClientRect();
+      if (bottom > 0 && top < window.innerHeight) navigate(active + 1, true);
+    };
+    const timer = window.setInterval(advance, 4200);
+    return () => window.clearInterval(timer);
+  }, [active, navigate, paused]);
 
   return (
     <section
       id="comisionistas"
+      ref={section}
       className={`${styles.container} ${styles.advisors}`}
       aria-labelledby="advisors-title"
       aria-roledescription={tx('carrusel', 'carousel')}
@@ -48,8 +77,8 @@ export function AdvisorsCarousel() {
             </h2>
             <p className={styles.advisorsSubtitle}>
               {tx(
-                'Explora perfiles profesionales, compara especialidades y encuentra acompañamiento para tus decisiones en los mercados de Estados Unidos.',
-                'Explore professional profiles, compare specialties, and find support for your decisions in U.S. markets.',
+                'Perfiles y métricas de demostración para explorar cómo se presenta el acompañamiento de un comisionista.',
+                'Sample profiles and metrics that show how broker guidance is presented.',
               )}
             </p>
           </div>
@@ -146,6 +175,18 @@ export function AdvisorsCarousel() {
         ))}
       </div>
       <div className={styles.advisorBottom}>
+        <button
+          className={styles.advisorMotion}
+          type="button"
+          aria-label={
+            paused
+              ? tx('Reanudar carrusel', 'Resume carousel')
+              : tx('Pausar carrusel', 'Pause carousel')
+          }
+          onClick={() => setPaused(!paused)}
+        >
+          <span aria-hidden="true">{paused ? '▶' : 'Ⅱ'}</span>
+        </button>
         <div
           className={styles.advisorDots}
           role="group"

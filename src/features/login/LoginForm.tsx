@@ -317,12 +317,7 @@ export function LoginForm({
             />
             <div className={styles.brandText}>
               <strong>Acciones UD</strong>
-              <span>
-                {tx(
-                  'Mercados de EE. UU. · NYSE & NASDAQ',
-                  'U.S. Markets · NYSE & NASDAQ',
-                )}
-              </span>
+              <span>{tx('Bolsas de EE. UU.', 'U.S. Exchanges')}</span>
             </div>
           </Link>
           <div className={styles.topActions}>
@@ -586,6 +581,17 @@ export function LoginForm({
                           />
                         </button>
                       </div>
+                      <p className={styles.forgotRow}>
+                        <Link
+                          href="/recuperar-contrasena"
+                          className={styles.forgotLink}
+                        >
+                          {tx(
+                            '¿Olvidaste tu contraseña?',
+                            'Forgot your password?',
+                          )}
+                        </Link>
+                      </p>
                     </>
                   )}
                   <button type="submit" className={styles.submitButton}>

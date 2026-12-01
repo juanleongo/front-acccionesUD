@@ -4,10 +4,9 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchPortfolioPositions } from '@/features/portfolio';
 import { AdvisorSummaryCard } from '@/features/brokers';
 import { formatPersonName } from '@/lib/format-person-name';
-import { formatUsd } from '@/lib/formatters';
+import { formatPercent, formatUsd } from '@/lib/formatters';
 import { formatShareQuantity } from '@/lib/share-quantity';
 import { useLocale } from '@/lib/i18n';
-import type { Locale } from '@/lib/i18n/locale';
 import { Icon } from '@/components/ui/Icon';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { MarketSessionSummary } from '@/features/markets/client';
@@ -16,128 +15,9 @@ import {
   setGuideDismissedPreference,
   type DashboardSection,
 } from '../dashboard-constants';
-import { dashboardPreview } from '../dashboard-preview';
 import type { UserProfile } from '../user-api';
+import { fetchCommissionTotals } from '../commission-api';
 import styles from '../dashboard.module.css';
-
-function getZeroWalletMetricContent(
-  idx: number,
-  hasRealAccount: boolean,
-  locale: Locale,
-) {
-  const isEn = locale === 'en';
-  const zero = formatUsd(0);
-  const cards = [
-    {
-      title: isEn ? 'Total Account Value' : 'Dinero total de tu cuenta',
-      description: isEn
-        ? 'Total cash + U.S. equities value'
-        : 'Efectivo total + valor de acciones en EE. UU.',
-      value: zero,
-      note: hasRealAccount
-        ? isEn
-          ? 'Wallet awaiting custodian sync'
-          : 'Billetera pendiente de sincronización'
-        : isEn
-          ? 'No verified KYC account · $0.00 balance'
-          : 'Sin cuenta KYC activa · Saldo real $0.00',
-    },
-    {
-      title: isEn ? 'Available to Invest' : 'Efectivo disponible',
-      description: isEn
-        ? 'Settled cash ready to trade on NYSE & NASDAQ'
-        : 'Saldo libre para operar en NYSE y NASDAQ',
-      value: zero,
-      note: isEn
-        ? 'Complete KYC and deposit funds to trade'
-        : 'Completa KYC y deposita fondos para operar',
-    },
-    {
-      title: isEn
-        ? 'Reserved in Pending Orders'
-        : 'Dinero en órdenes pendientes',
-      description: isEn
-        ? 'Reserved for open buy orders awaiting execution'
-        : 'Reservado para compras en espera de ejecución',
-      value: zero,
-      note: isEn
-        ? 'No active reserved orders'
-        : 'Sin órdenes pendientes activas',
-    },
-    {
-      title: isEn ? 'Invested in Equities' : 'Valor invertido en acciones',
-      description: isEn
-        ? 'Open positions on U.S. exchanges'
-        : 'Posiciones abiertas en bolsas de EE. UU.',
-      value: zero,
-      note: isEn
-        ? 'No open positions on U.S. exchanges'
-        : 'Sin posiciones activas en NYSE / NASDAQ',
-    },
-  ];
-  return cards[idx] ?? cards[0]!;
-}
-
-function getRealMetricContent(
-  idx: number,
-  realWallet: WalletBalance,
-  locale: Locale,
-) {
-  const totalCash =
-    realWallet.total_cash_usd ??
-    realWallet.available_balance_usd + realWallet.reserved_balance_usd;
-  const buyingPower =
-    realWallet.buying_power_usd ?? realWallet.available_balance_usd;
-  const isEn = locale === 'en';
-
-  const cards = [
-    {
-      title: isEn ? 'Total Account Value' : 'Dinero total de tu cuenta',
-      description: isEn
-        ? 'Total cash + U.S. equities value'
-        : 'Efectivo total + valor de acciones en EE. UU.',
-      value: formatUsd(totalCash + realWallet.invested_equity_usd),
-      note: isEn ? 'Synced with your Wallet' : 'Sincronizado con tu Billetera',
-    },
-    {
-      title: isEn ? 'Available to Invest' : 'Disponible para invertir',
-      description: isEn
-        ? 'Active buying power on NYSE & NASDAQ'
-        : 'Poder de compra activo en NYSE y NASDAQ',
-      value: formatUsd(buyingPower),
-      note: isEn
-        ? 'Ready to buy U.S. stocks'
-        : 'Listo para comprar acciones en EE. UU.',
-    },
-    {
-      title: isEn ? 'Withdrawable Cash to Bank' : 'Efectivo retirable a banco',
-      description: isEn
-        ? 'Settled cash after ACH / T+1 clearing'
-        : 'Saldo liberado tras liquidación ACH / T+1',
-      value: formatUsd(realWallet.available_balance_usd),
-      note:
-        realWallet.reserved_balance_usd > 0
-          ? isEn
-            ? `In ACH clearing: ${formatUsd(realWallet.reserved_balance_usd)} USD`
-            : `En liquidación bancaria: ${formatUsd(realWallet.reserved_balance_usd)} USD`
-          : isEn
-            ? 'Available for bank withdrawal'
-            : 'Disponible para retiro bancario',
-    },
-    {
-      title: isEn ? 'Invested in Equities' : 'Valor invertido en acciones',
-      description: isEn
-        ? 'Open positions on U.S. exchanges'
-        : 'Posiciones abiertas en bolsas de EE. UU.',
-      value: formatUsd(realWallet.invested_equity_usd),
-      note: isEn
-        ? 'Current portfolio market value'
-        : 'Valorización actual de tu portafolio',
-    },
-  ];
-
-  return cards[idx] ?? cards[0]!;
-}
 
 export interface DashboardOverviewSectionProps {
   user: UserProfile | undefined;
@@ -163,6 +43,45 @@ export function DashboardOverviewSection({
   onExploreAdvisors,
 }: DashboardOverviewSectionProps) {
   const { locale, tx } = useLocale();
+  const through = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/New_York',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+  const from = `${through.slice(0, 7)}-01`;
+  const commissions = useQuery({
+    queryKey: ['commissions', user?.user_id, from, through],
+    queryFn: ({ signal }) => fetchCommissionTotals(from, through, signal),
+    enabled: Boolean(user) && hasRealAccount,
+    retry: false,
+  });
+  const metrics = [
+    {
+      title: tx('Patrimonio de la cuenta', 'Account equity'),
+      value: realWallet?.equity_usd,
+      icon: 'wallet',
+      tone: 'blue',
+    },
+    {
+      title: tx('Poder de compra', 'Buying power'),
+      value: realWallet?.buying_power_usd,
+      icon: 'coin',
+      tone: 'accent',
+    },
+    {
+      title: tx('Efectivo retirable', 'Withdrawable cash'),
+      value: realWallet?.available_balance_usd,
+      icon: 'lock',
+      tone: 'warning',
+    },
+    {
+      title: tx('Valor de posiciones largas', 'Long market value'),
+      value: realWallet?.invested_equity_usd,
+      icon: 'shield',
+      tone: 'green',
+    },
+  ] as const;
   const positions = useQuery({
     queryKey: ['portfolio', 'positions'],
     queryFn: ({ signal }) => fetchPortfolioPositions(signal),
@@ -176,10 +95,7 @@ export function DashboardOverviewSection({
     .map((position) => {
       const pnl = Number(position.unrealized_pnl);
       const cost = Number(position.cost_basis);
-      const pct =
-        cost > 0
-          ? `${((pnl / cost) * 100).toLocaleString('es-CO', { maximumFractionDigits: 2, minimumFractionDigits: 2 })}%`
-          : '—';
+      const pct = cost > 0 ? formatPercent(pnl / cost, locale) : '—';
       return {
         symbol: position.symbol,
         name: position.symbol,
@@ -187,7 +103,7 @@ export function DashboardOverviewSection({
         exchange: position.exchange,
         price: formatUsd(Number(position.price), { withCode: true }),
         negative: pnl < 0,
-        change: `${pnl > 0 ? '+' : ''}${pct} (${pnl > 0 ? '+' : ''}${formatUsd(pnl)})`,
+        change: `${pct} (${pnl > 0 ? '+' : ''}${formatUsd(pnl)})`,
       };
     });
   if (isLoadingData) {
@@ -275,8 +191,8 @@ export function DashboardOverviewSection({
                 </strong>
                 <p>
                   {tx(
-                    'Se ejecutan al instante al mejor precio de oferta en Wall Street (NYSE/NASDAQ). Ideales para tomar posiciones de forma inmediata en USD.',
-                    'Execute immediately at the best available price on Wall Street (NYSE/NASDAQ). Ideal for instant entries in USD.',
+                    'Se ejecutan al instante al mejor precio de oferta en Wall Street. Ideales para tomar posiciones de forma inmediata en USD.',
+                    'Execute immediately at the best available price on Wall Street. Ideal for instant entries in USD.',
                   )}
                 </p>
               </div>
@@ -294,14 +210,14 @@ export function DashboardOverviewSection({
               <div className={styles.didacticCard}>
                 <strong>
                   {tx(
-                    '3. Comisión del 2% y Acompañamiento',
-                    '3. 2% Commission & Advisory Split',
+                    '3. Comisión y acompañamiento',
+                    '3. Commission & advisory support',
                   )}
                 </strong>
                 <p>
                   {tx(
-                    'Desglose transparente: 60% para la plataforma de simulación Acciones UD y 40% para tu asesor comisionista asignado.',
-                    'Transparent breakdown: 60% goes to the Acciones UD platform and 40% to your assigned broker advisor.',
+                    'Consulta el costo estimado en la vista previa de la orden.',
+                    'Review the estimated cost in the order preview.',
                   )}
                 </p>
               </div>
@@ -339,35 +255,24 @@ export function DashboardOverviewSection({
         className={styles.metrics}
         aria-label={tx('Resumen financiero', 'Financial summary')}
       >
-        {dashboardPreview.metrics.map((metric, idx) => {
-          const metricContent = realWallet
-            ? getRealMetricContent(idx, realWallet, locale)
-            : getZeroWalletMetricContent(idx, hasRealAccount, locale);
-          const displayTitle = metricContent.title;
-          const displayDescription = metricContent.description;
-          const displayValue = metricContent.value;
-          const displayNote = metricContent.note;
-          return (
-            <article
-              key={metric.title}
-              className={`${styles.metric} ${styles[metric.tone] ?? ''}`}
-            >
-              <div className={styles.metricHeading}>
-                <div>
-                  <h3>{displayTitle}</h3>
-                  <p>{displayDescription}</p>
-                </div>
-                <div className={styles.metricIcon}>
-                  <Icon name={metric.icon} size={18} />
-                </div>
+        {metrics.map((metric) => (
+          <article
+            key={metric.icon}
+            className={`${styles.metric} ${styles[metric.tone]}`}
+          >
+            <div className={styles.metricHeading}>
+              <h3>{metric.title}</h3>
+              <div className={styles.metricIcon}>
+                <Icon name={metric.icon} size={18} />
               </div>
-              <div className={styles.amount}>
-                {displayValue} <small>USD</small>
-              </div>
-              <div className={styles.metricNote}>{displayNote}</div>
-            </article>
-          );
-        })}
+            </div>
+            <div className={styles.amount}>
+              {metric.value == null
+                ? tx('No disponible', 'Unavailable')
+                : formatUsd(metric.value, { withCode: true })}
+            </div>
+          </article>
+        ))}
       </section>
 
       <div className={styles.columns}>
@@ -537,48 +442,64 @@ export function DashboardOverviewSection({
 
         <div className={styles.rightColumn}>
           <section className={styles.panel}>
-            <h2>
-              <span className={styles.percent}>%</span>{' '}
-              {tx(
-                'Comisión de Operación (2% Total)',
-                'Trading Commission (2% Total)',
-              )}
-            </h2>
+            <h2>{tx('Comisiones de este mes', 'Commissions this month')}</h2>
+            {commissions.data ? (
+              <>
+                <div className={styles.split}>
+                  <span>
+                    {commissions.data.totals.complete
+                      ? tx('Total confirmado', 'Confirmed total')
+                      : tx(
+                          'Total parcial confirmado',
+                          'Partial confirmed total',
+                        )}
+                  </span>
+                  <strong>
+                    {formatUsd(commissions.data.totals.commission, {
+                      withCode: true,
+                    })}
+                  </strong>
+                </div>
+                <div className={styles.split}>
+                  <span>{tx('Plataforma', 'Platform')}</span>
+                  <strong>
+                    {formatUsd(commissions.data.totals.platform_share, {
+                      withCode: true,
+                    })}
+                  </strong>
+                </div>
+                <div className={styles.split}>
+                  <span>{tx('Comisionista', 'Broker')}</span>
+                  <strong>
+                    {formatUsd(commissions.data.totals.broker_share, {
+                      withCode: true,
+                    })}
+                  </strong>
+                </div>
+              </>
+            ) : (
+              <p className={styles.finePrint}>
+                {hasRealAccount && commissions.isPending
+                  ? tx('Consultando comisiones…', 'Loading commissions…')
+                  : tx(
+                      'Comisiones no disponibles.',
+                      'Commissions unavailable.',
+                    )}
+              </p>
+            )}
             <p className={styles.commissionDescription}>
               {tx(
-                'Cada vez que compras o vendes acciones en NYSE o NASDAQ, se aplica una comisión fija del ',
-                'Every time you buy or sell stocks on NYSE or NASDAQ, a flat ',
-              )}
-              <strong>2.0%</strong>{' '}
-              {tx(
-                'distribuida de forma transparente:',
-                'fee applies and is transparently allocated:',
+                'Consulta el importe de la comisión en la vista previa de cada orden.',
+                'Check the commission amount in each order preview.',
               )}
             </p>
-            <div className={styles.split}>
-              <span>
-                {tx(
-                  'Para la Plataforma Acciones UD:',
-                  'Acciones UD Platform Fee:',
-                )}
-              </span>
-              <strong>{tx('60% (1.2% total)', '60% (1.2% of trade)')}</strong>
-            </div>
-            <div className={styles.split}>
-              <span>
-                {tx(
-                  'Para tu Asesor de Inversión:',
-                  'Your Investment Broker Fee:',
-                )}
-              </span>
-              <strong>{tx('40% (0.8% total)', '40% (0.8% of trade)')}</strong>
-            </div>
-            <p className={styles.finePrint}>
-              {tx(
-                'Sin cargos sorpresa ni cobros ocultos por apertura o mantenimiento.',
-                'No surprise fees or hidden account opening or maintenance charges.',
-              )}
-            </p>
+            <button
+              type="button"
+              className={styles.liveMarketsLink}
+              onClick={() => onNavigate('orders')}
+            >
+              {tx('Ir a órdenes', 'Go to orders')}
+            </button>
           </section>
 
           <AdvisorSummaryCard

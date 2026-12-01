@@ -33,6 +33,27 @@ for (const locale of ['es', 'en'] as const) {
       trading_halts: [],
     };
     let writes = 0;
+    const directoryReads: URLSearchParams[] = [];
+    const directory = Array.from({ length: 12 }, (_, index) => ({
+      user_id: `user-${index + 1}`,
+      email: `contacto${index + 1}@example.org`,
+      first_names: 'Cuenta',
+      last_names: `Prueba ${index + 1}`,
+      phone: null,
+      country: null,
+      account_status: index === 0 ? 'pending_broker_activation' : 'active',
+      is_premium: false,
+      roles: ['investor'],
+      broker_requested: index === 0,
+      registered_at: instant,
+      kyc_link_state: 'none',
+      kyc_alpaca_account_id: null,
+      kyc_status: null,
+      kyc_status_updated_at: null,
+      kyc_status_checked_at: null,
+      kyc_reserved_at: null,
+      kyc_created_at: null,
+    }));
     await page.route('**/api/v1/users/me', (route) =>
       route.fulfill({ json: accountFixture(['administrator']) }),
     );
@@ -52,7 +73,25 @@ for (const locale of ['es', 'en'] as const) {
         });
       }
       let data: unknown = { items: [], next_cursor: null };
-      if (path === '/api/v1/admin/users' || path === '/api/v1/admin/audit-log')
+      if (path === '/api/v1/admin/users') {
+        const { searchParams } = url;
+        directoryReads.push(searchParams);
+        const status = searchParams.get('account_status');
+        const q = searchParams.get('q');
+        const offset = Number(searchParams.get('offset') ?? 0);
+        const limit = Number(searchParams.get('limit') ?? 50);
+        const matching = directory.filter(
+          (user) =>
+            (!status || user.account_status === status) &&
+            (!q || user.email.includes(q)),
+        );
+        data = {
+          items: matching.slice(offset, offset + limit),
+          total: matching.length,
+          offset,
+          limit,
+        };
+      } else if (path === '/api/v1/admin/audit-log')
         data = { items: [], total: 0, offset: 0, limit: 50 };
       else if (path === '/api/v1/admin/kpis') {
         expect(url.searchParams.get('from')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -65,9 +104,14 @@ for (const locale of ['es', 'en'] as const) {
           stale: false,
           metrics: {
             registered_users: {
-              value: 12,
+              value: 12000,
               unit: 'users',
               definition: 'kpi-v1.registered_users',
+            },
+            active_users: {
+              value: 450,
+              unit: 'users',
+              definition: 'kpi-v1.active_users',
             },
             users_by_type: {
               value: 14,
@@ -140,12 +184,62 @@ for (const locale of ['es', 'en'] as const) {
       name: locale === 'es' ? 'Ver desglose' : 'View breakdown',
       exact: true,
     });
-    await expect(breakdowns).toHaveCount(3);
-    for (let index = 0; index < 3; index++) {
+    await expect(breakdowns).toHaveCount(4);
+    expect(
+      directoryReads.filter((params) => params.has('offset')),
+    ).toHaveLength(0);
+    const indicatorNames =
+      locale === 'es'
+        ? [
+            'Usuarios registrados',
+            'Usuarios activos',
+            'Inversionistas por perfil',
+            'Volumen negociado',
+          ]
+        : [
+            'Registered users',
+            'Active users',
+            'Investors by profile',
+            'Traded volume',
+          ];
+    for (let index = 0; index < 4; index++) {
       await breakdowns.nth(index).click();
-      const dialog = page.getByRole('dialog');
+      const dialog = page.getByRole('dialog', { name: indicatorNames[index]! });
       await expect(dialog).toBeVisible();
-      if (index === 1) {
+      if (index === 0) {
+        await expect(dialog.getByText('contacto1@example.org')).toBeVisible();
+        expect(directoryReads.at(-1)?.has('account_status')).toBe(false);
+        await dialog
+          .getByRole('button', { name: locale === 'es' ? 'Siguiente' : 'Next' })
+          .click();
+        await expect(dialog.getByText('contacto12@example.org')).toBeVisible();
+        expect(directoryReads.at(-1)?.get('offset')).toBe('10');
+      } else if (index === 1) {
+        await expect(dialog.getByText('contacto2@example.org')).toBeVisible();
+        await expect(dialog.getByText('contacto1@example.org')).toHaveCount(0);
+        expect(directoryReads.at(-1)?.get('account_status')).toBe('active');
+        await dialog.getByRole('searchbox').fill('contacto12@');
+        await dialog
+          .getByRole('button', {
+            name: locale === 'es' ? 'Buscar' : 'Search',
+            exact: true,
+          })
+          .click();
+        await expect(dialog.getByText('contacto12@example.org')).toBeVisible();
+        expect(directoryReads.at(-1)?.get('q')).toBe('contacto12@');
+        expect(directoryReads.at(-1)?.get('account_status')).toBe('active');
+      } else {
+        await expect(
+          dialog.getByText(locale === 'es' ? 'Corte de datos' : 'Data as of', {
+            exact: true,
+          }),
+        ).toBeVisible();
+      }
+      if (index === 3)
+        await expect(
+          dialog.getByText('$5,000.25 USD', { exact: true }),
+        ).toBeVisible();
+      if (index === 2) {
         await expect(
           dialog.getByRole('rowheader', {
             name: locale === 'es' ? /Principiante/ : /Beginner/,
@@ -156,7 +250,7 @@ for (const locale of ['es', 'en'] as const) {
             name: locale === 'es' ? /Sin comisionista/ : /Without a broker/,
           }),
         ).toBeVisible();
-      } else {
+      } else if (index === 3) {
         await expect(
           dialog.getByText(
             locale === 'es'

@@ -9,7 +9,7 @@ import {
 import type {
   PortfolioRiskProfile,
   PortfolioStatistics,
-} from '../portfolio-mock';
+} from '../portfolio-types';
 import { AllocationBars } from './AllocationBars';
 import styles from '../portfolio.module.css';
 
@@ -61,10 +61,7 @@ export function PortfolioStatisticsTab({
 
         <div>
           <h4 className={styles.panelTitle}>
-            {tx(
-              'Distribución por Bolsa (NYSE / NASDAQ)',
-              'Exchange Allocation (NYSE / NASDAQ)',
-            )}
+            {tx('Distribución por Bolsa', 'Exchange Allocation')}
           </h4>
           <AllocationBars
             spaced
@@ -115,7 +112,7 @@ export function PortfolioRiskTab({
         >
           {tx('Perfil:', 'Profile:')}{' '}
           {formatRiskClassLabel(riskProfile.classification, locale)} (
-          {riskProfile.risk_score ?? '0.00'})
+          {riskProfile.risk_score ?? '—'})
         </span>
       </div>
 

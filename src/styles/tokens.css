@@ -115,6 +115,7 @@
   --color-success-glow: rgba(16, 185, 129, 0.24);
   --color-success-button: #047857;
   --color-on-success: #ffffff;
+  --color-chart-grid: var(--color-border-subtle);
   --color-chart-up: #10b981;
   --color-chart-down: #ef4444;
 
@@ -352,6 +353,7 @@
   --color-success-glow: rgba(6, 95, 70, 0.18);
   --color-success-button: #065f46;
   --color-on-success: #ffffff;
+  --color-chart-grid: #d7e1ed;
   --color-chart-up: #065f46;
   --color-chart-down: #dc2626;
 

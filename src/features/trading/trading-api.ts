@@ -6,6 +6,10 @@ const decimal = z
   .string()
   .regex(/^-?\d+(?:\.\d+)?$/)
   .refine((value) => Number.isFinite(Number(value)));
+const positionDecimal = z
+  .string()
+  .regex(/^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i)
+  .refine((value) => Number.isFinite(Number(value)));
 export const orderSchema = z.object({
   id: z.string(),
   status: z.string(),
@@ -298,9 +302,9 @@ export async function getPositions(signal?: AbortSignal) {
       positions: z.array(
         z.object({
           symbol: z.string(),
-          qty: decimal,
-          reserved_qty: decimal,
-          price: decimal,
+          qty: positionDecimal,
+          reserved_qty: positionDecimal,
+          price: positionDecimal,
         }),
       ),
       positions_as_of: z.string(),

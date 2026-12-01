@@ -237,8 +237,9 @@
 }
 .details {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-items: start;
+  gap: 0.65rem;
   margin: 0.85rem 0 0;
 }
 .details > div {
@@ -621,5 +622,96 @@
   }
   .actions > .button {
     flex: 1 1 100%;
+  }
+}
+
+.noticeIdentity {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  min-width: 0;
+}
+.noticeIcon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 2.55rem;
+  height: 2.55rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-primary-border);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.notice[data-severity='success'] .noticeIcon {
+  color: var(--color-success);
+  border-color: var(--color-success-border);
+  background: var(--color-success-bg);
+}
+.notice[data-severity='warning'] .noticeIcon {
+  color: var(--color-warning);
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-bg);
+}
+.notice[data-severity='error'] .noticeIcon {
+  color: var(--color-error);
+  border-color: var(--color-error-border);
+  background: var(--color-error-surface);
+}
+.noticeHeading {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.noticeCategory {
+  color: var(--color-primary);
+  font-size: var(--font-size-xs);
+  font-weight: 750;
+}
+.notice .noticeHeading h4 {
+  font-size: var(--font-size-base);
+}
+.noticeMessage {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.notice .symbol {
+  margin: 0;
+}
+.noticeActions:empty {
+  display: none;
+}
+.noticeHighlights .details {
+  margin: 0.25rem 0 0;
+}
+.noticeHighlights .details > div {
+  border-color: var(--color-border);
+}
+.detailGroup {
+  grid-column: span 2;
+}
+.nestedDetails {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+  gap: 0.6rem 1rem;
+  border-top: 1px solid var(--color-border);
+  padding-top: 0.55rem;
+  margin: 0.45rem 0 0;
+}
+.nestedDetails > div {
+  min-width: 0;
+}
+.detailAccordion[open] summary span {
+  transform: rotate(180deg);
+}
+@media (max-width: 37rem) {
+  .detailGroup {
+    grid-column: 1 / -1;
+  }
+  .noticeIcon {
+    width: 2.15rem;
+    height: 2.15rem;
   }
 }

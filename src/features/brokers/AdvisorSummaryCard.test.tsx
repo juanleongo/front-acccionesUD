@@ -9,7 +9,7 @@ import { fetchLatestActiveLink, latestActiveLink } from './advisor-summary-api';
 import {
   INITIAL_CURRENT_LINK,
   INITIAL_BROKERS_DIRECTORY,
-} from './brokers-mock';
+} from './brokers.test-data';
 vi.mock('@/lib/api/client', () => ({ browserHttp: { request: vi.fn() } }));
 const oldLink = {
   ...INITIAL_CURRENT_LINK.link!,

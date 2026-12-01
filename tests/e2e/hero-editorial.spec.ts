@@ -1,6 +1,52 @@
 import { expect, test } from '@playwright/test';
 import { accountFixture } from '../fixtures/account';
 
+test('el carrusel avanza al estar visible y se puede pausar', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(() =>
+    localStorage.setItem('acciones_ud_locale', 'es'),
+  );
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.route('https://www.tradingview-widget.com/**', (route) =>
+    route.abort(),
+  );
+  await page.goto('/');
+  const track = page.getByRole('group', { name: 'Perfiles de comisionistas' });
+  await track.scrollIntoViewIfNeeded();
+  await page.mouse.move(195, 20);
+  await expect
+    .poll(() =>
+      track.evaluate((node) => ({
+        ready: node.scrollWidth > node.clientWidth,
+        hovered: node.closest('section')?.matches(':hover'),
+        focused: node.closest('section')?.matches(':focus-within'),
+        visibleTab: !document.hidden,
+        visibleTrack:
+          node.getBoundingClientRect().bottom > 0 &&
+          node.getBoundingClientRect().top < innerHeight,
+      })),
+    )
+    .toEqual({
+      ready: true,
+      hovered: false,
+      focused: false,
+      visibleTab: true,
+      visibleTrack: true,
+    });
+  await expect(
+    page.getByRole('button', { name: 'Pausar carrusel' }),
+  ).toBeVisible();
+  await expect
+    .poll(() => track.evaluate((node) => node.scrollLeft), { timeout: 12_000 })
+    .toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Pausar carrusel' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Reanudar carrusel' }),
+  ).toBeVisible();
+});
+
 for (const locale of ['es', 'en'] as const)
   for (const theme of ['light', 'dark'] as const) {
     test(`hero y cabecera ${locale}/${theme}: lectura, navegación y movimiento reducido`, async ({
@@ -36,24 +82,27 @@ for (const locale of ['es', 'en'] as const)
       const editorial =
         (await hero.getAttribute('data-hero-variant')) === 'editorial';
       await expect(title).toBeVisible();
+      await expect(title).toHaveText(
+        locale === 'es'
+          ? 'El mercado en vivo, a un clic de distancia.'
+          : 'Live markets, one click away.',
+      );
       if (editorial) {
-        await expect(title).toHaveText(
-          locale === 'es'
-            ? 'De mirar la bolsa a operar en ella.'
-            : 'From watching stocks to trading them.',
-        );
-        await expect(hero).not.toContainText(
-          /\$\d|\+\d|Mercado en vivo|Live market/,
-        );
+        await expect(hero).not.toContainText(/\$\d|\+\d/);
         await expect(hero.locator('a[href="#acciones"]')).toHaveCount(1);
       } else {
         await expect(hero.locator('img')).toHaveAttribute('src', /market-life/);
       }
-      const viewports = [320, 390, 768, 1100, 1440, 1537, 1600, 1920, 2560].map(
-        (width) => ({ width, height: 1000 }),
-      );
+      const viewports = [
+        320, 390, 768, 1100, 1184, 1185, 1440, 1536, 1537, 1600, 1920, 2560,
+      ].map((width) => ({ width, height: 1000 }));
       viewports.push(
+        { width: 844, height: 390 },
+        { width: 1185, height: 600 },
+        { width: 1265, height: 600 },
         { width: 1280, height: 600 },
+        { width: 1281, height: 600 },
+        { width: 1409, height: 620 },
         { width: 1334, height: 600 },
         { width: 1366, height: 620 },
         { width: 1366, height: 768 },
@@ -86,7 +135,8 @@ for (const locale of ['es', 'en'] as const)
           name: locale === 'es' ? 'Abrir menú' : 'Open menu',
           exact: true,
         });
-        if (await menu.isVisible()) {
+        if (width <= 1184) {
+          await expect(menu).toBeVisible();
           await menu.click();
           const navigation = page.getByRole('navigation', {
             name: locale === 'es' ? 'Navegación principal' : 'Main navigation',
@@ -101,13 +151,12 @@ for (const locale of ['es', 'en'] as const)
               exact: true,
             }),
           ).toBeVisible();
-          await page
-            .getByRole('button', {
-              name: locale === 'es' ? 'Cerrar menú' : 'Close menu',
-              exact: true,
-            })
-            .click();
+          await expect(navigation.getByRole('link').first()).toBeFocused();
+          await page.keyboard.press('Escape');
+          await expect(navigation).toBeHidden();
+          await expect(menu).toBeFocused();
         } else {
+          await expect(menu).toBeHidden();
           const nav = page.locator('#main-navigation');
           const navBox = (await nav.boundingBox())!;
           const languageBox = (await header
@@ -120,10 +169,26 @@ for (const locale of ['es', 'en'] as const)
             })
             .boundingBox())!;
           expect(navBox.x + navBox.width).toBeLessThanOrEqual(languageBox.x);
-          const lastLink = (await nav.getByRole('link').last().boundingBox())!;
-          expect(lastLink.x + lastLink.width).toBeLessThanOrEqual(
-            languageBox.x,
+          const accountBox = (await header
+            .getByRole('link', {
+              name:
+                locale === 'es'
+                  ? 'Abrir cuenta de práctica'
+                  : 'Open practice account',
+              exact: true,
+            })
+            .boundingBox())!;
+          expect(accountBox.x + accountBox.width).toBeLessThanOrEqual(
+            headerBox.x + headerBox.width - 6,
           );
+          const allLinks = await nav.getByRole('link').all();
+          expect(allLinks).toHaveLength(5);
+          for (const link of allLinks) {
+            await expect(link).toBeVisible();
+            const box = (await link.boundingBox())!;
+            expect(box.height).toBeLessThanOrEqual(48);
+            expect(box.x + box.width).toBeLessThanOrEqual(languageBox.x);
+          }
         }
         if (editorial) {
           expect(
@@ -181,6 +246,12 @@ for (const locale of ['es', 'en'] as const)
             expect(trust.height).toBeLessThanOrEqual(48);
             expect(trust.width).toBeLessThan(750);
           }
+          if (width > 1184 && height >= 600) {
+            const explore = hero.locator('a[href="#acciones"]');
+            await expect(explore).toBeInViewport({ ratio: 0.99 });
+            for (const pill of pillBoxes)
+              expect(pill.bottom).toBeLessThanOrEqual(height);
+          }
         }
         if (
           ([390, 1440, 2560].includes(width) && height === 1000) ||
@@ -201,6 +272,25 @@ for (const locale of ['es', 'en'] as const)
         await expect(page).toHaveURL(/#acciones$/);
         await expect(page.locator('#acciones')).toBeInViewport();
       }
+      expect(privateReads).toEqual([]);
+      await page.route('**/api/v1/subscriptions/plans', (route) =>
+        route.fulfill({
+          json: [
+            {
+              code: 'monthly',
+              price: '12.00',
+              currency: 'USD',
+              interval: 'month',
+            },
+            {
+              code: 'annual',
+              price: '120.00',
+              currency: 'USD',
+              interval: 'year',
+            },
+          ],
+        }),
+      );
       await page.route('**/api/v1/users/me', (route) =>
         route.fulfill({ json: accountFixture(['investor']) }),
       );
@@ -211,8 +301,17 @@ for (const locale of ['es', 'en'] as const)
           exact: true,
         }),
       ).toBeVisible();
-      for (const width of [1537, 1920]) {
-        await page.setViewportSize({ width, height: 1000 });
+      for (const { width, height } of [
+        { width: 1185, height: 600 },
+        { width: 1334, height: 600 },
+        { width: 1366, height: 620 },
+        { width: 1537, height: 1000 },
+        { width: 1920, height: 900 },
+      ]) {
+        await page.setViewportSize({ width, height });
+        await expect(
+          header.locator('button[aria-controls="main-navigation"]'),
+        ).toBeHidden();
         const nav = (await page.locator('#main-navigation').boundingBox())!;
         const language = (await header
           .getByRole('button', {
@@ -224,6 +323,11 @@ for (const locale of ['es', 'en'] as const)
           })
           .boundingBox())!;
         expect(nav.x + nav.width).toBeLessThanOrEqual(language.x);
+        if (width === 1366 || width === 1920)
+          await page.screenshot({
+            path: info.outputPath(`hero-autenticado-${width}x${height}.png`),
+            animations: 'disabled',
+          });
       }
       expect(privateReads).toEqual([]);
       expect(errors).toEqual([]);

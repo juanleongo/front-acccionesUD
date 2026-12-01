@@ -180,7 +180,9 @@ export function AdminBrokersSection({
                       </span>
                     ) : (
                       <span className={styles.statusPending}>
-                        {tx('Pendiente de activación', 'Pending activation')}
+                        {broker.status === 'pending_broker_activation'
+                          ? tx('Pendiente de activación', 'Pending activation')
+                          : broker.status}
                       </span>
                     )}
                   </td>

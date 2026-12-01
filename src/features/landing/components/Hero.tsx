@@ -28,9 +28,8 @@ export function Hero() {
             {tx('Tu curiosidad tiene futuro', 'Your curiosity has a future')}
           </p>
           <h1 id="hero-title">
-            {tx('Tu próxima decisión', 'Your next decision')}
-            <br />
-            <em>{tx('empieza aquí.', 'starts here.')}</em>
+            {tx('El mercado en vivo,', 'Live markets,')} <br />
+            <em>{tx('a un clic de distancia.', 'one click away.')}</em>
           </h1>
           <p className={styles.heroDisclaimer}>
             <Icon name="shield" size={16} />

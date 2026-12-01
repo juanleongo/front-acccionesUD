@@ -214,6 +214,12 @@ test('renders sparse, constant, doji, small and large prices in all modes and re
   await expect(
     page.getByRole('img', { name: 'Histórico de DOWN' }),
   ).toBeVisible();
+  const help = root.locator('details').filter({ hasText: 'Ayuda del gráfico' });
+  await expect(help).not.toHaveAttribute('open', '');
+  await help.locator('summary').press('Enter');
+  await expect(
+    help.getByRole('heading', { name: 'Atajos de teclado' }),
+  ).toBeVisible();
   for (const theme of ['light', 'dark'])
     for (const width of [320, 390, 1440, 2560]) {
       await page.evaluate((theme) => {
@@ -289,7 +295,7 @@ test('keeps zoom working across indicator and chart type changes', async ({
   const center = [box.x + box.width / 2, box.y + box.height / 2] as const;
   const visible = async () => {
     const match = ((await root.textContent()) ?? '').match(
-      /Mostrando (\d+)–(\d+) de (\d+)/,
+      /Barras visibles\s+(\d+)–(\d+) de (\d+)/,
     );
     return match ? match.slice(1).join('-') : '';
   };
@@ -323,7 +329,7 @@ test('keeps wheel zoom working on a short history', async ({ page }) => {
   const root = page.locator('[data-chart-mode]');
   const visible = async () => {
     const match = ((await root.textContent()) ?? '').match(
-      /Mostrando (\d+)–(\d+) de (\d+)/,
+      /Barras visibles\s+(\d+)–(\d+) de (\d+)/,
     );
     return match ? match.slice(1).join('-') : '';
   };
@@ -346,6 +352,7 @@ test('keeps wheel zoom working on a short history', async ({ page }) => {
   const zoomed = await visible();
   await page.locator('#chart-indicator').selectOption('sma');
   await expect(root.locator('canvas').first()).toBeVisible();
+  await expect(root.getByText(/faltan barras para calcular/)).toBeVisible();
   expect(await visible()).toBe(zoomed);
   await wheel('SMALL', 5);
   await expect.poll(visible).not.toBe(zoomed);
@@ -397,9 +404,8 @@ test('analysis indicators and drawings work on the local chart without external 
   const root = page.locator('[data-chart-mode]');
   await expect(root.locator('canvas').first()).toBeVisible();
   await page.locator('#chart-indicator').selectOption('rsi');
-  await expect(root).toContainText(
-    'Los indicadores necesitan suficiente histórico previo.',
-  );
+  await expect(page.locator('#chart-indicator')).toHaveValue('rsi');
+  await expect(root).not.toContainText('faltan barras para calcular');
   await page
     .getByRole('button', { name: 'Nivel horizontal', exact: true })
     .click();

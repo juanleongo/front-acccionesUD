@@ -5,7 +5,13 @@ import { browserHttp } from '@/lib/api/client';
 
 // M07 contracts verified against the backend HTTP schemas; backend remains read-only.
 export const decimal = z.union([
-  z.string().regex(/^-?\d+(?:\.\d+)?$/),
+  z
+    .string()
+    .regex(/^[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/)
+    .refine(
+      (value) => Number.isFinite(Number(value)),
+      'Decimal fuera de rango',
+    ),
   z.number().finite(),
 ]);
 export const record = z.record(z.string(), z.unknown());

@@ -19,11 +19,11 @@ for (const theme of ['light', 'dark']) {
     const title = page.locator('#hero-title');
     for (const width of [320, 390, 1440, 2560]) {
       await page.setViewportSize({ width, height: 1000 });
-      await expect(title).toContainText('Tu próxima decisión');
+      await expect(title).toContainText('El mercado en vivo');
       await page
         .getByRole('button', { name: 'Cambiar idioma a inglés' })
         .click();
-      await expect(title).toContainText('Your next decision');
+      await expect(title).toContainText('Live markets');
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       expect(
@@ -34,12 +34,12 @@ for (const theme of ['light', 'dark']) {
       await page
         .getByRole('button', { name: 'Switch language to Spanish' })
         .click();
-      await expect(title).toContainText('Tu próxima decisión');
+      await expect(title).toContainText('El mercado en vivo');
     }
     await page.getByRole('button', { name: 'Cambiar idioma a inglés' }).click();
-    await expect(title).toContainText('Your next decision');
+    await expect(title).toContainText('Live markets');
     await page.reload();
-    await expect(title).toContainText('Your next decision');
+    await expect(title).toContainText('Live markets');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     expect(
       await page.evaluate(() => localStorage.getItem('acciones_ud_locale')),

@@ -151,7 +151,6 @@ export function FinancialChart({
     bars.length > 0 &&
     last >= bars.length - 1 &&
     Math.abs(count - Math.min(60, bars.length)) <= 1;
-  const viewIsComplete = showsAll && atLatest && atDefault;
   const windowAt = (from: number, size: number) => {
     const start = Math.max(
       -0.5,
@@ -204,212 +203,233 @@ export function FinancialChart({
       data-chart-mode={mode}
       data-drawing-count={drawings.length}
     >
-      <div className={styles.analysisTools}>
-        <div className={styles.indicatorSelect}>
-          <label htmlFor="chart-indicator">
-            {tx('Indicadores', 'Indicators')}
-          </label>
-          <CustomSelect
-            id="chart-indicator"
-            value={indicator}
-            onChange={(value) => setIndicator(value as Indicator)}
-            options={[
-              { value: 'none', label: tx('Sin indicador', 'No indicator') },
-              { value: 'sma', label: 'SMA · 20' },
-              { value: 'ema', label: 'EMA · 20' },
-              {
-                value: 'bollinger',
-                label: tx(
-                  'Bandas de Bollinger · 20 / 2',
-                  'Bollinger bands · 20 / 2',
-                ),
-              },
-              { value: 'rsi', label: 'RSI · 14' },
-              { value: 'macd', label: 'MACD · 12 / 26 / 9' },
-            ]}
-          />
-        </div>
-        <button
-          className={styles.candleNavBtn}
-          type="button"
-          aria-pressed={volume}
-          onClick={() => setVolume(!volume)}
+      <div className={styles.chartControlPanel}>
+        <div
+          className={styles.analysisTools}
+          role="group"
+          aria-label={tx('Análisis del gráfico', 'Chart analysis')}
         >
-          {tx('Volumen', 'Volume')}
-        </button>
-        <button
-          className={styles.candleNavBtn}
-          type="button"
-          disabled={status !== 'ready'}
-          aria-pressed={fullscreen}
-          onClick={async () => {
-            setActionError('');
-            try {
-              if (document.fullscreenElement) await document.exitFullscreen();
-              else if (root.current?.requestFullscreen)
-                await root.current.requestFullscreen();
-              else
+          <div className={styles.indicatorSelect}>
+            <label htmlFor="chart-indicator">
+              {tx('Indicadores', 'Indicators')}
+            </label>
+            <CustomSelect
+              id="chart-indicator"
+              value={indicator}
+              onChange={(value) => setIndicator(value as Indicator)}
+              options={[
+                { value: 'none', label: tx('Sin indicador', 'No indicator') },
+                { value: 'sma', label: 'SMA · 20' },
+                { value: 'ema', label: 'EMA · 20' },
+                {
+                  value: 'bollinger',
+                  label: tx(
+                    'Bandas de Bollinger · 20 / 2',
+                    'Bollinger bands · 20 / 2',
+                  ),
+                },
+                { value: 'rsi', label: 'RSI · 14' },
+                { value: 'macd', label: 'MACD · 12 / 26 / 9' },
+              ]}
+            />
+          </div>
+          <button
+            className={styles.candleNavBtn}
+            type="button"
+            aria-pressed={volume}
+            onClick={() => setVolume(!volume)}
+          >
+            {tx('Volumen', 'Volume')}
+          </button>
+          <button
+            className={styles.candleNavBtn}
+            type="button"
+            disabled={status !== 'ready'}
+            aria-pressed={fullscreen}
+            onClick={async () => {
+              setActionError('');
+              try {
+                if (document.fullscreenElement) await document.exitFullscreen();
+                else if (root.current?.requestFullscreen)
+                  await root.current.requestFullscreen();
+                else
+                  setActionError(
+                    tx(
+                      'Tu navegador no permite pantalla completa.',
+                      'Your browser does not support fullscreen.',
+                    ),
+                  );
+              } catch {
                 setActionError(
                   tx(
-                    'Tu navegador no permite pantalla completa.',
-                    'Your browser does not support fullscreen.',
+                    'No se pudo abrir la pantalla completa.',
+                    'Could not enter fullscreen.',
                   ),
                 );
-            } catch {
-              setActionError(
-                tx(
-                  'No se pudo abrir la pantalla completa.',
-                  'Could not enter fullscreen.',
-                ),
-              );
-            }
-          }}
-        >
-          {fullscreen
-            ? tx('Salir de pantalla completa', 'Exit fullscreen')
-            : tx('Pantalla completa', 'Fullscreen')}
-        </button>
-        <button
-          className={styles.candleNavBtn}
-          type="button"
-          disabled={status !== 'ready'}
-          onClick={async () => {
-            setActionError('');
-            try {
-              if (chart.current && root.current)
-                await downloadChart(
-                  chart.current,
-                  root.current.querySelector('[data-drawing-layer]'),
+              }
+            }}
+          >
+            {fullscreen
+              ? tx('Salir de pantalla completa', 'Exit fullscreen')
+              : tx('Pantalla completa', 'Fullscreen')}
+          </button>
+          <button
+            className={styles.candleNavBtn}
+            type="button"
+            disabled={status !== 'ready'}
+            onClick={async () => {
+              setActionError('');
+              try {
+                if (chart.current && root.current)
+                  await downloadChart(
+                    chart.current,
+                    root.current.querySelector('[data-drawing-layer]'),
+                  );
+              } catch {
+                setActionError(
+                  tx(
+                    'No se pudo descargar el gráfico.',
+                    'Could not download chart.',
+                  ),
                 );
-            } catch {
-              setActionError(
-                tx(
-                  'No se pudo descargar el gráfico.',
-                  'Could not download chart.',
-                ),
-              );
-            }
-          }}
+              }
+            }}
+          >
+            {tx('Descargar gráfico', 'Download chart')}
+          </button>
+        </div>
+        <div
+          className={styles.chartTools}
+          role="group"
+          aria-label={tx('Navegación del gráfico', 'Chart navigation')}
         >
-          {tx('Descargar gráfico', 'Download chart')}
-        </button>
-      </div>
-      <div className={styles.chartTools}>
-        {mode === 'candles' && (
-          <>
-            <div className={styles.candleControlGroup}>
-              <label htmlFor="candle-visible-size">
-                {tx('Velas visibles', 'Visible candles')}
-              </label>
-              <div className={styles.candleSelectWrap}>
-                <CustomSelect
-                  id="candle-visible-size"
-                  compact
-                  value={presets.includes(count) ? String(count) : 'custom'}
-                  options={[
-                    ...presets.map((value) => ({
-                      value: String(value),
-                      label: String(value),
-                    })),
-                    ...(!presets.includes(count)
-                      ? [
-                          {
-                            value: 'custom',
-                            label: `${tx('Zoom', 'Zoom')} (${count})`,
-                          },
-                        ]
-                      : []),
-                  ]}
-                  onChange={(value) => {
-                    if (value !== 'custom')
-                      windowAt(
-                        (range?.to ?? bars.length - 0.5) - Number(value),
-                        Number(value),
-                      );
-                  }}
-                />
+          {mode === 'candles' && (
+            <>
+              <div className={styles.candleControlGroup}>
+                <label htmlFor="candle-visible-size">
+                  {tx('Velas visibles', 'Visible candles')}
+                </label>
+                <div className={styles.candleSelectWrap}>
+                  <CustomSelect
+                    id="candle-visible-size"
+                    compact
+                    value={presets.includes(count) ? String(count) : 'custom'}
+                    options={[
+                      ...presets.map((value) => ({
+                        value: String(value),
+                        label: String(value),
+                      })),
+                      ...(!presets.includes(count)
+                        ? [
+                            {
+                              value: 'custom',
+                              label: `${tx('Zoom', 'Zoom')} (${count})`,
+                            },
+                          ]
+                        : []),
+                    ]}
+                    onChange={(value) => {
+                      if (value !== 'custom')
+                        windowAt(
+                          (range?.to ?? bars.length - 0.5) - Number(value),
+                          Number(value),
+                        );
+                    }}
+                  />
+                </div>
               </div>
-            </div>
-            <button
-              className={styles.candleNavBtn}
-              type="button"
-              disabled={first <= 0}
-              onClick={() => windowAt((range?.from ?? 0) - count, count)}
-            >
-              {tx('← Velas anteriores', '← Earlier candles')}
-            </button>
-            <button
-              className={styles.candleNavBtn}
-              type="button"
-              disabled={last >= bars.length - 1}
-              onClick={() => windowAt((range?.from ?? 0) + count, count)}
-            >
-              {tx('Velas siguientes →', 'Next candles →')}
-            </button>
-          </>
-        )}
-        <button
-          className={styles.candleNavBtn}
-          type="button"
-          title={
-            showsAll
-              ? tx(
-                  'Ya se muestra todo el histórico del período.',
-                  'The whole period is already visible.',
-                )
-              : undefined
-          }
-          onClick={() => setWindow({ from: -0.5, to: bars.length - 0.5 })}
-        >
-          {tx('Ajustar al contenido', 'Fit content')}
-        </button>
-        <button
-          className={styles.candleNavBtn}
-          type="button"
-          title={
-            atLatest
-              ? tx(
-                  'Ya estás en las velas más recientes.',
-                  'You are already at the latest candles.',
-                )
-              : undefined
-          }
-          onClick={() => setWindow(latestRange(bars.length, count))}
-        >
-          {tx('Más recientes', 'Latest')}
-        </button>
-        <button
-          className={styles.candleNavBtn}
-          type="button"
-          title={
-            atDefault
-              ? tx(
-                  'La vista ya está en su estado inicial.',
-                  'The view is already at its initial state.',
-                )
-              : undefined
-          }
-          onClick={() => setWindow(latestRange(bars.length, 60))}
-        >
-          {tx('Restablecer vista', 'Reset view')}
-        </button>
-        {viewIsComplete && (
-          <span className={styles.chartToolsHint} role="status">
-            {tx(
-              'Vista completa: usa la rueda, «Velas visibles» o la barra inferior para acercar.',
-              'Full view: use the wheel, “Visible candles” or the bottom slider to zoom in.',
-            )}
-          </span>
-        )}
+              <button
+                className={styles.candleNavBtn}
+                type="button"
+                disabled={first <= 0}
+                onClick={() => windowAt((range?.from ?? 0) - count, count)}
+              >
+                {tx('← Velas anteriores', '← Earlier candles')}
+              </button>
+              <button
+                className={styles.candleNavBtn}
+                type="button"
+                disabled={last >= bars.length - 1}
+                onClick={() => windowAt((range?.from ?? 0) + count, count)}
+              >
+                {tx('Velas siguientes →', 'Next candles →')}
+              </button>
+            </>
+          )}
+          <button
+            className={styles.candleNavBtn}
+            type="button"
+            title={
+              showsAll
+                ? tx(
+                    'Ya se muestra todo el histórico del período.',
+                    'The whole period is already visible.',
+                  )
+                : undefined
+            }
+            onClick={() => setWindow({ from: -0.5, to: bars.length - 0.5 })}
+          >
+            {tx('Ajustar al contenido', 'Fit content')}
+          </button>
+          <button
+            className={styles.candleNavBtn}
+            type="button"
+            title={
+              atLatest
+                ? tx(
+                    'Ya estás en las velas más recientes.',
+                    'You are already at the latest candles.',
+                  )
+                : undefined
+            }
+            onClick={() => setWindow(latestRange(bars.length, count))}
+          >
+            {tx('Más recientes', 'Latest')}
+          </button>
+          <button
+            className={styles.candleNavBtn}
+            type="button"
+            title={
+              atDefault
+                ? tx(
+                    'La vista ya está en su estado inicial.',
+                    'The view is already at its initial state.',
+                  )
+                : undefined
+            }
+            onClick={() => setWindow(latestRange(bars.length, 60))}
+          >
+            {tx('Restablecer vista', 'Reset view')}
+          </button>
+        </div>
       </div>
       <div
         className={styles.chartReadout}
         aria-label={tx('Lectura del gráfico', 'Chart readout')}
       >
         <span className={styles.chartReadoutLabel}>
-          {tx('Histórico', 'Historical')} · {currency} · ET
+          {tx('Datos del período seleccionado', 'Data for the selected period')}{' '}
+          · {currency} · ET
         </span>
-        <div ref={context} role="status" aria-live="off" />
+        <div ref={context}>
+          <p className={styles.readoutTime} data-readout-time>
+            —
+          </p>
+          <dl className={styles.readoutMetrics}>
+            {[
+              tx('Apertura', 'Open'),
+              tx('Máximo', 'High'),
+              tx('Mínimo', 'Low'),
+              tx('Cierre', 'Close'),
+              tx('Volumen', 'Volume'),
+            ].map((name) => (
+              <div key={name}>
+                <dt>{name}</dt>
+                <dd data-readout-value>—</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       </div>
       {normalized.error && (
         <p className={styles.plotAlert} role="alert">
@@ -433,12 +453,15 @@ export function FinancialChart({
         </p>
       )}
       <div className={styles.toolStatus} role="status" aria-live="polite">
-        <strong>
-          {tx(
-            tools.find((item) => item.value === tool)!.es,
-            tools.find((item) => item.value === tool)!.en,
-          )}
-        </strong>
+        <span>
+          {tx('Herramienta activa', 'Active tool')}{' '}
+          <strong>
+            {tx(
+              tools.find((item) => item.value === tool)!.es,
+              tools.find((item) => item.value === tool)!.en,
+            )}
+          </strong>
+        </span>
 
         <div className={styles.drawingPicker}>
           <label htmlFor="chart-drawing-select">
@@ -561,14 +584,10 @@ export function FinancialChart({
           </div>
         </div>
       </div>
-      <p className={styles.analysisNote} role="status" aria-live="polite">
-        {status === 'loading'
-          ? tx('Preparando gráfico…', 'Preparing chart…')
-          : tool === 'cursor'
-            ? tx(
-                'Selecciona un trazo para editarlo. Alt+clic: alternar dibujos superpuestos. Arrastra sus puntos o el dibujo completo.',
-                'Select an outline to edit it. Alt+click: cycle overlapping drawings. Drag its handles or the whole drawing.',
-              )
+      {(status === 'loading' || tool !== 'cursor') && (
+        <p className={styles.chartToolHint} role="status">
+          {status === 'loading'
+            ? tx('Preparando gráfico…', 'Preparing chart…')
             : tool === 'polygon'
               ? tx(
                   'Marca al menos tres vértices. Enter o pulsa el primer punto para cerrar; Esc cancela.',
@@ -588,27 +607,78 @@ export function FinancialChart({
                       'Marca dos puntos o arrastra desde el inicio hasta el final.',
                       'Mark two points or drag from start to end.',
                     )}
-      </p>
-      <div className={styles.chartHelp}>
+        </p>
+      )}
+      <div className={styles.chartFooterInfo}>
         <span>
-          {tx('Mostrando', 'Showing')}{' '}
-          {Math.max(0, Math.min(bars.length, first + 1))}–
-          {Math.max(0, last + 1)} {tx('de', 'of')} {bars.length} ·{' '}
-          {tx(
-            'Rueda: zoom · Arrastrar: desplazar · Flechas: explorar',
-            'Scroll: zoom · Drag: pan · Arrows: inspect',
-          )}
+          {tx('Barras visibles', 'Visible bars')}{' '}
+          <strong>
+            {Math.max(0, Math.min(bars.length, first + 1))}–
+            {Math.max(0, last + 1)} {tx('de', 'of')} {bars.length}
+          </strong>
         </span>
         <span>Apache ECharts</span>
       </div>
-      <p className={styles.analysisNote}>
-        {tx(
-          'Supr: eliminar selección · Ctrl+Z: deshacer · Ctrl+Mayús+Z: rehacer. Los dibujos se reinician al cambiar de instrumento o período.',
-          'Delete: remove selection · Ctrl+Z: undo · Ctrl+Shift+Z: redo. Drawings reset when the instrument or period changes.',
-        )}
-        {indicator !== 'none' &&
-          ` · ${tx('Los indicadores necesitan suficiente histórico previo.', 'Indicators require enough prior history.')}`}
-      </p>
+      <details className={styles.chartGuide}>
+        <summary>
+          <Icon name="info" size={16} />
+          {tx('Ayuda del gráfico', 'Chart help')}
+        </summary>
+        <div className={styles.guideGrid}>
+          <div>
+            <h3>{tx('Explorar precios', 'Explore prices')}</h3>
+            <p>
+              {tx(
+                'Usa la rueda o la barra inferior para acercar. Arrastra el gráfico para recorrer el período o usa las flechas para inspeccionar precios.',
+                'Use the scroll wheel or bottom slider to zoom in. Drag to move through the period or use arrow keys to inspect prices.',
+              )}
+            </p>
+          </div>
+          <div>
+            <h3>{tx('Editar dibujos', 'Edit drawings')}</h3>
+            <p>
+              {tx(
+                'Selecciona un dibujo y arrástralo, o ajusta sus puntos. Con',
+                'Select and drag a drawing, or adjust its points. Use',
+              )}{' '}
+              <kbd>{tx('Alt + clic', 'Alt + click')}</kbd>{' '}
+              {tx(
+                'puedes alternar dibujos superpuestos.',
+                'to cycle through overlapping drawings.',
+              )}
+            </p>
+            <p>
+              {tx(
+                'Los dibujos se reinician al cambiar de instrumento o período.',
+                'Drawings reset when you change the instrument or period.',
+              )}
+            </p>
+          </div>
+          <div>
+            <h3>{tx('Atajos de teclado', 'Keyboard shortcuts')}</h3>
+            <dl className={styles.chartShortcuts}>
+              <div>
+                <dt>
+                  <kbd>{tx('Supr', 'Delete')}</kbd>
+                </dt>
+                <dd>{tx('Eliminar selección', 'Delete selection')}</dd>
+              </div>
+              <div>
+                <dt>
+                  <kbd>Ctrl + Z</kbd>
+                </dt>
+                <dd>{tx('Deshacer', 'Undo')}</dd>
+              </div>
+              <div>
+                <dt>
+                  <kbd>{tx('Ctrl + Mayús + Z', 'Ctrl + Shift + Z')}</kbd>
+                </dt>
+                <dd>{tx('Rehacer', 'Redo')}</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </details>
     </div>
   );
 }

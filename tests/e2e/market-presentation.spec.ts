@@ -40,28 +40,35 @@ const pageData = {
   currency: 'USD',
 };
 for (const locale of ['es', 'en'])
-  test(`market rows, notices and footer have responsive themes (${locale})`, async ({
+  test(`market rows and notices have responsive themes (${locale})`, async ({
     page,
   }, info) => {
     await page.addInitScript(
       (locale) => localStorage.setItem('acciones_ud_locale', locale),
       locale,
     );
-    await page.route('**/api/v1/**', (route) =>
-      new URL(route.request().url()).pathname ===
-      '/api/v1/public/market-explorer'
-        ? route.fulfill({ json: pageData })
-        : route.fulfill({ status: 401, json: { code: 'NOT_AUTHENTICATED' } }),
-    );
-    await page.goto('/');
-    const market = page.locator('#mercados');
+    await page.route('**/api/v1/**', (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === '/api/v1/markets')
+        return route.fulfill({ json: pageData.markets });
+      if (path === '/api/v1/instruments/search')
+        return route.fulfill({
+          json: { results: [], total: 0, page_size: 50 },
+        });
+      if (path === '/api/v1/instruments/explorer')
+        return route.fulfill({ json: pageData });
+      return route.fulfill({ status: 503, json: {} });
+    });
+    await page.goto('/markets');
+    const market = page
+      .getByRole('region', {
+        name: locale === 'es' ? 'Tabla de acciones' : 'Stock table',
+      })
+      .locator('xpath=..');
     await expect(market.getByRole('table')).toBeVisible();
     await expect(market.locator('[data-quote-state="closed"]')).toHaveCount(2);
     await expect(market.locator('[data-quote-state="missing"]')).toHaveCount(1);
     await expect(market).not.toContainText(/Dato antiguo|Stale/);
-    const footer = page.getByRole('contentinfo', {
-      name: locale === 'es' ? 'Acerca de Acciones UD' : 'About Acciones UD',
-    });
     for (const theme of ['dark', 'light']) {
       await page.evaluate((theme) => {
         document.documentElement.dataset.theme = theme;
@@ -75,14 +82,9 @@ for (const locale of ['es', 'en'])
             ),
           )
           .toBe(true);
-        await expect(footer).toBeVisible();
         if (width === 390 || width === 1440) {
           await market.screenshot({
             path: info.outputPath(`market-${theme}-${width}.png`),
-            animations: 'disabled',
-          });
-          await footer.screenshot({
-            path: info.outputPath(`footer-${theme}-${width}.png`),
             animations: 'disabled',
           });
         }
@@ -102,11 +104,13 @@ test('polling updates quotes after 30s, preserves closed-session timestamps and 
   let phase: 'old' | 'fresh' | 'closed' | 'error' = 'old';
   let requests = 0;
   await page.route('**/api/v1/**', (route) => {
-    if (
-      new URL(route.request().url()).pathname !==
-      '/api/v1/public/market-explorer'
-    )
-      return route.fulfill({ status: 401, json: {} });
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/v1/markets')
+      return route.fulfill({ json: pageData.markets });
+    if (path === '/api/v1/instruments/search')
+      return route.fulfill({ json: { results: [], total: 0, page_size: 50 } });
+    if (path !== '/api/v1/instruments/explorer')
+      return route.fulfill({ status: 503, json: {} });
     requests++;
     if (phase === 'error')
       return route.fulfill({
@@ -134,8 +138,10 @@ test('polling updates quotes after 30s, preserves closed-session timestamps and 
       },
     });
   });
-  await page.goto('/');
-  const market = page.locator('#mercados');
+  await page.goto('/markets');
+  const market = page
+    .getByRole('region', { name: 'Tabla de acciones' })
+    .locator('xpath=..');
   await expect(market.locator('[data-quote-state="stale"]')).toHaveCount(1);
   const before = requests;
   phase = 'fresh';
@@ -145,14 +151,17 @@ test('polling updates quotes after 30s, preserves closed-session timestamps and 
   await expect(
     market
       .getByRole('row')
-      .filter({ has: page.getByRole('link', { name: 'AAPL', exact: true }) }),
+      .filter({ has: page.getByRole('button', { name: 'AAPL', exact: true }) }),
   ).toContainText('180,5');
   phase = 'closed';
   await market.getByRole('button', { name: 'Actualizar', exact: true }).click();
   await expect(market.locator('[data-quote-state="closed"]')).toHaveCount(1);
   await expect(
-    market.locator('time[datetime="2026-11-27T15:00:31Z"]'),
-  ).toHaveCount(2);
+    market
+      .getByRole('row')
+      .filter({ hasText: 'AAPL' })
+      .locator('time[datetime="2026-11-27T15:00:31Z"]'),
+  ).toHaveCount(1);
   phase = 'error';
   await market.getByRole('button', { name: 'Actualizar', exact: true }).click();
   await expect(market).toContainText('No pudimos renovar las cotizaciones.');

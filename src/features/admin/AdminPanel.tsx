@@ -241,7 +241,7 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
                 `${item.first_names} ${item.last_names}`,
               ),
               email: item.email,
-              role: item.roles[0] ?? 'investor',
+              role: item.roles[0] ?? '—',
               isPremium: item.is_premium,
               accountStatus: item.account_status,
               registeredAt: item.registered_at,
@@ -266,10 +266,7 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
                 licenseAMV: '—',
                 specialty: '—',
                 requestedAt: item.registered_at,
-                status:
-                  item.account_status === 'pending_broker_activation'
-                    ? 'pending_broker_activation'
-                    : 'active',
+                status: item.account_status,
               })),
             );
           }
@@ -642,8 +639,8 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
       const res = await reconcileUserKyc(user.userId);
       showNotification(
         tx(
-          `Cuenta KYC de ${user.fullName} reconciliada con Alpaca (${res.alpaca_account_id} · estado ${res.status ?? 'ACTIVE'}).`,
-          `KYC account for ${user.fullName} reconciled with Alpaca (${res.alpaca_account_id} · status ${res.status ?? 'ACTIVE'}).`,
+          `Cuenta KYC de ${user.fullName} reconciliada con Alpaca (${res.alpaca_account_id} · estado ${res.status ?? tx('No disponible', 'Unavailable')}).`,
+          `KYC account for ${user.fullName} reconciled with Alpaca (${res.alpaca_account_id} · status ${res.status ?? tx('No disponible', 'Unavailable')}).`,
         ),
       );
     } catch {

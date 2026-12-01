@@ -11,6 +11,20 @@ for (const locale of ['es', 'en'] as const)
       const instant = '2026-11-30T15:00:00Z';
       const financialReads: string[] = [];
       const errors: string[] = [];
+      let finishFailedSend: (() => void) | undefined;
+      const firstSend = new Promise<void>((resolve) => {
+        finishFailedSend = resolve;
+      });
+      let sendAttempts = 0;
+      const conversation = [
+        {
+          id: 'first',
+          proposal_id: 'proposal-one',
+          author_id: 'one',
+          body: 'Gracias por la propuesta.',
+          created_at: instant,
+        },
+      ];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.addInitScript(
         ({ locale, theme }) => {
@@ -95,9 +109,28 @@ for (const locale of ['es', 'en'] as const)
             ],
             decisions: [],
           };
-        else if (path.endsWith('/messages'))
-          data = { items: [], next_cursor: null };
-        else if (path === '/api/v1/broker/order-reviews')
+        else if (path.endsWith('/messages')) {
+          if (route.request().method() === 'POST') {
+            const { body } = route.request().postDataJSON() as { body: string };
+            sendAttempts++;
+            if (sendAttempts === 1) {
+              await firstSend;
+              return route.fulfill({
+                status: 500,
+                json: { code: 'SEND_FAILED' },
+              });
+            }
+            const message = {
+              id: 'sent',
+              proposal_id: proposal.id,
+              author_id: user.user_id,
+              body,
+              created_at: instant,
+            };
+            conversation.push(message);
+            data = message;
+          } else data = { items: conversation, next_cursor: null };
+        } else if (path === '/api/v1/broker/order-reviews')
           data = [
             {
               id: 'review-stop',
@@ -252,7 +285,10 @@ for (const locale of ['es', 'en'] as const)
         })
         .click();
       await page
-        .getByRole('button', { name: es ? 'Abrir' : 'Open', exact: true })
+        .getByRole('button', {
+          name: es ? 'Abrir propuesta MSFT' : 'Open proposal MSFT',
+          exact: true,
+        })
         .click();
       await expect(
         page.getByRole('button', {
@@ -260,6 +296,58 @@ for (const locale of ['es', 'en'] as const)
           exact: true,
         }),
       ).toBeVisible();
+      const thread = page.getByRole('log', {
+        name: es ? 'Mensajes de la propuesta' : 'Proposal messages',
+      });
+      await expect(thread.getByText('Gracias por la propuesta.')).toBeVisible();
+      if (es && theme === 'light') {
+        const approval = page.getByRole('button', {
+          name: 'Aprobar y crear orden',
+          exact: true,
+        });
+        const message = page.getByRole('textbox', {
+          name: 'Escribe un mensaje a tu cliente',
+        });
+        await message.fill('Quedo pendiente.');
+        await message.press('Enter');
+        await expect(
+          page.getByText('Enviando mensaje…', { exact: true }),
+        ).toBeVisible();
+        await expect(approval).toBeEnabled();
+        await expect(
+          thread.getByText('Gracias por la propuesta.'),
+        ).toBeVisible();
+        finishFailedSend?.();
+        await expect(
+          page
+            .getByRole('alert')
+            .filter({ hasText: 'No se pudo enviar el mensaje' }),
+        ).toBeVisible();
+        await expect(message).toHaveValue('Quedo pendiente.');
+        await page.getByRole('button', { name: 'Enviar', exact: true }).click();
+        await expect(
+          thread.getByText('Quedo pendiente.', { exact: true }),
+        ).toBeVisible();
+        await expect(
+          page.getByText('Mensaje enviado.', { exact: true }),
+        ).toBeVisible();
+        await expect(message).toHaveValue('');
+        await expect(
+          page.getByText('Operación confirmada por el servidor.'),
+        ).toHaveCount(0);
+        expect(sendAttempts).toBe(2);
+      }
+      for (const width of [320, 390, 1440, 2560]) {
+        await page.setViewportSize({ width, height: 1000 });
+        await expect
+          .poll(() =>
+            page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          )
+          .toBe(true);
+      }
+      await page.setViewportSize({ width: 1440, height: 1000 });
       await expect(
         page.getByRole('button', {
           name: es ? 'Operar en Terminal' : 'Trade in Terminal',

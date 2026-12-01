@@ -79,9 +79,6 @@ export function StockExperience() {
         </Link>
         <div className={styles.stockVisual} aria-hidden="true">
           <div className={styles.stockBrand}>
-            <span className={styles.stockWord}>
-              Acciones<span>UD</span>
-            </span>
             <Image
               src="/logo-acciones-ud.png"
               alt=""
@@ -89,6 +86,9 @@ export function StockExperience() {
               height={112}
               className={styles.stockLogo}
             />
+            <span className={styles.stockWord}>
+              Acciones <span>UD</span>
+            </span>
           </div>
           <div className={styles.visualLines}>
             <span />

@@ -51,10 +51,12 @@ export function availableShareQuantity(
   total: string,
   reserved: string,
 ): string | null {
-  if (!/^-?\d+(?:\.\d+)?$/.test(total) || !/^-?\d+(?:\.\d+)?$/.test(reserved))
-    return null;
-  const [totalWhole = '0', totalFraction = ''] = total.split('.');
-  const [reservedWhole = '0', reservedFraction = ''] = reserved.split('.');
+  const decimalTotal = decimalString(total);
+  const decimalReserved = decimalString(reserved);
+  if (decimalTotal === null || decimalReserved === null) return null;
+  const [totalWhole = '0', totalFraction = ''] = decimalTotal.split('.');
+  const [reservedWhole = '0', reservedFraction = ''] =
+    decimalReserved.split('.');
   const precision = Math.max(totalFraction.length, reservedFraction.length);
   const available =
     BigInt(totalWhole + totalFraction.padEnd(precision, '0')) -

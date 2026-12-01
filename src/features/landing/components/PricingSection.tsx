@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getCurrentUser } from '@/features/dashboard/client';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { useLocale } from '@/lib/i18n';
-import { publicSubscriptionPricing as pricing } from '../data/subscription-pricing';
+import { fetchSubscriptionPlans } from '@/features/premium';
 import styles from '../pricing.module.css';
 
 export function PricingSection() {
@@ -17,8 +17,18 @@ export function PricingSection() {
     retry: false,
   });
   const number = new Intl.NumberFormat(intl, { maximumFractionDigits: 2 });
-  const money = (cents: number) => `${number.format(cents / 100)} USD`;
-  const annualSaving = pricing.monthlyCents * 12 - pricing.annualCents;
+  const plans = useQuery({
+    queryKey: ['premium', user?.user_id, 'plans'],
+    queryFn: ({ signal }) => fetchSubscriptionPlans(signal),
+    enabled: Boolean(user?.roles.includes('investor')),
+    retry: false,
+  });
+  const monthly = plans.data?.find((plan) => plan.code === 'monthly');
+  const annual = plans.data?.find((plan) => plan.code === 'annual');
+  const annualSaving =
+    monthly && annual && monthly.currency === annual.currency
+      ? Number(monthly.price) * 12 - Number(annual.price)
+      : 0;
   const premiumHref = user ? '/dashboard/premium' : '/login';
   const premiumLabel = user?.is_premium
     ? tx('Gestionar Premium', 'Manage Premium')
@@ -42,13 +52,10 @@ export function PricingSection() {
       'Todo lo incluido en la cuenta estándar.',
       'Everything in the standard account.',
     ),
+    tx('Listas de seguimiento personalizadas.', 'Personalized watchlists.'),
     tx(
-      `Hasta ${pricing.watchlistLimit} listas de seguimiento personalizadas.`,
-      `Up to ${pricing.watchlistLimit} personalized watchlists.`,
-    ),
-    tx(
-      `Hasta ${pricing.symbolsPerList} acciones organizadas en cada lista.`,
-      `Up to ${pricing.symbolsPerList} stocks organized in each watchlist.`,
+      'Organiza acciones en tus listas.',
+      'Organize stocks in your watchlists.',
     ),
     tx(
       'Alertas al alcanzar, superar o cruzar tu precio objetivo.',
@@ -64,7 +71,8 @@ export function PricingSection() {
     title: string;
     eyebrow: string;
     icon: IconName;
-    cents: number;
+    price: string | null;
+    currency?: string | undefined;
     period: string;
     description: string;
     features: string[];
@@ -78,7 +86,8 @@ export function PricingSection() {
       title: tx('Cuenta estándar', 'Standard account'),
       eyebrow: tx('PARA EMPEZAR', 'GET STARTED'),
       icon: 'grid',
-      cents: 0,
+      price: '0',
+      currency: 'USD',
       period: tx('de suscripción', 'subscription fee'),
       description: tx(
         'Conoce la plataforma y practica a tu ritmo.',
@@ -99,7 +108,8 @@ export function PricingSection() {
       title: tx('Premium mensual', 'Monthly Premium'),
       eyebrow: tx('MES A MES', 'MONTH BY MONTH'),
       icon: 'star',
-      cents: pricing.monthlyCents,
+      price: monthly?.price ?? null,
+      currency: monthly?.currency,
       period: tx('por mes', 'per month'),
       description: tx(
         'Añade seguimiento personalizado con renovación mensual.',
@@ -121,17 +131,21 @@ export function PricingSection() {
         'A YEAR TO FOLLOW YOUR IDEAS',
       ),
       icon: 'calendar',
-      cents: pricing.annualCents,
+      price: annual?.price ?? null,
+      currency: annual?.currency,
       period: tx('por año · un solo cobro', 'per year · one charge'),
       description: tx(
-        'Las mismas herramientas de Premium, con ahorro anual.',
-        'The same Premium tools, with annual savings.',
+        'Las mismas herramientas de Premium con renovación anual.',
+        'The same Premium tools with annual renewal.',
       ),
       features: premiumFeatures,
-      footnote: tx(
-        `Ahorras ${money(annualSaving)} frente a 12 pagos mensuales.`,
-        `Save ${money(annualSaving)} compared with 12 monthly payments.`,
-      ),
+      footnote:
+        annual && annualSaving > 0
+          ? tx(
+              `Ahorras ${number.format(annualSaving)} ${annual.currency} frente a 12 pagos mensuales.`,
+              `Save ${number.format(annualSaving)} ${annual.currency} compared with 12 monthly payments.`,
+            )
+          : tx('Cobro anual.', 'Billed annually.'),
       href: premiumHref,
       action: premiumLabel,
       featured: true,
@@ -179,7 +193,7 @@ export function PricingSection() {
                 </span>
                 <span className={styles.tag}>
                   {card.featured
-                    ? tx('Más ahorro', 'Save more')
+                    ? tx('Anual', 'Annual')
                     : card.id === 'standard'
                       ? tx('Sin suscripción', 'No subscription')
                       : tx('Flexible', 'Flexible')}
@@ -191,27 +205,26 @@ export function PricingSection() {
                 <p>{card.description}</p>
               </div>
               <div className={styles.priceBlock} data-price-block>
-                <div className={styles.price}>
-                  <strong>{number.format(card.cents / 100)}</strong>
-                  <span>{pricing.currency}</span>
-                </div>
-                <span className={styles.period}>{card.period}</span>
-                <p className={styles.priceHint}>
-                  {card.id === 'annual'
-                    ? tx(
-                        `Equivale a ${money(pricing.annualCents / 12)} al mes.`,
-                        `Equivalent to ${money(pricing.annualCents / 12)} per month.`,
-                      )
-                    : card.id === 'monthly'
+                {card.price === null ? (
+                  <p className={styles.priceHint}>
+                    {!user
                       ? tx(
-                          'Elige continuar mes a mes.',
-                          'Choose to continue month by month.',
+                          'Inicia sesión para consultar el precio.',
+                          'Sign in to check the price.',
                         )
-                      : tx(
-                          'Sin cuota mensual de suscripción.',
-                          'No monthly subscription fee.',
-                        )}
-                </p>
+                      : plans.isFetching
+                        ? tx('Consultando precio…', 'Loading price…')
+                        : tx('Precio no disponible.', 'Price unavailable.')}
+                  </p>
+                ) : (
+                  <>
+                    <div className={styles.price}>
+                      <strong>{number.format(Number(card.price))}</strong>
+                      <span>{card.currency}</span>
+                    </div>
+                    <span className={styles.period}>{card.period}</span>
+                  </>
+                )}
               </div>
               <ul className={styles.features}>
                 {card.features.map((feature) => (

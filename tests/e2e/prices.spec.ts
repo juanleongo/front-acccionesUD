@@ -80,24 +80,27 @@ test('grafica cierres paginados y cambia el período sin inventar precios', asyn
     page.getByRole('img', { name: /Histórico de SPY/ }),
   ).toBeVisible();
   await expect(
-    page.locator('article[data-direction="down"] strong'),
-  ).toContainText(/3,16/);
+    page
+      .locator('article[data-direction="down"]')
+      .getByText('-3,16%', { exact: true }),
+  ).toBeVisible();
   const graph = page.getByRole('img', { name: /Histórico de SPY/ });
   await graph.focus();
   await graph.press('ArrowLeft');
-  await expect(page.getByLabel('Lectura del gráfico')).toContainText(
-    'Cierre 100',
-  );
+  const close = page
+    .getByLabel('Lectura del gráfico')
+    .locator('dl div')
+    .filter({ hasText: 'Cierre' })
+    .locator('dd');
+  await expect(close).toHaveText('100');
   await graph.press('ArrowRight');
-  await expect(page.getByLabel('Lectura del gráfico')).toContainText(
-    'Cierre 96,84',
-  );
+  await expect(close).toHaveText('96,84');
   await page.getByRole('button', { name: '1D', exact: true }).click();
   await expect(
     page.getByText('Sin precios disponibles para este período.'),
   ).toBeVisible();
   await page
-    .getByRole('combobox', { name: 'Mercado', exact: true })
+    .getByRole('combobox', { name: 'Mercado del gráfico', exact: true })
     .selectOption('ALT');
   await expect(
     page.getByText(/Sin instrumentos para este filtro en ALT/),

@@ -205,6 +205,25 @@ it('consulta GET /api/v1/admin/audit-log con el parámetro real action y filtra 
     expect(auditActionsRequested).toContain('broker_activated'),
   );
   expect(await screen.findByText('1 eventos mostrados')).toBeVisible();
+
+  mockServer.use(
+    http.get('*/api/v1/admin/roles', () =>
+      HttpResponse.json([{ role: 'auditor', permissions: ['audit:read'] }]),
+    ),
+    http.get('*/api/v1/admin/permissions', () =>
+      HttpResponse.json([
+        {
+          code: 'audit:read',
+          description: 'Permiso de auditoría devuelto por la API',
+        },
+      ]),
+    ),
+  );
+  fireEvent.click(screen.getByRole('button', { name: /Roles & Permisos/ }));
+  expect(
+    await screen.findByText('Permiso de auditoría devuelto por la API'),
+  ).toBeVisible();
+  expect(screen.getByText('1 roles registrados')).toBeVisible();
 });
 
 it('alterna tema con @/lib/theme y valida formularios noValidate en Mercados y Alta Admin', async () => {

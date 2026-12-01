@@ -155,11 +155,23 @@ export function useFinancialChart(props: {
           locale === 'en' ? 'en-US' : 'es-CO',
           { maximumFractionDigits: 8 },
         );
+        const readoutTime = context.current?.querySelector(
+          '[data-readout-time]',
+        );
+        const readoutValues = context.current?.querySelectorAll(
+          '[data-readout-value]',
+        );
         const show = (index: number) => {
-          const bar = bars[index],
-            target = context.current;
-          if (!bar || !target) return;
-          target.textContent = `${formatChartTime(bar.time, locale, !daily)}${daily ? '' : ' ET'} · ${locale === 'en' ? 'Open' : 'Apertura'} ${numeric.format(bar.open)} · ${locale === 'en' ? 'High' : 'Máximo'} ${numeric.format(bar.high)} · ${locale === 'en' ? 'Low' : 'Mínimo'} ${numeric.format(bar.low)} · ${locale === 'en' ? 'Close' : 'Cierre'} ${numeric.format(bar.close)}${bar.volume === undefined ? '' : ` · Vol. ${numeric.format(bar.volume)}`}`;
+          const bar = bars[index];
+          if (!bar || !readoutTime || !readoutValues) return;
+          readoutTime.textContent =
+            formatChartTime(bar.time, locale, !daily) + (daily ? '' : ' ET');
+          const values = [bar.open, bar.high, bar.low, bar.close, bar.volume];
+          readoutValues.forEach((node, index) => {
+            const value = values[index];
+            node.textContent =
+              value === undefined ? '—' : numeric.format(value);
+          });
         };
         show(bars.length - 1);
         const zoom = () => {

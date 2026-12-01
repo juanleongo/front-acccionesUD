@@ -195,6 +195,22 @@ export async function installResponsiveFixtures(
         };
     } else if (path === '/api/v1/kyc/status')
       data = { has_account: false, status: null, can_trade: false };
+    else if (path === '/api/v1/notifications') data = [];
+    else if (path === '/api/v1/commissions')
+      data = {
+        items: [],
+        next_cursor: null,
+        totals: {
+          commission: '0.00',
+          platform_share: '0.00',
+          broker_share: '0.00',
+          gross_amount: '0.00',
+          historical_terms_unknown_count: 0,
+          complete: true,
+        },
+        by_market: {},
+        by_broker: {},
+      };
     else if (path === '/api/v1/wallet/balances')
       data = {
         status: 'ACTIVE',
