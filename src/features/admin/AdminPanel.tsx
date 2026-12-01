@@ -21,15 +21,14 @@ import {
 import { AccountProfilePanel } from '@/features/dashboard/client';
 import {
   accountHome,
-  hasAdministrationWorkspace,
   hasInvestmentWorkspace,
+  type StaffRole,
 } from '@/lib/workspace-access';
 import { formatPersonName } from '@/lib/format-person-name';
 import { useLocale } from '@/lib/i18n';
 import { toggleDocumentTheme } from '@/lib/theme';
 import {
   activateBroker,
-  createAdministrator,
   createMarketOverride,
   deleteMarketOverride,
   getAdminAuditLog,
@@ -38,18 +37,15 @@ import {
   reconcileUserKyc,
   setMarketDefaultSchedule,
   setUserPremium,
-  type AdminCreateAdminIn,
   type AuditEntry,
   type ManagedUserItem,
   type PendingBrokerItem,
-  type RegistrationOut,
   type ScheduleOverride,
 } from './admin-api';
 import { adminRead, marketSchema } from './operations/operations-api';
-import { analystTabs, type AdminTab } from './admin-labels';
+import type { AdminTab } from './admin-labels';
 import { AdminAuditSection } from './components/AdminAuditSection';
 import { AdminBrokersSection } from './components/AdminBrokersSection';
-import { AdminCreateAdminSection } from './components/AdminCreateAdminSection';
 import { AdminHeader } from './components/AdminHeader';
 import { AdminKpiSection } from './components/AdminKpiSection';
 import { AdminMarketsSection } from './components/AdminMarketsSection';
@@ -108,15 +104,9 @@ const MarketOperations = dynamic(() =>
     (module) => module.MarketOperations,
   ),
 );
-
-const EMPTY_ADMIN_FORM: AdminCreateAdminIn = {
-  first_names: '',
-  last_names: '',
-  email: '',
-  phone: '+57',
-  country: 'CO',
-  password: '',
-};
+const StaffWorkspace = dynamic(() =>
+  import('./components/StaffWorkspace').then((module) => module.StaffWorkspace),
+);
 
 interface AuditState {
   items: AuditEntry[];
@@ -124,7 +114,13 @@ interface AuditState {
   isLive: boolean;
 }
 
-export function AdminPanel() {
+export function AdminPanel({
+  requiredRole = 'administrator',
+  staffRegistration = false,
+}: {
+  requiredRole?: StaffRole;
+  staffRegistration?: boolean;
+} = {}) {
   const { tx } = useLocale();
   const router = useRouter();
   const client = useQueryClient();
@@ -134,7 +130,7 @@ export function AdminPanel() {
     staleTime: QUERY_STALE_TIMES.session,
     retry: false,
   });
-  const allowed = hasAdministrationWorkspace(account.data?.roles ?? []);
+  const allowed = Boolean(account.data?.roles.includes(requiredRole));
   useEffect(() => {
     if (account.data && !allowed)
       router.replace(accountHome(account.data.roles));
@@ -163,6 +159,15 @@ export function AdminPanel() {
       </section>
     );
   if (!account.data || !allowed) return <AdminLoading />;
+  if (requiredRole !== 'administrator' || staffRegistration) {
+    return (
+      <StaffWorkspace
+        key={`${requiredRole}:${account.data.user_id}`}
+        role={requiredRole}
+        user={account.data}
+      />
+    );
+  }
   return <AdminWorkspace key={account.data.user_id} user={account.data} />;
 }
 
@@ -170,19 +175,6 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
   const { tx } = useLocale();
   const router = useRouter();
   const client = useQueryClient();
-  const canAdminister = user.roles.includes('administrator');
-  const [analystSelected, setAnalystSelected] = useState(false);
-  const analystMode = !canAdminister || analystSelected;
-  const [adminTab, setActiveTab] = useState<AdminTab>('kpi');
-  const [analystTab, setAnalystTab] = useState<AdminTab>('compliance');
-  const activeTab = analystMode ? analystTab : adminTab;
-  const loadDirectory = canAdminister || activeTab === 'audit';
-
-  function selectTab(tab: AdminTab) {
-    if (!analystMode) setActiveTab(tab);
-    else if (analystTabs.includes(tab)) setAnalystTab(tab);
-  }
-
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState('');
   const logoutLock = useRef(false);
@@ -211,7 +203,7 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
   const [auditError, setAuditError] = useState(false);
   const [directoryLoading, setDirectoryLoading] = useState(true);
   const [directoryError, setDirectoryError] = useState(false);
-  const [directoryRevision, setDirectoryRevision] = useState(0);
+  const [activeTab, setActiveTab] = useState<AdminTab>('kpi');
   const [brokers, setBrokers] = useState<PendingBrokerItem[]>([]);
   const [users, setUsers] = useState<ManagedUserItem[]>([]);
   const [overrides, setOverrides] = useState<ScheduleOverride[]>([]);
@@ -238,30 +230,12 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
   const [newOverrideOpenTime, setNewOverrideOpenTime] = useState('09:30');
   const [newOverrideCloseTime, setNewOverrideCloseTime] = useState('13:00');
 
-  // Formulario nuevo administrador
-  const [newAdmin, setNewAdmin] =
-    useState<AdminCreateAdminIn>(EMPTY_ADMIN_FORM);
-  const [staffEnrollment, setStaffEnrollment] =
-    useState<RegistrationOut | null>(null);
-  const [creatingAdmin, setCreatingAdmin] = useState(false);
-  const createAdminLock = useRef(false);
-
   useEffect(() => {
     const unsubscribe = subscribeSessionExpired((path) => {
       if (path.startsWith('/api/v1/')) {
         setSessionClosed(true);
       }
     });
-    return () => {
-      unsubscribe();
-      if (notificationTimerRef.current !== null) {
-        window.clearTimeout(notificationTimerRef.current);
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!loadDirectory) return;
     const controller = new AbortController();
     getAdminUsersDirectory(controller.signal)
       .then((page) => {
@@ -279,7 +253,6 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
               registeredAt: item.registered_at,
             })),
           );
-          if (!canAdminister) return;
           const brokerEntries = page.items.filter(
             (item) =>
               item.account_status === 'pending_broker_activation' ||
@@ -316,8 +289,14 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
         if (!controller.signal.aborted) setDirectoryLoading(false);
       });
 
-    return () => controller.abort();
-  }, [canAdminister, directoryRevision, loadDirectory]);
+    return () => {
+      unsubscribe();
+      controller.abort();
+      if (notificationTimerRef.current !== null) {
+        window.clearTimeout(notificationTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (activeTab !== 'audit') return;
@@ -333,11 +312,11 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
         });
       })
       .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
         if (err instanceof ApiError && err.metadata.status === 401) {
           setSessionClosed(true);
           return;
         }
-        if (controller.signal.aborted) return;
         setAuditError(true);
         setAuditState((prev) => ({
           items: prev.isLive ? prev.items : [],
@@ -582,91 +561,6 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
     }
   }
 
-  async function handleCreateAdministrator(e: FormEvent) {
-    e.preventDefault();
-    if (createAdminLock.current || staffEnrollment) return;
-    if (!newAdmin.first_names.trim() || !newAdmin.last_names.trim()) {
-      showNotification(
-        tx(
-          'Ingresa los nombres y apellidos completos del administrador.',
-          'Enter the administrator’s full first and last name.',
-        ),
-        true,
-      );
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newAdmin.email.trim())) {
-      showNotification(
-        tx(
-          'Ingresa un correo electrónico institucional válido.',
-          'Enter a valid institutional email address.',
-        ),
-        true,
-      );
-      return;
-    }
-    if (!/^\+[1-9][0-9]{1,14}$/.test(newAdmin.phone.trim())) {
-      showNotification(
-        tx(
-          'El teléfono debe incluir indicativo (+) seguido solo de dígitos (ej. +573001234567).',
-          'Phone must include country code (+) followed by digits only (e.g. +573001234567).',
-        ),
-        true,
-      );
-      return;
-    }
-    if (
-      newAdmin.password.length < 8 ||
-      !/(?=.*\p{L})(?=.*\p{N})/u.test(newAdmin.password)
-    ) {
-      showNotification(
-        tx(
-          'La contraseña debe tener mínimo 8 caracteres e incluir al menos una letra y un número.',
-          'Password must be at least 8 characters with at least one letter and one digit.',
-        ),
-        true,
-      );
-      return;
-    }
-    createAdminLock.current = true;
-    setCreatingAdmin(true);
-    try {
-      const res = await createAdministrator(newAdmin);
-      setStaffEnrollment(res);
-      setDirectoryRevision((version) => version + 1);
-      setNewAdmin(EMPTY_ADMIN_FORM);
-      showNotification(
-        tx(
-          `La cuenta de ${newAdmin.email} se creó correctamente. Ya tiene acceso como administrador.`,
-          `Account ${newAdmin.email} created successfully with administrator access.`,
-        ),
-      );
-    } catch (cause) {
-      const status =
-        cause instanceof ApiError ? cause.metadata.status : undefined;
-      showNotification(
-        status === 409
-          ? tx(
-              'Ya existe una cuenta con ese correo.',
-              'An account already exists with this email.',
-            )
-          : status === 403
-            ? tx(
-                'Tu cuenta no tiene permiso para crear administradores.',
-                'Your account does not have permission to create administrators.',
-              )
-            : tx(
-                'Error al crear administrador en el servidor.',
-                'Failed to create administrator on server.',
-              ),
-        true,
-      );
-    } finally {
-      createAdminLock.current = false;
-      setCreatingAdmin(false);
-    }
-  }
-
   async function handleReconcileKyc(user: ManagedUserItem) {
     if (processingId) return;
     setProcessingId(user.userId);
@@ -703,28 +597,22 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
   return (
     <div className={styles.container}>
       <AdminHeader
-        analystMode={analystMode}
-        onToggleWorkspace={
-          canAdminister
-            ? () => setAnalystSelected((selected) => !selected)
-            : undefined
-        }
         onToggleTheme={toggleDocumentTheme}
         canOpenInvestments={hasInvestmentWorkspace(user.roles)}
-        onOpenProfile={analystMode ? undefined : () => setActiveTab('profile')}
-        onOpenNotifications={
-          analystMode ? undefined : () => setActiveTab('activity')
-        }
+        onOpenProfile={() => setActiveTab('profile')}
+        onOpenNotifications={() => setActiveTab('activity')}
         onLogout={() => void handleLogout()}
         loggingOut={loggingOut}
       />
 
       <div className={styles.mainLayout}>
         <AdminSidebar
-          analystMode={analystMode}
           activeTab={activeTab}
           pendingCount={pendingCount}
-          onSelectTab={selectTab}
+          onSelectTab={(tab) => {
+            if (tab === 'create-admin') router.push('/staff');
+            else setActiveTab(tab);
+          }}
         />
 
         <main className={styles.contentArea}>
@@ -920,18 +808,6 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
                 onDeleteOverride={handleDeleteOverride}
               />
             )}
-
-          {activeTab === 'create-admin' && (
-            <AdminCreateAdminSection
-              newAdmin={newAdmin}
-              enrollment={staffEnrollment}
-              creating={creatingAdmin}
-              onDismissEnrollment={() => setStaffEnrollment(null)}
-              onChangeNewAdmin={setNewAdmin}
-              onResetForm={() => setNewAdmin(EMPTY_ADMIN_FORM)}
-              onSubmit={handleCreateAdministrator}
-            />
-          )}
 
           {activeTab === 'audit' && auditError && (
             <p className={styles.alertError} role="alert">

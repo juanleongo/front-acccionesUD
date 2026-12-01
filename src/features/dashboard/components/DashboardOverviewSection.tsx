@@ -23,7 +23,6 @@ export interface DashboardOverviewSectionProps {
   user: UserProfile | undefined;
   realWallet: WalletBalance | null | undefined;
   hasRealAccount: boolean;
-  registrationKycPending?: boolean;
   isLoadingData?: boolean;
   guideDismissed: boolean;
   onNavigate: (section: DashboardSection) => void;
@@ -36,7 +35,6 @@ export function DashboardOverviewSection({
   user,
   realWallet,
   hasRealAccount,
-  registrationKycPending = false,
   isLoadingData = false,
   guideDismissed,
   onNavigate,
@@ -175,6 +173,17 @@ export function DashboardOverviewSection({
               : tx('Inversionista', 'Investor')}
             !
           </h2>
+          {user?.is_premium && user.roles.includes('investor') && (
+            <button
+              type="button"
+              className={styles.premiumAccess}
+              onClick={() => onNavigate('premium')}
+            >
+              <Icon name="star" size={15} />
+              {tx('Premium activo', 'Premium active')}
+              <Icon name="arrow" size={14} />
+            </button>
+          )}
         </div>
         <MarketSessionSummary />
       </div>
@@ -268,15 +277,7 @@ export function DashboardOverviewSection({
           </section>
         ))}
 
-      {user && !hasRealAccount && registrationKycPending && (
-        <div className={styles.kycActionBanner} role="status">
-          {tx(
-            'Estamos enviando tu solicitud KYC al custodio.',
-            'We are submitting your KYC application to the custodian.',
-          )}
-        </div>
-      )}
-      {user && !hasRealAccount && !registrationKycPending && (
+      {user && !hasRealAccount && (
         <div className={styles.kycActionBanner}>
           <div>
             <strong>

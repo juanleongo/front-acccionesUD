@@ -21,6 +21,7 @@ type Payment = z.infer<typeof api.paymentSchema>;
 export function PremiumSubscription({
   subscription,
   nextChargeAt,
+  hasPremium,
   loading,
   available,
   canCancel,
@@ -29,6 +30,7 @@ export function PremiumSubscription({
 }: {
   subscription: Subscription | null | undefined;
   nextChargeAt: string | null | undefined;
+  hasPremium: boolean;
   loading: boolean;
   available: boolean;
   canCancel: boolean;
@@ -48,12 +50,14 @@ export function PremiumSubscription({
         </span>
         <div className={styles.headingText}>
           <h3 className={styles.title}>
-            {tx('Suscripción actual', 'Current subscription')}
+            {hasPremium && !subscription
+              ? tx('Acceso y facturación', 'Access and billing')
+              : tx('Suscripción actual', 'Current subscription')}
           </h3>
           <p className={styles.note}>
             {tx(
-              'Tu acceso y el próximo período, en un solo lugar.',
-              'Your access and next billing period, all together.',
+              'Consulta si tu cuenta tiene un plan de pago y cuándo se renueva.',
+              'Check whether your account has a paid plan and when it renews.',
             )}
           </p>
         </div>
@@ -119,6 +123,14 @@ export function PremiumSubscription({
             </div>
           )}
         </div>
+      ) : available && hasPremium ? (
+        <p className={styles.success}>
+          <Icon name="shield" size={18} />
+          {tx(
+            'Tu acceso Premium está habilitado. Tu cuenta no tiene una suscripción de pago registrada.',
+            'Your Premium access is enabled. There is no paid subscription on your account.',
+          )}
+        </p>
       ) : available ? (
         <PremiumEmpty
           title={tx(
@@ -138,13 +150,11 @@ export function PremiumSubscription({
 export function PremiumPlans({
   plans,
   loading,
-  canSubscribe,
   busy,
   onChoose,
 }: {
   plans: readonly Plan[] | undefined;
   loading: boolean;
-  canSubscribe: boolean;
   busy: boolean;
   onChoose: (code: 'monthly' | 'annual') => void;
 }) {
@@ -273,7 +283,7 @@ export function PremiumPlans({
               <button
                 type="button"
                 className={styles.button}
-                disabled={busy || !canSubscribe}
+                disabled={busy}
                 onClick={() => onChoose(plan.code)}
               >
                 {tx('Contratar plan', 'Subscribe')}

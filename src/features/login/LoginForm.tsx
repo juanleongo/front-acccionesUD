@@ -15,6 +15,8 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
 import { browserHttp } from '@/lib/api/client';
 import { ApiError } from '@/lib/api';
+import { getCurrentUser } from '@/lib/api/session-account';
+import { accountHome } from '@/lib/workspace-access';
 import { useLocale } from '@/lib/i18n';
 import {
   getDocumentTheme,
@@ -71,12 +73,14 @@ export function LoginForm({
   registrationStatus,
   onRegisteredUserVerified,
   registeredUserId,
+  checkoutReturn,
 }: {
   initialChallenge?: Challenge | null;
   initialEmail?: string;
   registrationStatus?: string;
   registeredUserId?: string;
-  onRegisteredUserVerified?: () => void;
+  checkoutReturn?: 'success' | 'cancel';
+  onRegisteredUserVerified?: () => Promise<void>;
 } = {}) {
   const router = useRouter();
   const { tx } = useLocale();
@@ -225,20 +229,23 @@ export function LoginForm({
           );
           return;
         }
-        // The destination verifies the authenticated roles before mounting its workspace.
-        const targetPath = isAdminLogin ? '/admin' : '/dashboard';
+        const profile = onRegisteredUserVerified
+          ? null
+          : await getCurrentUser(AbortSignal.timeout(5000)).catch(() => null);
+        const home = accountHome(profile?.roles ?? []);
+        const targetPath =
+          home === '/dashboard' && checkoutReturn
+            ? `/subscription/${checkoutReturn}`
+            : home;
         setDestination(targetPath);
-        if (registeredUserId) {
-          showDashboardCodes(result.recovery_codes);
-          setNavigating(true);
-          router.replace(targetPath);
-          onRegisteredUserVerified?.();
-        } else if (result.recovery_codes?.length) {
+        if (result.recovery_codes?.length) {
           setCodes(result.recovery_codes);
           showDashboardCodes(result.recovery_codes);
           if (typeof window.scrollTo === 'function') {
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }
+        } else if (onRegisteredUserVerified) {
+          await onRegisteredUserVerified();
         } else {
           setNavigating(true);
           router.replace(targetPath);
@@ -266,8 +273,8 @@ export function LoginForm({
         setError(
           challenge
             ? tx(
-                'La verificación falló. Revisa el código o vuelve a iniciar sesión.',
-                'Verification failed. Check your code or sign in again.',
+                'La verificación falló. Prueba con un código nuevo del autenticador de esta cuenta o vuelve a iniciar sesión.',
+                'Verification failed. Try a new code from this account’s authenticator or sign in again.',
               )
             : tx(
                 'El correo o la contraseña son incorrectos.',
@@ -289,11 +296,21 @@ export function LoginForm({
           ),
         );
       } else {
+        const reference =
+          cause instanceof ApiError ? cause.metadata.requestId : undefined;
+        const message = challenge
+          ? tx(
+              'No pudimos comprobar el código en este momento. Si vuelve a fallar, inicia sesión de nuevo y usa un código nuevo.',
+              'We could not check the code right now. If it fails again, sign in again and use a fresh code.',
+            )
+          : tx(
+              'No pudimos completar la solicitud. Inténtalo de nuevo.',
+              'We could not complete your request. Please try again.',
+            );
         setError(
-          tx(
-            'No pudimos completar la solicitud. Inténtalo de nuevo.',
-            'We could not complete your request. Please try again.',
-          ),
+          reference
+            ? `${message} ${tx('Referencia', 'Reference')}: ${reference}`
+            : message,
         );
       }
     } finally {
@@ -399,7 +416,7 @@ export function LoginForm({
                   }}
                 >
                   <Icon name="shield" size={15} />{' '}
-                  {tx('Administrador (SysAdmin)', 'Administrator (SysAdmin)')}
+                  {tx('Personal institucional', 'Institutional staff')}
                 </button>
               </div>
             )}
@@ -407,7 +424,7 @@ export function LoginForm({
             {isAdminLogin && !challenge && !codes && (
               <p className={styles.badgeAdmin}>
                 <Icon name="shield" size={14} />
-                {tx('Acceso administrativo', 'Administrative access')}
+                {tx('Acceso institucional', 'Institutional access')}
               </p>
             )}
 
@@ -422,13 +439,21 @@ export function LoginForm({
                 : challenge
                   ? tx('Verificación en dos pasos', 'Two-step verification')
                   : isAdminLogin
-                    ? tx('Portal de Administración', 'Admin Portal')
+                    ? tx('Portal institucional', 'Staff portal')
                     : tx('Iniciar sesión', 'Sign in')}
             </h1>
 
             {error && (
               <p className={styles.error} role="alert">
                 {error}
+              </p>
+            )}
+            {checkoutReturn && !isAdminLogin && !codes && (
+              <p className={styles.statusBanner}>
+                {tx(
+                  'Entra con la misma cuenta que usaste en Stripe para consultar tu suscripción.',
+                  'Sign in with the same account you used at checkout to check your subscription.',
+                )}
               </p>
             )}
             {registrationStatus && (
@@ -447,9 +472,13 @@ export function LoginForm({
             {codes ? (
               <RecoveryCodesDisplay
                 codes={codes}
-                onDismiss={() => {
-                  setNavigating(true);
-                  router.replace(destination);
+                onDismiss={async () => {
+                  if (onRegisteredUserVerified)
+                    await onRegisteredUserVerified();
+                  else {
+                    setNavigating(true);
+                    router.replace(destination);
+                  }
                   showDashboardCodes(null);
                   setCodes(null);
                 }}
@@ -464,11 +493,19 @@ export function LoginForm({
                 <fieldset disabled={busy || !ready} className={styles.fieldset}>
                   {challenge ? (
                     <>
-                      {challenge.totp_enrollment && (
+                      {challenge.totp_enrollment && initialChallenge && (
                         <TotpQrCode
                           secret={challenge.totp_enrollment.secret}
                           otpauthUri={challenge.totp_enrollment.otpauth_uri}
                         />
+                      )}
+                      {challenge.totp_enrollment && !initialChallenge && (
+                        <p className={styles.mfaHint}>
+                          {tx(
+                            'Si ya vinculaste esta cuenta, usa el código que aparece en tu autenticador.',
+                            'If you already linked this account, use the code shown in your authenticator.',
+                          )}
+                        </p>
                       )}
                       <label
                         htmlFor="login-verification"
@@ -600,11 +637,25 @@ export function LoginForm({
                         ? tx('Verificar', 'Verify')
                         : isAdminLogin
                           ? tx(
-                              'Ingresar al Portal Administrativo',
-                              'Enter Admin Portal',
+                              'Ingresar al portal institucional',
+                              'Enter staff portal',
                             )
                           : tx('Iniciar sesión', 'Sign in')}
                   </button>
+                  {challenge?.totp_enrollment && !initialChallenge && (
+                    <details className={styles.mfaSetup}>
+                      <summary>
+                        {tx(
+                          'Necesito configurar mi autenticador',
+                          'I need to set up my authenticator',
+                        )}
+                      </summary>
+                      <TotpQrCode
+                        secret={challenge.totp_enrollment.secret}
+                        otpauthUri={challenge.totp_enrollment.otpauth_uri}
+                      />
+                    </details>
+                  )}
                   {challenge && !challenge.totp_enrollment && (
                     <button
                       type="button"

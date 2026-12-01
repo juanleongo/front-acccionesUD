@@ -21,8 +21,8 @@ afterEach(() => {
   replace.mockClear();
 });
 
-it('entra al dashboard tras verificar el registro y deja disponibles los códigos', async () => {
-  const finish = vi.fn();
+it('mantiene los códigos tras verificar y espera Continuar antes de finalizar el registro', async () => {
+  const finish = vi.fn().mockResolvedValue(undefined);
   requestMock.mockResolvedValue({
     user: {
       user_id: '00112233-4455-4677-8899-aabbccddeeff',
@@ -36,7 +36,6 @@ it('entra al dashboard tras verificar el registro y deja disponibles los código
     <RecoveryCodesProvider>
       <LoginForm
         registrationStatus="active"
-        registeredUserId="00112233-4455-4677-8899-aabbccddeeff"
         onRegisteredUserVerified={finish}
         initialChallenge={{
           mfa_token: 'challenge',
@@ -52,11 +51,15 @@ it('entra al dashboard tras verificar el registro y deja disponibles los código
   fireEvent.submit(
     screen.getByLabelText('Código del autenticador').closest('form')!,
   );
-  await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard'));
+  expect(await screen.findByText('ABC1234567')).toBeVisible();
+  vi.useFakeTimers();
+  vi.advanceTimersByTime(120_000);
+  expect(screen.getByText('ABC1234567')).toBeVisible();
+  expect(finish).not.toHaveBeenCalled();
+  expect(replace).not.toHaveBeenCalled();
+  vi.useRealTimers();
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar al panel' }));
   expect(finish).toHaveBeenCalledOnce();
-  expect(sessionStorage.getItem('acciones_ud_pending_recovery_codes')).toBe(
-    JSON.stringify(['ABC1234567', 'DEF1234567']),
-  );
 });
 
 it('valida correo incompleto con el aviso estilizado y no con tooltip del navegador', async () => {
@@ -235,4 +238,34 @@ it('ofrece recuperar la contraseña desde el inicio de sesión', () => {
   expect(
     screen.getByRole('link', { name: '¿Olvidaste tu contraseña?' }),
   ).toHaveAttribute('href', '/recuperar-contrasena');
+});
+
+it('muestra la referencia cuando el servicio no logra verificar el código', async () => {
+  requestMock.mockRejectedValueOnce(
+    new ApiError('http', 'Service unavailable', {
+      status: 503,
+      requestId: 'mfa-check-test',
+    }),
+  );
+  render(
+    <RecoveryCodesProvider>
+      <LoginForm
+        initialChallenge={{
+          mfa_token: 'challenge',
+          mfa_expires_at: new Date(Date.now() + 60000).toISOString(),
+          totp_enrollment: null,
+        }}
+      />
+    </RecoveryCodesProvider>,
+  );
+  fireEvent.change(screen.getByLabelText('Código del autenticador'), {
+    target: { value: '123456' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Verificar' }));
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent(
+    'No pudimos comprobar el código en este momento',
+  );
+  expect(alert).toHaveTextContent('Referencia: mfa-check-test');
+  expect(screen.getByLabelText('Código del autenticador')).toBeVisible();
 });

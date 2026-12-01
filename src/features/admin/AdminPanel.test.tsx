@@ -191,6 +191,7 @@ it('consulta GET /api/v1/admin/audit-log con el parámetro real action y filtra 
   });
   expect(screen.getByText('Mostrando 1 de 3 cuentas cargadas')).toBeVisible();
   expect(screen.getByText('Juan Leon')).toBeVisible();
+  expect(auditActionsRequested).toHaveLength(0);
 
   // Auditoría conectada con ?action=
   fireEvent.click(
@@ -208,14 +209,12 @@ it('consulta GET /api/v1/admin/audit-log con el parámetro real action y filtra 
 
   mockServer.use(
     http.get('*/api/v1/admin/roles', () =>
-      HttpResponse.json([
-        { role: 'auditor_analyst', permissions: ['admin:audit'] },
-      ]),
+      HttpResponse.json([{ role: 'auditor', permissions: ['audit:read'] }]),
     ),
     http.get('*/api/v1/admin/permissions', () =>
       HttpResponse.json([
         {
-          code: 'admin:audit',
+          code: 'audit:read',
           description: 'Permiso de auditoría devuelto por la API',
         },
       ]),
@@ -259,75 +258,9 @@ it('alterna tema con @/lib/theme y valida formularios noValidate en Mercados y A
     /Debes seleccionar una fecha para la excepción/,
   );
 
-  fireEvent.click(
-    screen.getByRole('button', { name: /Alta de Administradores/ }),
-  );
-  fireEvent.click(
-    screen.getByRole('button', { name: /Registrar Administrador Delegado/ }),
-  );
-  expect(await screen.findByRole('alert')).toHaveTextContent(
-    /nombres y apellidos completos/,
-  );
-});
-
-it('crea un administrador en staff y muestra la configuración MFA devuelta', async () => {
-  const createStaff = vi.fn();
-  mockServer.use(
-    http.get('*/api/v1/admin/users', () => HttpResponse.json(sampleUsersPage)),
-    http.post('*/api/v1/admin/users/staff', async ({ request }) => {
-      createStaff(await request.json());
-      return HttpResponse.json(
-        {
-          user_id: '4c23d69a-1aeb-42b4-aeeb-1f05693cfca7',
-          account_status: 'active',
-          role: 'administrator',
-          totp_secret: 'TESTSETUPKEY',
-          otpauth_uri: 'otpauth://totp/AccionesUD:staff?secret=TESTSETUPKEY',
-        },
-        { status: 201 },
-      );
-    }),
-  );
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <AdminPanel />
-    </QueryClientProvider>,
-  );
-  fireEvent.click(
-    await screen.findByRole('button', { name: /Alta de Administradores/ }),
-  );
-  const fields = [
-    ['Nombres Completos', 'Ana María'],
-    ['Apellidos Completos', 'López'],
-    ['Correo Electrónico Institucional', 'admin.nuevo@example.org'],
-    ['Teléfono con Indicativo', '+573001234567'],
-    [/Contraseña/, 'Prueba123'],
-  ] as const;
-  for (const [label, value] of fields) {
-    fireEvent.change(screen.getByLabelText(label), { target: { value } });
-  }
-  fireEvent.click(
-    screen.getByRole('button', { name: /Registrar Administrador Delegado/ }),
-  );
-  expect(await screen.findByText('TESTSETUPKEY')).toBeVisible();
-  expect(createStaff).toHaveBeenCalledExactlyOnceWith({
-    first_names: 'Ana María',
-    last_names: 'López',
-    email: 'admin.nuevo@example.org',
-    phone: '+573001234567',
-    country: 'CO',
-    password: 'Prueba123',
-    role: 'administrator',
-    terms_accepted: true,
-    monthly_report: false,
-    interests: [],
-    investor_level: null,
-    broker_requested: false,
-    premium_requested: false,
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Cerrar configuración' }));
-  expect(screen.queryByText('TESTSETUPKEY')).not.toBeInTheDocument();
-  expect(screen.getByLabelText(/Contraseña/)).toHaveValue('');
+  expect(
+    screen.getByRole('link', { name: 'Alta de personal' }),
+  ).toHaveAttribute('href', '/staff');
 });
 
 it('muestra SessionClosedOverlay cuando la sesión admin expira con 401', async () => {
@@ -387,140 +320,29 @@ it('no ofrece inversión a una cuenta exclusivamente administradora', async () =
   ).toHaveAttribute('href', '/');
 });
 
-it.each(['investor', 'auditor', 'analyst'])(
-  'no monta los módulos administrativos para el rol %s',
-  async (role) => {
-    let adminReads = 0;
-    mockServer.use(
-      http.get('*/api/v1/users/me', () =>
-        HttpResponse.json(accountFixture([role])),
-      ),
-      http.get('*/api/v1/admin/*', () => {
-        adminReads++;
-        return HttpResponse.json({}, { status: 403 });
-      }),
-    );
-    render(
-      <QueryClientProvider
-        client={
-          new QueryClient({
-            defaultOptions: { queries: { retry: false, gcTime: 0 } },
-          })
-        }
-      >
-        <AdminPanel />
-      </QueryClientProvider>,
-    );
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard'));
-    expect(adminReads).toBe(0);
-    expect(
-      screen.queryByText('Alta de Administradores'),
-    ).not.toBeInTheDocument();
-  },
-);
-
-it('conecta las tres vistas de auditor_analyst con sus endpoints de administración', async () => {
-  const requested: URL[] = [];
+it('no monta módulos administrativos para un inversionista', async () => {
+  let adminReads = 0;
   mockServer.use(
     http.get('*/api/v1/users/me', () =>
-      HttpResponse.json(accountFixture(['auditor_analyst'])),
+      HttpResponse.json(accountFixture(['investor'])),
     ),
-    http.get('*/api/v1/admin/*', ({ request }) => {
-      const url = new URL(request.url);
-      requested.push(url);
-      if (url.pathname === '/api/v1/admin/users')
-        return HttpResponse.json(sampleUsersPage);
-      if (url.pathname === '/api/v1/admin/audit-log')
-        return HttpResponse.json({
-          items: [
-            {
-              id: 'audit-staff-1',
-              actor_user_id: 'usr-admin-1',
-              action: 'staff_account_created',
-              target_type: 'user',
-              target_id: 'user-1',
-              occurred_at: '2026-11-26T15:00:00Z',
-              payload: { role: 'auditor_analyst' },
-            },
-          ],
-          total: 1,
-          limit: 50,
-          offset: 0,
-        });
-      if (url.pathname === '/api/v1/admin/compliance/restrictions')
-        return HttpResponse.json({
-          items: [
-            {
-              id: 'restriction-1',
-              user_id: 'user-1',
-              status: 'active',
-              reason: 'Revisión de actividad',
-              evidence_text: 'Evidencia registrada',
-              restricted_at: '2026-11-26T15:00:00Z',
-              lifted_at: null,
-            },
-          ],
-          next_cursor: null,
-        });
-      return HttpResponse.json({ items: [], next_cursor: null });
+    http.get('*/api/v1/admin/*', () => {
+      adminReads++;
+      return HttpResponse.json({}, { status: 403 });
     }),
   );
   render(
     <QueryClientProvider
       client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        new QueryClient({
+          defaultOptions: { queries: { retry: false, gcTime: 0 } },
+        })
       }
     >
       <AdminPanel />
     </QueryClientProvider>,
   );
-  expect(await screen.findByText('Revisión de actividad')).toBeVisible();
-  expect(
-    screen.getByRole('button', { name: 'Levantar restricción' }),
-  ).toBeVisible();
-  expect(
-    screen.getByRole('heading', {
-      name: 'Restringir operaciones de una cuenta',
-    }),
-  ).toBeVisible();
-  expect(
-    screen.getByRole('button', { name: 'Generar reporte del período' }),
-  ).toBeDisabled();
-  expect(screen.queryByText('Volver a Administración')).not.toBeInTheDocument();
-  expect(screen.queryByText('Resumen & Métricas')).not.toBeInTheDocument();
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Auditoría consolidada' }),
-  );
-  await waitFor(() =>
-    expect(
-      requested.some(
-        (url) =>
-          url.pathname === '/api/v1/admin/audit-trail' &&
-          !url.searchParams.has('source'),
-      ),
-    ).toBe(true),
-  );
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Bitácora de Auditoría' }),
-  );
-  expect(
-    await screen.findByRole('heading', { name: 'Bitácora de auditoría' }),
-  ).toBeVisible();
-  expect(await screen.findByText('Daniel Sanabria')).toBeVisible();
-  fireEvent.change(screen.getByLabelText('Filtrar por acción de auditoría'), {
-    target: { value: 'staff_account_created' },
-  });
-  await waitFor(() =>
-    expect(
-      requested.some(
-        (url) =>
-          url.pathname === '/api/v1/admin/audit-log' &&
-          url.searchParams.get('action') === 'staff_account_created',
-      ),
-    ).toBe(true),
-  );
-  expect(requested.map((url) => url.pathname)).not.toContain(
-    '/api/v1/admin/kpis',
-  );
-  expect(requested.map((url) => url.pathname)).toContain('/api/v1/admin/users');
+  await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard'));
+  expect(adminReads).toBe(0);
+  expect(screen.queryByText('Alta de personal')).not.toBeInTheDocument();
 });

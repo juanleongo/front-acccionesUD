@@ -123,13 +123,38 @@ it('mantiene el espacio de inversión cuando la cuenta también tiene el rol inv
 });
 it('volver de Stripe no concede premium ni consulta herramientas restringidas', async () => {
   mount('success');
-  await screen.findByText('Cuenta estándar');
+  await screen.findByText('Comprobando tu suscripción…');
+  expect(screen.queryByRole('tab', { name: 'Herramientas' })).toBeNull();
   expect(screen.queryByText('Herramientas Premium')).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Contratar plan' }),
+  ).not.toBeInTheDocument();
   expect(
     vi
       .mocked(browserHttp.request)
       .mock.calls.some(([o]) => o.path === '/api/v1/watchlists'),
   ).toBe(false);
+});
+it('muestra herramientas y acceso activo cuando Premium se concede sin contratar un plan', async () => {
+  premium = true;
+  mount();
+
+  expect(await screen.findByText('Premium activo')).toBeVisible();
+  expect(await screen.findByText('Herramientas Premium')).toBeVisible();
+  const billingTab = screen.getByRole('tab', { name: 'Suscripción y pagos' });
+  fireEvent.click(billingTab);
+  expect(
+    await screen.findByText(/no tiene una suscripción de pago registrada/),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole('heading', { name: 'Elige cómo quieres continuar' }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Contratar plan' }),
+  ).not.toBeInTheDocument();
+  expect(browserHttp.request).not.toHaveBeenCalledWith(
+    expect.objectContaining({ path: '/api/v1/subscriptions/plans' }),
+  );
 });
 it('contrata el plan elegido solo tras confirmar y muestra errores sin éxito ficticio', async () => {
   mount();
@@ -154,6 +179,9 @@ it('cancela con motivo sin quitar anticipadamente el acceso premium', async () =
   subscribed = true;
   mount();
   fireEvent.click(
+    await screen.findByRole('tab', { name: 'Suscripción y pagos' }),
+  );
+  fireEvent.click(
     await screen.findByRole('button', { name: 'Cancelar renovación' }),
   );
   expect(await screen.findByRole('dialog')).toBeInTheDocument();
@@ -165,6 +193,7 @@ it('cancela con motivo sin quitar anticipadamente el acceso premium', async () =
   await screen.findByText(
     'Cancelación programada al finalizar el período contratado.',
   );
+  fireEvent.click(screen.getByRole('tab', { name: 'Herramientas' }));
   expect(screen.getByText('Herramientas Premium')).toBeVisible();
   expect(browserHttp.request).toHaveBeenCalledWith(
     expect.objectContaining({

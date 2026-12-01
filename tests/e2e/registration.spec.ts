@@ -129,46 +129,20 @@ for (const broker of [false, true]) {
       let attempts = 0;
       let verified = false;
       let submissions = 0;
-      let respondToKyc!: () => void;
-      const kycResponse = new Promise<void>((resolve) => {
-        respondToKyc = resolve;
-      });
-      await page.route('**/api/v1/**', (route) =>
-        route.fulfill({
-          status: 503,
-          json: { code: 'TEST_ENDPOINT_UNAVAILABLE' },
-        }),
-      );
       await page.route('**/api/v1/users/me', (route) =>
         route.fulfill({
-          json: {
-            user_id: 'd24ad783-9929-4706-9055-70937decb770',
-            first_names: expected.first_names,
-            last_names: expected.last_names,
-            email: expected.email,
-            phone: expected.phone,
-            country: expected.country,
-            account_status: status,
-            registered_at: '2026-11-01T12:00:00Z',
-            is_premium: false,
-            roles: broker ? [] : ['investor'],
-            kyc_status: null,
-            kyc_status_unavailable: false,
-            interests: [],
-            investor_level: null,
-            mfa_enrolled: true,
-          },
+          json: { user_id: 'd24ad783-9929-4706-9055-70937decb770' },
         }),
       );
       await page.route('**/api/v1/kyc/status', (route) =>
-        route.fulfill({ json: { has_account: false, status: null } }),
+        route.fulfill({ json: { has_account: false } }),
       );
       await page.route('**/api/v1/auth/interest-options', (route) =>
         route.fulfill({
           json: { markets: ['NASDAQ'], sectors: ['Tecnología'] },
         }),
       );
-      await page.route('**/api/v1/kyc/account', async (route) => {
+      await page.route('**/api/v1/kyc/account', (route) => {
         expect(verified).toBe(true);
         expect(route.request().postDataJSON()).toMatchObject({
           identity: {
@@ -194,11 +168,12 @@ for (const broker of [false, true]) {
           },
         });
         submissions++;
-        await kycResponse;
-        return route.fulfill({
-          status: 422,
-          json: { code: 'ALPACA_REJECTED' },
-        });
+        return submissions === 1
+          ? route.fulfill({ status: 422, json: { code: 'ALPACA_REJECTED' } })
+          : route.fulfill({
+              status: 201,
+              json: { alpaca_account_id: 'test', status: 'SUBMITTED' },
+            });
       });
       await page.route('**/api/v1/auth/login', async (route) => {
         expect(attempts).toBe(2);
@@ -375,24 +350,29 @@ for (const broker of [false, true]) {
       await page
         .getByRole('button', { name: 'Verificar', exact: true })
         .click();
-      await expect(page).toHaveURL(/\/dashboard$/);
       await expect(page.getByText('XYZ1234567')).toBeVisible();
-      if (!broker) {
-        await expect.poll(() => submissions).toBe(1);
-        await expect(
-          page.getByText('Estamos enviando tu solicitud KYC al custodio.'),
-        ).toBeVisible();
-      }
-      respondToKyc();
       await page.getByRole('button', { name: 'Continuar al panel' }).click();
       await expect(page.getByText('XYZ1234567')).toHaveCount(0);
       if (!broker) {
         await expect(
-          page.getByRole('button', { name: /Completar Trámite KYC/ }),
+          page.getByText(/La solicitud KYC fue rechazada/),
         ).toBeVisible();
+        await expect(
+          page.getByText(/La solicitud KYC fue rechazada/),
+        ).toContainText('El custodio no pudo validar la solicitud.');
+        await expect(
+          page.getByText(/La solicitud KYC fue rechazada/),
+        ).not.toContainText(/tilde/i);
+        await expect(page.locator('[name="city"]')).toHaveValue('Medellín');
+        await expect(page.locator('[name="tax_id"]')).toHaveValue('2518370496');
+        await next.click();
+        await next.click();
+        await page
+          .getByRole('button', { name: 'Reenviar solicitud KYC' })
+          .click();
       }
       await expect(page).toHaveURL(/\/dashboard$/);
-      expect(submissions).toBe(broker ? 0 : 1);
+      expect(submissions).toBe(broker ? 0 : 2);
       expect(attempts).toBe(2);
     },
   );

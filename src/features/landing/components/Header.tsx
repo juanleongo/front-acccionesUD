@@ -84,6 +84,13 @@ export function Header() {
     retry: false,
   });
   const user = userQuery.data;
+  const home = accountHome(user?.roles ?? []);
+  const homeLabel = {
+    '/admin': tx('Administración', 'Administration'),
+    '/auditor': tx('Ir a auditoría', 'Open audit portal'),
+    '/director': tx('Ir a dirección', 'Open director portal'),
+    '/dashboard': tx('Ir al Dashboard', 'Go to Dashboard'),
+  }[home];
 
   return (
     <>
@@ -136,14 +143,8 @@ export function Header() {
             </a>
             <div className={styles.mobileAccount}>
               {user ? (
-                <Link
-                  href={accountHome(user.roles)}
-                  className={styles.primaryButton}
-                >
-                  {user.roles.includes('administrator')
-                    ? tx('Administración', 'Administration')
-                    : tx('Ir al Dashboard', 'Go to Dashboard')}{' '}
-                  (
+                <Link href={home} className={styles.primaryButton}>
+                  {homeLabel} (
                   {formatPersonName(user.first_names).split(' ')[0] ||
                     tx('Inversionista', 'Investor')}
                   )
@@ -189,14 +190,10 @@ export function Header() {
             </button>
             {user ? (
               <Link
-                href={accountHome(user.roles)}
+                href={home}
                 className={`${styles.primaryButton} ${styles.headerCta}`}
               >
-                <span>
-                  {user.roles.includes('administrator')
-                    ? tx('Administración', 'Administration')
-                    : tx('Ir al Dashboard', 'Go to Dashboard')}
-                </span>
+                <span>{homeLabel}</span>
                 <Icon name="arrow" size={17} />
               </Link>
             ) : (

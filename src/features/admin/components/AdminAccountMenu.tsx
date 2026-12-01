@@ -19,7 +19,7 @@ export function AdminAccountMenu({
   onLogout,
   loggingOut = false,
 }: {
-  onOpenProfile?: (() => void) | undefined;
+  onOpenProfile: () => void;
   onLogout: () => void;
   loggingOut?: boolean;
 }) {
@@ -153,9 +153,7 @@ export function AdminAccountMenu({
         }}
       >
         <Icon name="user" size={16} />
-        {onOpenProfile
-          ? tx('Mi perfil', 'My profile')
-          : tx('Mi cuenta', 'My account')}
+        {tx('Mi perfil', 'My profile')}
         <span aria-hidden="true">⌄</span>
       </button>
       {open &&
@@ -177,20 +175,18 @@ export function AdminAccountMenu({
                 close();
             }}
           >
-            {onOpenProfile && (
-              <button
-                role="menuitem"
-                tabIndex={-1}
-                type="button"
-                onClick={() => {
-                  close(true);
-                  onOpenProfile();
-                }}
-              >
-                <Icon name="user" size={18} />
-                {tx('Ver perfil', 'View profile')}
-              </button>
-            )}
+            <button
+              role="menuitem"
+              tabIndex={-1}
+              type="button"
+              onClick={() => {
+                close(true);
+                onOpenProfile();
+              }}
+            >
+              <Icon name="user" size={18} />
+              {tx('Ver perfil', 'View profile')}
+            </button>
             <button
               role="menuitem"
               tabIndex={-1}

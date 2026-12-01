@@ -6,8 +6,9 @@ import { tx as t, type Locale } from '@/lib/i18n/locale';
 import { toggleDocumentTheme } from '@/lib/theme';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { Icon } from '@/components/ui/Icon';
 import { startLogin, type Challenge } from '@/features/login/client';
@@ -17,7 +18,7 @@ import {
   getInterestOptions,
   interestOptionsQueryKey,
 } from '@/features/interests';
-import { ApiError, queryKeys } from '@/lib/api';
+import { ApiError } from '@/lib/api';
 import { browserHttp } from '@/lib/api/client';
 import { PreferencesStepFields } from './components/PreferencesStepFields';
 import { RegistrationHeader } from './components/RegistrationHeader';
@@ -36,7 +37,12 @@ import {
 } from './field-errors';
 import { countries } from './countries';
 import { CountryCombobox } from './CountryCombobox';
-import { KycFields, readKyc, validateBirthDateAge } from './KycFields';
+import {
+  formatKycSubmissionError,
+  KycFields,
+  readKyc,
+  validateBirthDateAge,
+} from './KycFields';
 import styles from './registration.module.css';
 
 function VerificationLoading() {
@@ -181,10 +187,12 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
   const [step, setStep] = useState(0);
   const lastStep = steps.length - 1;
   const [country, setCountry] = useState('');
-  const queryClient = useQueryClient();
+  const router = useRouter();
   const [registeredId, setRegisteredId] = useState('');
   const [registeredEmail, setRegisteredEmail] = useState('');
   const [verify, setVerify] = useState(false);
+  const [kycPending, setKycPending] = useState(false);
+  const [editing, setEditing] = useState(false);
   const draft = useRef<ReturnType<typeof readKyc> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -267,43 +275,95 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
     focusable?.focus({ preventScroll: true });
   }, [invalidField, step]);
 
-  const kycSubmission = useMutation({
-    mutationKey: queryKeys.kyc.registrationSubmission(registeredId),
-    retry: false,
-    gcTime: 0,
-    mutationFn: async () => {
-      const payload = draft.current;
-      draft.current = null;
-      if (!payload) return;
+  async function finishKyc() {
+    if (!draft.current) return;
+    setBusy(true);
+    setVerify(false);
+    setKycPending(true);
+    setError('');
+    try {
       const user = await browserHttp.request({
         path: '/api/v1/users/me',
         response: 'json',
         parse: z.object({ user_id: z.string() }).parse,
       });
-      if (user.user_id !== registeredId) return;
+      if (user.user_id !== registeredId) {
+        setChallenge(null);
+        setVerify(true);
+        return;
+      }
       const state = await browserHttp.request({
         path: '/api/v1/kyc/status',
         response: 'json',
         parse: z.object({ has_account: z.boolean() }).parse,
       });
-      if (state.has_account) return;
-      await browserHttp.request({
-        path: '/api/v1/kyc/account',
-        method: 'POST',
-        body: payload,
-        response: 'json',
-        parse: z.object({ alpaca_account_id: z.string(), status: z.string() })
-          .parse,
-      });
-    },
-    onSettled: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.kyc.all }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.users.all }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.wallet.all }),
-      ]);
-    },
-  });
+      if (!state.has_account)
+        await browserHttp.request({
+          path: '/api/v1/kyc/account',
+          method: 'POST',
+          body: draft.current,
+          response: 'json',
+          parse: z.object({ alpaca_account_id: z.string(), status: z.string() })
+            .parse,
+        });
+      draft.current = null;
+      router.replace('/dashboard');
+    } catch (cause) {
+      const code =
+        cause instanceof ApiError ? cause.metadata.status : undefined;
+      if (code === 401) {
+        setChallenge(null);
+        setVerify(true);
+      } else if (code === 422) {
+        setEditing(true);
+        const rawDetail = cause instanceof ApiError ? cause.message : '';
+        const invalidFields =
+          cause instanceof ApiError ? cause.metadata.invalidFields : undefined;
+        const lower =
+          `${rawDetail} ${(invalidFields ?? []).join(' ')}`.toLowerCase();
+        if (
+          lower.includes('net_worth') ||
+          lower.includes('annual_income') ||
+          lower.includes('funding_source')
+        ) {
+          setStep(3);
+        } else if (lower.includes('agreement')) {
+          setStep(4);
+        } else {
+          setStep(2);
+        }
+        const reason = formatKycSubmissionError(
+          rawDetail,
+          invalidFields,
+          locale,
+        );
+        setError(
+          tx(
+            `La solicitud KYC fue rechazada. ${reason} Revisa los datos y vuelve a enviarla.`,
+            `KYC submission was rejected. ${reason} Review your details and submit again.`,
+          ),
+        );
+      } else
+        setError(
+          code === 409
+            ? tx(
+                'La apertura KYC ya está en proceso. Puedes consultar de nuevo su estado.',
+                'KYC onboarding is already in progress. You can check its status again.',
+              )
+            : code === 403
+              ? tx(
+                  'Esta cuenta carece de permiso para solicitar la apertura KYC.',
+                  'This account lacks permission to submit KYC onboarding.',
+                )
+              : tx(
+                  'Tu usuario ya existe. No pudimos confirmar la apertura KYC.',
+                  'Your user already exists. We could not confirm KYC onboarding.',
+                ),
+        );
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -381,6 +441,11 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
             ? cause.message
             : tx('Revisa los datos KYC.', 'Check your KYC details.'),
         );
+        return;
+      }
+      if (registeredId) {
+        setEditing(false);
+        await finishKyc();
         return;
       }
     }
@@ -478,9 +543,7 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
           initialEmail={registeredEmail}
           registrationStatus={status}
           registeredUserId={registeredId}
-          {...(!broker
-            ? { onRegisteredUserVerified: () => kycSubmission.mutate() }
-            : {})}
+          {...(!broker ? { onRegisteredUserVerified: finishKyc } : {})}
         />
       )}
       <div hidden={verify}>
@@ -492,7 +555,7 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
           />
 
           <main className={styles.page}>
-            {status && (
+            {status && !editing && (
               <section role="status" className={styles.panel}>
                 <span className={styles.badge}>
                   <span className={styles.dot} />{' '}
@@ -503,7 +566,27 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
                     ? tx('Cuenta creada', 'Account created')
                     : tx('Solicitud recibida', 'Application received')}
                 </h1>
-                {error ? (
+                {kycPending ? (
+                  <>
+                    <p className={styles.statusText}>
+                      {error ||
+                        tx(
+                          'Confirmando la apertura KYC…',
+                          'Confirming KYC onboarding…',
+                        )}
+                    </p>
+                    {error && (
+                      <button
+                        type="button"
+                        className={styles.submitButton}
+                        disabled={busy}
+                        onClick={finishKyc}
+                      >
+                        {tx('Consultar y continuar', 'Check and continue')}
+                      </button>
+                    )}
+                  </>
+                ) : error ? (
                   <>
                     <p className={styles.statusText}>{error}</p>
                     <Link href="/login" className={styles.submitButton}>
@@ -520,7 +603,7 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
                 )}
               </section>
             )}
-            <div hidden={Boolean(status)}>
+            <div hidden={Boolean(status) && !editing}>
               <div className={styles.heroHeader}>
                 <p className={styles.badge}>
                   <span className={styles.dot} />{' '}
@@ -566,6 +649,7 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
                 method="post"
                 className={styles.panel}
                 onSubmit={submit}
+                data-kyc-edit={editing}
                 noValidate
               >
                 <RegistrationStepper steps={steps} step={step} />
@@ -914,7 +998,7 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
 
                 <div className={styles.footerArea}>
                   <label
-                    hidden={step !== lastStep}
+                    hidden={step !== lastStep || editing}
                     className={`${styles.check} ${styles.termsCheck}`}
                   >
                     <input
@@ -959,7 +1043,7 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
                   )}
 
                   <div className={styles.submitRow}>
-                    {step > 0 && (
+                    {step > (editing ? 2 : 0) && (
                       <button
                         type="button"
                         className={styles.backStepButton}
@@ -982,15 +1066,20 @@ export function RegistrationForm({ kind }: { kind: RegistrationKind }) {
                         ? tx('Enviando…', 'Submitting…')
                         : step < lastStep
                           ? tx('Continuar', 'Continue')
-                          : broker
+                          : editing
                             ? tx(
-                                'Solicitar registro de comisionista',
-                                'Request broker registration',
+                                'Reenviar solicitud KYC',
+                                'Resubmit KYC application',
                               )
-                            : tx(
-                                'Crear cuenta de inversionista',
-                                'Create investor account',
-                              )}
+                            : broker
+                              ? tx(
+                                  'Solicitar registro de comisionista',
+                                  'Request broker registration',
+                                )
+                              : tx(
+                                  'Crear cuenta de inversionista',
+                                  'Create investor account',
+                                )}
                     </button>
                     <p className={styles.loginPrompt}>
                       {tx(

@@ -239,12 +239,16 @@ export const roleLabels: Record<string, string> = {
   investor: 'Inversionista Bursátil',
   broker: 'Comisionista Certificado',
   administrator: 'Administrador',
+  auditor_analyst: 'Auditor analista',
+  director: 'Director',
 };
 
 const roleLabelsEn: Record<string, string> = {
   investor: 'Stock Investor',
   broker: 'Certified Broker',
   administrator: 'Administrator',
+  auditor_analyst: 'Auditor analyst',
+  director: 'Director',
 };
 
 export const kycStatusLabels: Record<string, string> = {

@@ -7,6 +7,17 @@ export const metadata: Metadata = {
     'Acceso seguro con verificación en dos pasos (2FA) para inversionistas, comisionistas y administradores de Acciones UD.',
 };
 
-export default function Page() {
-  return <LoginForm />;
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ checkout?: string | string[] }>;
+}) {
+  const { checkout } = await searchParams;
+  return (
+    <LoginForm
+      {...(checkout === 'success' || checkout === 'cancel'
+        ? { checkoutReturn: checkout }
+        : {})}
+    />
+  );
 }

@@ -10,7 +10,7 @@ import {
   useSyncExternalStore,
   type FormEvent,
 } from 'react';
-import { useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { SessionClosedOverlay } from '@/components/ui/SessionClosedOverlay';
 import { DashboardRecoveryCodes } from '@/features/login/client';
@@ -35,11 +35,7 @@ import {
 import { formatPersonName } from '@/lib/format-person-name';
 import { formatUsd } from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
-import {
-  hasAdministrationWorkspace,
-  isAdministrationOnly,
-  hasInvestmentWorkspace,
-} from '@/lib/workspace-access';
+import { staffOnlyHome, hasInvestmentWorkspace } from '@/lib/workspace-access';
 import { Icon } from '@/components/ui/Icon';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
 import { AccountProfilePanel } from './components/AccountProfilePanel';
@@ -194,21 +190,17 @@ export function Dashboard({
     staleTime: QUERY_STALE_TIMES.session,
     retry: false,
   });
-  // Local profile edits must never override the roles resolved by the server.
+  // Keep access flags tied to the latest profile from the server.
   const user =
     localUser && userQuery.data && localUser.user_id === userQuery.data.user_id
       ? {
           ...localUser,
           roles: userQuery.data.roles,
           account_status: userQuery.data.account_status,
+          is_premium: userQuery.data.is_premium,
         }
       : userQuery.data;
-  const administrationOnly = Boolean(user && isAdministrationOnly(user.roles));
-  const registrationKycPending =
-    useIsMutating({
-      mutationKey: queryKeys.kyc.registrationSubmission(user?.user_id ?? ''),
-      exact: true,
-    }) > 0;
+  const staffHome = staffOnlyHome(user?.roles ?? []);
   const pendingBrokerActivation = Boolean(
     user &&
     user.account_status === 'pending_broker_activation' &&
@@ -227,7 +219,7 @@ export function Dashboard({
   const canLoadInvestmentData =
     hasInvestorRole &&
     workspaceView === 'investor' &&
-    !administrationOnly &&
+    !staffHome &&
     !pendingBrokerActivation;
   const brokerSummary = useBrokerSummary(
     user?.user_id,
@@ -236,8 +228,8 @@ export function Dashboard({
   );
 
   useEffect(() => {
-    if (administrationOnly) router.replace('/admin');
-  }, [administrationOnly, router]);
+    if (staffHome) router.replace(staffHome);
+  }, [staffHome, router]);
 
   const kycQuery = useQuery({
     queryKey: queryKeys.kyc.status(),
@@ -519,7 +511,7 @@ export function Dashboard({
 
   async function handleDashboardKycSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (kycBusy || registrationKycPending || !user) return;
+    if (kycBusy || !user) return;
     setKycErr('');
     setKycMsg('');
     const form = e.currentTarget;
@@ -691,7 +683,7 @@ export function Dashboard({
     );
   }
 
-  if (userQuery.isPending || administrationOnly) {
+  if (userQuery.isPending || staffHome) {
     return (
       <LoadingState
         label={tx('Abriendo tu espacio…', 'Opening your workspace…')}
@@ -847,7 +839,7 @@ export function Dashboard({
         collapsed={collapsed}
         mobile={mobile}
         mobileOpen={mobileOpen}
-        isAdmin={hasAdministrationWorkspace(user?.roles ?? [])}
+        isAdmin={Boolean(user?.roles?.includes('administrator'))}
         isBroker={isBroker}
         workspaceView={workspaceView}
         canSwitchWorkspace={isBroker && hasInvestorRole}
@@ -972,7 +964,6 @@ export function Dashboard({
                   user={user}
                   realWallet={realWallet}
                   hasRealAccount={hasRealAccount}
-                  registrationKycPending={registrationKycPending}
                   isLoadingData={isLoadingAccount}
                   guideDismissed={guideDismissed}
                   onNavigate={navigateToSection}
@@ -1060,7 +1051,7 @@ export function Dashboard({
         saveSuccess={saveSuccess}
         saveError={saveError}
         kycModalStep={kycModalStep}
-        kycBusy={kycBusy || registrationKycPending}
+        kycBusy={kycBusy}
         kycMsg={kycMsg}
         kycErr={kycErr}
         onChangeProfileTab={setProfileTab}

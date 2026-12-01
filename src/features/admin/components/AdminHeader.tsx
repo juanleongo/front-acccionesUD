@@ -5,23 +5,23 @@ import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
 import { useLocale } from '@/lib/i18n';
+import type { StaffRole } from '@/lib/workspace-access';
+import { formatRoleLabel } from '../admin-labels';
 import { AdminAccountMenu } from './AdminAccountMenu';
 import styles from '../admin.module.css';
 
 export interface AdminHeaderProps {
-  analystMode: boolean;
-  onToggleWorkspace?: (() => void) | undefined;
   onToggleTheme: () => void;
-  onOpenProfile?: (() => void) | undefined;
-  onOpenNotifications?: (() => void) | undefined;
+  role?: StaffRole;
+  onOpenProfile: () => void;
+  onOpenNotifications?: () => void;
   canOpenInvestments: boolean;
   onLogout: () => void;
   loggingOut: boolean;
 }
 
 export function AdminHeader({
-  analystMode,
-  onToggleWorkspace,
+  role = 'administrator',
   onToggleTheme,
   onOpenProfile,
   onOpenNotifications,
@@ -29,7 +29,8 @@ export function AdminHeader({
   onLogout,
   loggingOut,
 }: AdminHeaderProps) {
-  const { tx } = useLocale();
+  const { tx, locale } = useLocale();
+  const roleLabel = formatRoleLabel(role, locale);
   return (
     <header className={styles.topBar}>
       <div className={styles.topBarInner}>
@@ -48,31 +49,16 @@ export function AdminHeader({
           />
           <div className={styles.brandText}>
             <strong>
-              {analystMode ? 'Acciones UD' : 'Acciones UD · SysAdmin'}
+              Acciones UD · {role === 'administrator' ? 'SysAdmin' : roleLabel}
             </strong>
           </div>
         </Link>
 
         <div className={styles.adminBadge}>
-          <Icon name="shield" size={14} />{' '}
-          {analystMode
-            ? tx('Vista de Analista', 'Analyst view')
-            : tx('ADMINISTRADOR', 'ADMINISTRATOR')}
+          <Icon name="shield" size={14} /> {roleLabel.toLocaleUpperCase(locale)}
         </div>
 
         <div className={styles.topActions}>
-          {onToggleWorkspace && (
-            <button
-              type="button"
-              className={styles.themeButton}
-              onClick={onToggleWorkspace}
-            >
-              <Icon name="devices" size={16} />
-              {analystMode
-                ? tx('Volver a Administración', 'Back to Administration')
-                : tx('Cambiar a vista de Analista', 'Switch to Analyst view')}
-            </button>
-          )}
           <LanguageToggle className={styles.themeButton} size={14} />
           <button
             type="button"

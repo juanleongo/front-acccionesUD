@@ -159,6 +159,12 @@ export function ProfileKycDialog({
             <span className={styles.profileBadgeRole}>
               {formatUserRoles(user?.roles, locale)}
             </span>
+            {user?.is_premium && user.roles.includes('investor') && (
+              <span className={styles.profileBadgePremium}>
+                <Icon name="star" size={14} />
+                {tx('Premium activo', 'Premium active')}
+              </span>
+            )}
           </div>
         </div>
       </div>

@@ -18,15 +18,9 @@ export type AdminTab =
   | 'activity'
   | 'notifications';
 
-export const analystTabs: readonly AdminTab[] = [
-  'compliance',
-  'trail',
-  'audit',
-];
-
 export const actionLabels: Record<string, string> = {
+  staff_account_created: 'Cuenta institucional creada',
   administrator_created: 'Administrador creado',
-  staff_account_created: 'Cuenta de personal creada',
   broker_activated: 'Comisionista activado',
   premium_changed: 'Plan prémium actualizado',
   role_assignment_created: 'Rol asignado',
@@ -36,8 +30,8 @@ export const actionLabels: Record<string, string> = {
 };
 
 const ACTION_LABELS_EN: Record<string, string> = {
-  administrator_created: 'Administrator created',
   staff_account_created: 'Staff account created',
+  administrator_created: 'Administrator created',
   broker_activated: 'Broker activated',
   premium_changed: 'Premium plan updated',
   role_assignment_created: 'Role assigned',
@@ -110,17 +104,17 @@ export function formatPermissionDescription(
 }
 
 export const roleLabels: Record<string, string> = {
-  administrator: 'Administrador',
-  auditor_analyst: 'Analista de auditoría',
+  auditor_analyst: 'Auditor analista',
   director: 'Director',
+  administrator: 'Administrador',
   broker: 'Comisionista',
   investor: 'Inversionista',
 };
 
 const ROLE_LABELS_EN: Record<string, string> = {
-  administrator: 'Administrator',
-  auditor_analyst: 'Audit analyst',
+  auditor_analyst: 'Auditor analyst',
   director: 'Director',
+  administrator: 'Administrator',
   broker: 'Broker',
   investor: 'Investor',
 };
@@ -133,8 +127,6 @@ export function formatRoleLabel(role: string, locale: Locale = 'es'): string {
 export const roleDescriptions: Record<string, string> = {
   administrator:
     'Control total de identidades, aprobación de asesores AMV y calendario bursátil.',
-  auditor_analyst: 'Auditoría, cumplimiento, restricciones y reportes.',
-  director: 'Consulta de métricas y comisiones y gestión de tarifas.',
   broker:
     'Estructuración de carteras recomendadas y asesoramiento en mercados de Wall Street.',
   investor:
@@ -149,10 +141,6 @@ export function formatRoleDescription(
     switch (role) {
       case 'administrator':
         return 'Full control of user identities, broker activations, and market calendars.';
-      case 'auditor_analyst':
-        return 'Audit, compliance, restrictions and reports.';
-      case 'director':
-        return 'Review metrics and commissions and manage fees.';
       case 'broker':
         return 'Portfolio recommendations and advisory across Wall Street equities.';
       case 'investor':

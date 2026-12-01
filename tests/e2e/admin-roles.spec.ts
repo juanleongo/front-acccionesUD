@@ -106,6 +106,127 @@ async function login(page: Page, email: string, en = false) {
     .click();
 }
 
+for (const { role, path, title, section, endpoint } of [
+  {
+    role: 'auditor_analyst',
+    path: '/auditor',
+    title: 'Auditoría consolidada',
+    section: 'Cumplimiento',
+    endpoint: '/api/v1/admin/compliance/restrictions',
+  },
+  {
+    role: 'director',
+    path: '/director',
+    title: 'Resumen y métricas',
+    section: 'Tarifas y versiones',
+    endpoint: '/api/v1/admin/fee-schedules',
+  },
+]) {
+  test(`${role} entra a su portal y queda fuera de Administración y alta de personal`, async ({
+    page,
+  }) => {
+    const state = await fixture(page, [role]);
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await login(page, state.account.email);
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect(
+      page.getByRole('heading', { name: title, exact: true }),
+    ).toBeVisible();
+    const loaded = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === endpoint && response.ok(),
+    );
+    await page.getByRole('button', { name: section, exact: true }).click();
+    await loaded;
+    await expect(
+      page.getByRole('link', { name: 'Alta de personal' }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('button', {
+        name: role === 'director' ? 'Cumplimiento' : 'Tarifas y versiones',
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    for (const route of ['/admin', '/staff', '/dashboard/premium']) {
+      await page.goto(route);
+      await expect(page).toHaveURL(new RegExp(`${path}$`));
+      await expect(
+        page.getByRole('heading', { name: 'Alta de personal' }),
+      ).toHaveCount(0);
+    }
+    expect(state.forbidden).toEqual([]);
+  });
+}
+
+test('el administrador crea el tipo de cuenta seleccionado y descarta su clave 2FA', async ({
+  page,
+}) => {
+  await fixture(page, ['administrator']);
+  const roles: string[] = [];
+  await page.route('**/api/v1/admin/users/staff', async (route) => {
+    const { role, first_names, email } = route.request().postDataJSON();
+    expect(first_names).toBe('María');
+    expect(email).toBe('staff@example.test');
+    roles.push(role);
+    await route.fulfill({
+      status: 201,
+      json: {
+        role,
+        user_id: '00000000-0000-4000-8000-000000000109',
+        account_status: 'active',
+        totp_secret: 'JBSWY3DPEHPK3PXP',
+        otpauth_uri: 'otpauth://totp/AccionesUD:staff?secret=JBSWY3DPEHPK3PXP',
+      },
+    });
+  });
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto('/admin');
+  await page.getByRole('link', { name: 'Alta de personal' }).click();
+  await expect(page).toHaveURL(/\/staff$/);
+  await page.setViewportSize({ width: 320, height: 820 });
+  await page.getByRole('button', { name: 'Crear cuenta', exact: true }).click();
+  await expect(page.locator('main').getByRole('alert')).toHaveText(
+    'Selecciona un tipo de cuenta.',
+  );
+  await page.getByRole('button', { name: 'Selecciona un rol' }).click();
+  for (const option of ['Administrador', 'Auditor analista', 'Director']) {
+    await expect(
+      page.getByRole('option', { name: option, exact: true }),
+    ).toBeVisible();
+  }
+  await page
+    .getByRole('option', { name: 'Auditor analista', exact: true })
+    .click();
+  await page.getByLabel('Nombres', { exact: true }).fill('María');
+  await page.getByLabel('Apellidos', { exact: true }).fill('Pérez');
+  await page
+    .getByLabel('Correo electrónico', { exact: true })
+    .fill('staff@example.test');
+  await page
+    .getByLabel('Teléfono con indicativo', { exact: true })
+    .fill('+573001234567');
+  await page
+    .getByLabel('Contraseña inicial', { exact: true })
+    .fill('InitialPassword123');
+  await page.getByRole('button', { name: 'Crear cuenta', exact: true }).click();
+  await expect(
+    page.getByRole('img', { name: 'Código QR de configuración 2FA' }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Auditor analista · /auditor', { exact: true }),
+  ).toBeVisible();
+  expect(roles).toEqual(['auditor_analyst']);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.getByRole('button', { name: 'Terminar y ocultar clave' }).click();
+  await expect(
+    page.getByRole('img', { name: 'Código QR de configuración 2FA' }),
+  ).toHaveCount(0);
+});
+
 for (const locale of ['es', 'en'] as const) {
   test(`administrator uses own profile and notifications without investment requests (${locale})`, async ({
     page,

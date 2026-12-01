@@ -1,16 +1,17 @@
 'use client';
 
+import Link from 'next/link';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { CustomSelect } from '@/components/ui/CustomSelect';
 import { useLocale } from '@/lib/i18n';
-import { analystTabs, type AdminTab } from '../admin-labels';
+import type { AdminTab } from '../admin-labels';
 import styles from '../admin.module.css';
 
 export interface AdminSidebarProps {
-  analystMode: boolean;
   activeTab: AdminTab;
   pendingCount: number;
   onSelectTab: (tab: AdminTab) => void;
+  visibleTabs?: readonly AdminTab[];
 }
 
 const navItems: ReadonlyArray<{
@@ -59,8 +60,8 @@ const navItems: ReadonlyArray<{
   },
   {
     id: 'create-admin',
-    label: 'Alta de Administradores',
-    labelEn: 'Create Administrator',
+    label: 'Alta de personal',
+    labelEn: 'Staff registration',
     icon: 'lock',
   },
   {
@@ -114,50 +115,59 @@ const navItems: ReadonlyArray<{
 ];
 
 export function AdminSidebar({
-  analystMode,
   activeTab,
   pendingCount,
   onSelectTab,
+  visibleTabs,
 }: AdminSidebarProps) {
   const { tx } = useLocale();
-  const modules = analystMode
-    ? tx('Módulos de Analista', 'Analyst Modules')
-    : tx('Módulos de Administración', 'Admin Modules');
-  const visibleItems = analystMode
-    ? navItems.filter((item) => analystTabs.includes(item.id))
+  const items = visibleTabs
+    ? navItems.filter((item) => visibleTabs.includes(item.id))
     : navItems;
+  const title = visibleTabs
+    ? tx('Secciones del portal', 'Portal sections')
+    : tx('Módulos de Administración', 'Admin Modules');
   return (
-    <aside className={styles.sidebar} aria-label={modules}>
-      <div className={styles.sidebarTitle}>{modules}</div>
+    <aside className={styles.sidebar} aria-label={title}>
+      <div className={styles.sidebarTitle}>{title}</div>
       <div className={styles.mobileModulePicker}>
         <label htmlFor="admin-module">
-          {tx('Sección de administración', 'Administration section')}
+          {visibleTabs
+            ? tx('Sección del portal', 'Portal section')
+            : tx('Sección de administración', 'Administration section')}
         </label>
         <CustomSelect
           id="admin-module"
           value={activeTab}
           onChange={(value) => onSelectTab(value as AdminTab)}
-          options={visibleItems.map((item) => ({
+          options={items.map((item) => ({
             value: item.id,
             label: `${tx(item.label, item.labelEn)}${item.showBadge && pendingCount > 0 ? ` (${pendingCount})` : ''}`,
           }))}
         />
       </div>
-      {visibleItems.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          aria-current={activeTab === item.id ? 'page' : undefined}
-          className={`${styles.navItem} ${activeTab === item.id ? styles.navItemActive : ''}`}
-          onClick={() => onSelectTab(item.id)}
-        >
-          <Icon name={item.icon} size={18} />
-          <span>{tx(item.label, item.labelEn)}</span>
-          {item.showBadge && pendingCount > 0 && (
-            <span className={styles.badgeCount}>{pendingCount}</span>
-          )}
-        </button>
-      ))}
+      {items.map((item) =>
+        item.id === 'create-admin' ? (
+          <Link key={item.id} href="/staff" className={styles.navItem}>
+            <Icon name={item.icon} size={18} />
+            <span>{tx(item.label, item.labelEn)}</span>
+          </Link>
+        ) : (
+          <button
+            key={item.id}
+            type="button"
+            aria-current={activeTab === item.id ? 'page' : undefined}
+            className={`${styles.navItem} ${activeTab === item.id ? styles.navItemActive : ''}`}
+            onClick={() => onSelectTab(item.id)}
+          >
+            <Icon name={item.icon} size={18} />
+            <span>{tx(item.label, item.labelEn)}</span>
+            {item.showBadge && pendingCount > 0 && (
+              <span className={styles.badgeCount}>{pendingCount}</span>
+            )}
+          </button>
+        ),
+      )}
     </aside>
   );
 }
