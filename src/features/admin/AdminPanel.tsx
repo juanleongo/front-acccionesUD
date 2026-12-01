@@ -42,6 +42,7 @@ import {
   type AuditEntry,
   type ManagedUserItem,
   type PendingBrokerItem,
+  type RegistrationOut,
   type ScheduleOverride,
 } from './admin-api';
 import { adminRead, marketSchema } from './operations/operations-api';
@@ -210,6 +211,7 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
   const [auditError, setAuditError] = useState(false);
   const [directoryLoading, setDirectoryLoading] = useState(true);
   const [directoryError, setDirectoryError] = useState(false);
+  const [directoryRevision, setDirectoryRevision] = useState(0);
   const [brokers, setBrokers] = useState<PendingBrokerItem[]>([]);
   const [users, setUsers] = useState<ManagedUserItem[]>([]);
   const [overrides, setOverrides] = useState<ScheduleOverride[]>([]);
@@ -239,6 +241,10 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
   // Formulario nuevo administrador
   const [newAdmin, setNewAdmin] =
     useState<AdminCreateAdminIn>(EMPTY_ADMIN_FORM);
+  const [staffEnrollment, setStaffEnrollment] =
+    useState<RegistrationOut | null>(null);
+  const [creatingAdmin, setCreatingAdmin] = useState(false);
+  const createAdminLock = useRef(false);
 
   useEffect(() => {
     const unsubscribe = subscribeSessionExpired((path) => {
@@ -311,7 +317,7 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
       });
 
     return () => controller.abort();
-  }, [canAdminister, loadDirectory]);
+  }, [canAdminister, directoryRevision, loadDirectory]);
 
   useEffect(() => {
     if (activeTab !== 'audit') return;
@@ -578,6 +584,7 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
 
   async function handleCreateAdministrator(e: FormEvent) {
     e.preventDefault();
+    if (createAdminLock.current || staffEnrollment) return;
     if (!newAdmin.first_names.trim() || !newAdmin.last_names.trim()) {
       showNotification(
         tx(
@@ -621,22 +628,12 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
       );
       return;
     }
+    createAdminLock.current = true;
+    setCreatingAdmin(true);
     try {
       const res = await createAdministrator(newAdmin);
-      setUsers((prev) => [
-        {
-          userId: res.user_id,
-          fullName: formatPersonName(
-            `${newAdmin.first_names} ${newAdmin.last_names}`,
-          ),
-          email: newAdmin.email,
-          role: 'administrator',
-          isPremium: true,
-          accountStatus: 'active',
-          registeredAt: 'Hoy',
-        },
-        ...prev,
-      ]);
+      setStaffEnrollment(res);
+      setDirectoryRevision((version) => version + 1);
       setNewAdmin(EMPTY_ADMIN_FORM);
       showNotification(
         tx(
@@ -644,14 +641,29 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
           `Account ${newAdmin.email} created successfully with administrator access.`,
         ),
       );
-    } catch {
+    } catch (cause) {
+      const status =
+        cause instanceof ApiError ? cause.metadata.status : undefined;
       showNotification(
-        tx(
-          'Error al crear administrador en el servidor.',
-          'Failed to create administrator on server.',
-        ),
+        status === 409
+          ? tx(
+              'Ya existe una cuenta con ese correo.',
+              'An account already exists with this email.',
+            )
+          : status === 403
+            ? tx(
+                'Tu cuenta no tiene permiso para crear administradores.',
+                'Your account does not have permission to create administrators.',
+              )
+            : tx(
+                'Error al crear administrador en el servidor.',
+                'Failed to create administrator on server.',
+              ),
         true,
       );
+    } finally {
+      createAdminLock.current = false;
+      setCreatingAdmin(false);
     }
   }
 
@@ -912,6 +924,9 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
           {activeTab === 'create-admin' && (
             <AdminCreateAdminSection
               newAdmin={newAdmin}
+              enrollment={staffEnrollment}
+              creating={creatingAdmin}
+              onDismissEnrollment={() => setStaffEnrollment(null)}
               onChangeNewAdmin={setNewAdmin}
               onResetForm={() => setNewAdmin(EMPTY_ADMIN_FORM)}
               onSubmit={handleCreateAdministrator}

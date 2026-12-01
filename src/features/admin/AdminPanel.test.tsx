@@ -270,6 +270,66 @@ it('alterna tema con @/lib/theme y valida formularios noValidate en Mercados y A
   );
 });
 
+it('crea un administrador en staff y muestra la configuración MFA devuelta', async () => {
+  const createStaff = vi.fn();
+  mockServer.use(
+    http.get('*/api/v1/admin/users', () => HttpResponse.json(sampleUsersPage)),
+    http.post('*/api/v1/admin/users/staff', async ({ request }) => {
+      createStaff(await request.json());
+      return HttpResponse.json(
+        {
+          user_id: '4c23d69a-1aeb-42b4-aeeb-1f05693cfca7',
+          account_status: 'active',
+          role: 'administrator',
+          totp_secret: 'TESTSETUPKEY',
+          otpauth_uri: 'otpauth://totp/AccionesUD:staff?secret=TESTSETUPKEY',
+        },
+        { status: 201 },
+      );
+    }),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AdminPanel />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(
+    await screen.findByRole('button', { name: /Alta de Administradores/ }),
+  );
+  const fields = [
+    ['Nombres Completos', 'Ana María'],
+    ['Apellidos Completos', 'López'],
+    ['Correo Electrónico Institucional', 'admin.nuevo@example.org'],
+    ['Teléfono con Indicativo', '+573001234567'],
+    [/Contraseña/, 'Prueba123'],
+  ] as const;
+  for (const [label, value] of fields) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  }
+  fireEvent.click(
+    screen.getByRole('button', { name: /Registrar Administrador Delegado/ }),
+  );
+  expect(await screen.findByText('TESTSETUPKEY')).toBeVisible();
+  expect(createStaff).toHaveBeenCalledExactlyOnceWith({
+    first_names: 'Ana María',
+    last_names: 'López',
+    email: 'admin.nuevo@example.org',
+    phone: '+573001234567',
+    country: 'CO',
+    password: 'Prueba123',
+    role: 'administrator',
+    terms_accepted: true,
+    monthly_report: false,
+    interests: [],
+    investor_level: null,
+    broker_requested: false,
+    premium_requested: false,
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar configuración' }));
+  expect(screen.queryByText('TESTSETUPKEY')).not.toBeInTheDocument();
+  expect(screen.getByLabelText(/Contraseña/)).toHaveValue('');
+});
+
 it('muestra SessionClosedOverlay cuando la sesión admin expira con 401', async () => {
   mockServer.use(
     http.post('*/api/v1/auth/refresh', () =>

@@ -145,8 +145,11 @@ export const adminCreateAdminSchema = z.object({
 export type AdminCreateAdminIn = z.infer<typeof adminCreateAdminSchema>;
 
 export const registrationOutSchema = z.object({
-  user_id: z.string(),
-  account_status: z.string(),
+  user_id: z.uuid(),
+  account_status: z.enum(['active', 'pending_broker_activation']),
+  role: z.literal('administrator'),
+  totp_secret: z.string().min(1),
+  otpauth_uri: z.string().startsWith('otpauth://totp/'),
 });
 export type RegistrationOut = z.infer<typeof registrationOutSchema>;
 
@@ -445,13 +448,16 @@ export async function createAdministrator(
   body: AdminCreateAdminIn,
 ): Promise<RegistrationOut> {
   return browserHttp.request({
-    path: '/api/v1/admin/users/administrators',
+    path: '/api/v1/admin/users/staff',
     method: 'POST',
     response: 'json',
     body: {
       ...body,
       first_names: formatPersonName(body.first_names),
       last_names: formatPersonName(body.last_names),
+      email: body.email.trim(),
+      phone: body.phone.trim(),
+      role: 'administrator',
       terms_accepted: true,
       monthly_report: false,
       interests: [],
