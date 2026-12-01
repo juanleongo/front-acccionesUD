@@ -2,6 +2,7 @@
 
 import type { FormEvent, RefObject } from 'react';
 import { LoadingState } from '@/components/ui/LoadingState';
+import { ChangePasswordForm } from './ChangePasswordForm';
 import { PersonalProfileForm } from './PersonalProfileForm';
 import { RecoveryCodesManager } from './RecoveryCodesManager';
 import { AccountProfilePanel } from './AccountProfilePanel';
@@ -210,6 +211,7 @@ export function ProfileKycDialog({
               onSaved={onPersonalProfileSaved}
             />
           )}
+          <ChangePasswordForm onChanged={onLogout} />
           <div className={styles.profileCardsGrid}>
             <div className={styles.profileCard}>
               <span className={styles.profileCardTitle}>
