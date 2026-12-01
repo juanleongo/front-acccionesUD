@@ -175,6 +175,7 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
   const [adminTab, setActiveTab] = useState<AdminTab>('kpi');
   const [analystTab, setAnalystTab] = useState<AdminTab>('compliance');
   const activeTab = analystMode ? analystTab : adminTab;
+  const loadDirectory = canAdminister || activeTab === 'audit';
 
   function selectTab(tab: AdminTab) {
     if (!analystMode) setActiveTab(tab);
@@ -254,7 +255,7 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
   }, []);
 
   useEffect(() => {
-    if (!canAdminister) return;
+    if (!loadDirectory) return;
     const controller = new AbortController();
     getAdminUsersDirectory(controller.signal)
       .then((page) => {
@@ -272,6 +273,7 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
               registeredAt: item.registered_at,
             })),
           );
+          if (!canAdminister) return;
           const brokerEntries = page.items.filter(
             (item) =>
               item.account_status === 'pending_broker_activation' ||
@@ -309,10 +311,10 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
       });
 
     return () => controller.abort();
-  }, [canAdminister]);
+  }, [canAdminister, loadDirectory]);
 
   useEffect(() => {
-    if (analystMode || activeTab !== 'audit') return;
+    if (activeTab !== 'audit') return;
     const controller = new AbortController();
     getAdminAuditLog(auditFilterAction || undefined, controller.signal)
       .then((page) => {
@@ -339,7 +341,7 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
       });
 
     return () => controller.abort();
-  }, [activeTab, analystMode, auditFilterAction]);
+  }, [activeTab, auditFilterAction]);
 
   useEffect(() => {
     if (activeTab !== 'markets') return;
@@ -818,19 +820,8 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
           {activeTab === 'commissions' && <CommissionOperations />}
           {activeTab === 'fees' && <FeeOperations />}
           {activeTab === 'halts' && <HaltOperations />}
-          {activeTab === 'compliance' && (
-            <ComplianceOperations
-              key={analystMode ? 'analyst' : 'admin'}
-              readOnly={analystMode}
-            />
-          )}
-          {(activeTab === 'trail' ||
-            (analystMode && activeTab === 'audit')) && (
-            <AuditOperations
-              key={activeTab}
-              adminEventsOnly={activeTab === 'audit'}
-            />
-          )}
+          {activeTab === 'compliance' && <ComplianceOperations />}
+          {activeTab === 'trail' && <AuditOperations />}
           {activeTab === 'markets' && <MarketOperations />}
           {activeTab === 'kpi' && !directoryLoading && !directoryError && (
             <AdminKpiSection
@@ -927,7 +918,7 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
             />
           )}
 
-          {!analystMode && activeTab === 'audit' && auditError && (
+          {activeTab === 'audit' && auditError && (
             <p className={styles.alertError} role="alert">
               {tx(
                 'No se pudo actualizar la bitácora. Los registros conservados pueden estar desactualizados.',
@@ -935,7 +926,7 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
               )}
             </p>
           )}
-          {!analystMode && activeTab === 'audit' && (
+          {activeTab === 'audit' && (
             <AdminAuditSection
               auditLogs={auditState.items}
               users={users}

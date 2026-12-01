@@ -4,7 +4,7 @@ export function hasInvestmentWorkspace(roles: readonly string[]) {
 }
 
 export function hasAdministrationWorkspace(roles: readonly string[]) {
-  return roles.includes('administrator') || roles.includes('auditor');
+  return roles.includes('administrator') || roles.includes('auditor_analyst');
 }
 
 export function isAdministrationOnly(roles: readonly string[]) {

@@ -21,8 +21,8 @@ afterEach(() => {
   replace.mockClear();
 });
 
-it('mantiene los códigos tras verificar y espera Continuar antes de finalizar el registro', async () => {
-  const finish = vi.fn().mockResolvedValue(undefined);
+it('entra al dashboard tras verificar el registro y deja disponibles los códigos', async () => {
+  const finish = vi.fn();
   requestMock.mockResolvedValue({
     user: {
       user_id: '00112233-4455-4677-8899-aabbccddeeff',
@@ -36,6 +36,7 @@ it('mantiene los códigos tras verificar y espera Continuar antes de finalizar e
     <RecoveryCodesProvider>
       <LoginForm
         registrationStatus="active"
+        registeredUserId="00112233-4455-4677-8899-aabbccddeeff"
         onRegisteredUserVerified={finish}
         initialChallenge={{
           mfa_token: 'challenge',
@@ -51,15 +52,11 @@ it('mantiene los códigos tras verificar y espera Continuar antes de finalizar e
   fireEvent.submit(
     screen.getByLabelText('Código del autenticador').closest('form')!,
   );
-  expect(await screen.findByText('ABC1234567')).toBeVisible();
-  vi.useFakeTimers();
-  vi.advanceTimersByTime(120_000);
-  expect(screen.getByText('ABC1234567')).toBeVisible();
-  expect(finish).not.toHaveBeenCalled();
-  expect(replace).not.toHaveBeenCalled();
-  vi.useRealTimers();
-  fireEvent.click(screen.getByRole('button', { name: 'Continuar al panel' }));
+  await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard'));
   expect(finish).toHaveBeenCalledOnce();
+  expect(sessionStorage.getItem('acciones_ud_pending_recovery_codes')).toBe(
+    JSON.stringify(['ABC1234567', 'DEF1234567']),
+  );
 });
 
 it('valida correo incompleto con el aviso estilizado y no con tooltip del navegador', async () => {

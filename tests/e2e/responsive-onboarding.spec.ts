@@ -74,6 +74,27 @@ for (const locale of ['es', 'en'])
         test(`registro ${broker ? 'comisionista' : 'inversionista'}: todos los pasos`, async ({
           page,
         }, info) => {
+          await page.route('**/api/v1/users/me', (route) =>
+            route.fulfill({
+              json: {
+                user_id: '00000000-0000-4000-8000-000000000001',
+                first_names: 'María Fernanda',
+                last_names: 'Vélez Benítez',
+                email: 'test@example.org',
+                phone: '+573001234567',
+                country: 'CO',
+                account_status: broker ? 'pending_broker_activation' : 'active',
+                registered_at: '2026-11-01T12:00:00Z',
+                is_premium: false,
+                roles: broker ? [] : ['investor'],
+                kyc_status: null,
+                kyc_status_unavailable: false,
+                interests: [],
+                investor_level: null,
+                mfa_enrolled: true,
+              },
+            }),
+          );
           await page.goto(broker ? '/registro/broker' : '/registro');
           const next = page.getByRole('button', {
             name: /^(Continuar|Continue)$/,
@@ -155,11 +176,12 @@ for (const locale of ['es', 'en'])
           await page
             .getByRole('button', { name: /^(Verificar|Verify)$/ })
             .click();
+          await expect(page).toHaveURL(/\/dashboard$/);
           await expect(
             page.getByText('ABC1234560', { exact: true }),
           ).toBeVisible();
           await checkMatrix(page, 'codigos-recuperacion', info);
-          // Codes remain until the explicit continue action; resizing must never dismiss them.
+          // Codes remain on the dashboard until the user dismisses them.
           await expect(
             page.getByText('ABC1234569', { exact: true }),
           ).toBeVisible();

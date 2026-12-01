@@ -76,7 +76,7 @@ export function LoginForm({
   initialEmail?: string;
   registrationStatus?: string;
   registeredUserId?: string;
-  onRegisteredUserVerified?: () => Promise<void>;
+  onRegisteredUserVerified?: () => void;
 } = {}) {
   const router = useRouter();
   const { tx } = useLocale();
@@ -228,14 +228,17 @@ export function LoginForm({
         // The destination verifies the authenticated roles before mounting its workspace.
         const targetPath = isAdminLogin ? '/admin' : '/dashboard';
         setDestination(targetPath);
-        if (result.recovery_codes?.length) {
+        if (registeredUserId) {
+          showDashboardCodes(result.recovery_codes);
+          setNavigating(true);
+          router.replace(targetPath);
+          onRegisteredUserVerified?.();
+        } else if (result.recovery_codes?.length) {
           setCodes(result.recovery_codes);
           showDashboardCodes(result.recovery_codes);
           if (typeof window.scrollTo === 'function') {
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }
-        } else if (onRegisteredUserVerified) {
-          await onRegisteredUserVerified();
         } else {
           setNavigating(true);
           router.replace(targetPath);
@@ -444,13 +447,9 @@ export function LoginForm({
             {codes ? (
               <RecoveryCodesDisplay
                 codes={codes}
-                onDismiss={async () => {
-                  if (onRegisteredUserVerified)
-                    await onRegisteredUserVerified();
-                  else {
-                    setNavigating(true);
-                    router.replace(destination);
-                  }
+                onDismiss={() => {
+                  setNavigating(true);
+                  router.replace(destination);
                   showDashboardCodes(null);
                   setCodes(null);
                 }}

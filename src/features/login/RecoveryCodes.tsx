@@ -61,6 +61,7 @@ const PendingCodes = createContext<{
 } | null>(null);
 
 export function RecoveryCodesProvider({ children }: { children: ReactNode }) {
+  const [fallback, setFallback] = useState<string[] | null | undefined>();
   const codes = useSyncExternalStore(
     subscribeRecoveryStore,
     getRecoverySnapshot,
@@ -79,14 +80,17 @@ export function RecoveryCodesProvider({ children }: { children: ReactNode }) {
         cachedRaw = null;
         cachedParsed = null;
       }
+      setFallback(undefined);
       window.dispatchEvent(new Event(CHANGE_EVENT));
     } catch {
-      /* sessionStorage opcional */
+      setFallback(next);
     }
   }, []);
 
   return (
-    <PendingCodes.Provider value={{ codes, setCodes }}>
+    <PendingCodes.Provider
+      value={{ codes: fallback === undefined ? codes : fallback, setCodes }}
+    >
       {children}
     </PendingCodes.Provider>
   );

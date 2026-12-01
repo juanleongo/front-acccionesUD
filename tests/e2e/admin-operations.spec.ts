@@ -465,7 +465,7 @@ for (const locale of ['es', 'en'] as const) {
             ? 'Generar reporte del período'
             : 'Generate period report',
       }),
-    ).toHaveCount(0);
+    ).toBeDisabled();
 
     await analystMenu
       .getByRole('button', { name: sections[1]!, exact: true })
@@ -478,7 +478,12 @@ for (const locale of ['es', 'en'] as const) {
     await expect(modulePicker.locator('option:not([value=""])')).toHaveText(
       sections,
     );
+    const auditLog = page.waitForRequest(
+      (request) =>
+        new URL(request.url()).pathname === '/api/v1/admin/audit-log',
+    );
     await modulePicker.selectOption('audit', { force: true });
+    await auditLog;
     await expect(
       page.getByRole('heading', {
         name: locale === 'es' ? 'Bitácora de auditoría' : 'Audit Log',

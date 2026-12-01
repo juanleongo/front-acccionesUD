@@ -120,15 +120,11 @@ function Custody({ id }: { id: string }) {
   );
 }
 
-export function AuditOperations({
-  adminEventsOnly = false,
-}: {
-  adminEventsOnly?: boolean;
-}) {
+export function AuditOperations() {
   const { tx, locale } = useLocale();
   const [period, setPeriod] = usePeriod();
   const [draft, setDraft] = useState({
-    source: adminEventsOnly ? 'admin' : '',
+    source: '',
     user_id: '',
     action: '',
     entity_type: '',
@@ -142,22 +138,11 @@ export function AuditOperations({
   return (
     <div className={styles.workspace}>
       <Panel
-        title={
-          adminEventsOnly
-            ? tx('Bitácora de auditoría', 'Audit Log')
-            : tx('Auditoría consolidada', 'Consolidated audit')
-        }
-        hint={
-          adminEventsOnly
-            ? tx(
-                'Consulta las acciones administrativas registradas. Las fechas usan la hora de Nueva York.',
-                'Review recorded administrative actions. Timestamps use New York time.',
-              )
-            : tx(
-                'Consulta la actividad registrada por administración, órdenes, comisionistas y acceso. Las fechas mostradas usan la hora de Nueva York.',
-                'Review recorded activity across administration, orders, brokers and access. Displayed timestamps use New York time.',
-              )
-        }
+        title={tx('Auditoría consolidada', 'Consolidated audit')}
+        hint={tx(
+          'Consulta la actividad registrada por administración, órdenes, comisionistas y acceso. Las fechas mostradas usan la hora de Nueva York.',
+          'Review recorded activity across administration, orders, brokers and access. Displayed timestamps use New York time.',
+        )}
       >
         <PeriodFields value={period} onChange={setPeriod} />
         <form
@@ -170,31 +155,26 @@ export function AuditOperations({
           }}
         >
           <div className={styles.grid}>
-            {!adminEventsOnly && (
-              <div className={styles.field}>
-                <label htmlFor="trail-source">
-                  {tx('Origen del evento', 'Event source')}
-                </label>
-                <CustomSelect
-                  id="trail-source"
-                  value={draft.source}
-                  onChange={(source) => setDraft({ ...draft, source })}
-                  options={[
-                    {
-                      value: '',
-                      label: tx('Todos los orígenes', 'All sources'),
-                    },
-                    {
-                      value: 'admin',
-                      label: tx('Administración', 'Administration'),
-                    },
-                    { value: 'orders', label: tx('Órdenes', 'Orders') },
-                    { value: 'brokers', label: tx('Comisionistas', 'Brokers') },
-                    { value: 'auth', label: tx('Acceso', 'Access') },
-                  ]}
-                />
-              </div>
-            )}
+            <div className={styles.field}>
+              <label htmlFor="trail-source">
+                {tx('Origen del evento', 'Event source')}
+              </label>
+              <CustomSelect
+                id="trail-source"
+                value={draft.source}
+                onChange={(source) => setDraft({ ...draft, source })}
+                options={[
+                  { value: '', label: tx('Todos los orígenes', 'All sources') },
+                  {
+                    value: 'admin',
+                    label: tx('Administración', 'Administration'),
+                  },
+                  { value: 'orders', label: tx('Órdenes', 'Orders') },
+                  { value: 'brokers', label: tx('Comisionistas', 'Brokers') },
+                  { value: 'auth', label: tx('Acceso', 'Access') },
+                ]}
+              />
+            </div>
             {(['user_id', 'action', 'entity_type', 'entity_id'] as const).map(
               (key) => (
                 <label key={key} className={styles.field}>
@@ -291,47 +271,45 @@ export function AuditOperations({
           ]}
         />
       </Panel>
-      {!adminEventsOnly && (
-        <Panel
-          title={tx('Trazabilidad de una orden', 'Order custody')}
-          hint={tx(
-            'Relaciona la orden con sus ejecuciones, autorizaciones, cancelaciones y propuestas.',
-            'Connect an order with its executions, authorizations, cancellations and proposals.',
-          )}
+      <Panel
+        title={tx('Trazabilidad de una orden', 'Order custody')}
+        hint={tx(
+          'Relaciona la orden con sus ejecuciones, autorizaciones, cancelaciones y propuestas.',
+          'Connect an order with its executions, authorizations, cancellations and proposals.',
+        )}
+      >
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            const bad = !uuidValid(orderDraft);
+            setOrderInvalid(bad);
+            if (!bad) setOrderId(orderDraft);
+          }}
         >
-          <form
-            noValidate
-            onSubmit={(event) => {
-              event.preventDefault();
-              const bad = !uuidValid(orderDraft);
-              setOrderInvalid(bad);
-              if (!bad) setOrderId(orderDraft);
-            }}
-          >
-            <label className={styles.field}>
-              {tx('ID de la orden', 'Order ID')}
-              <input
-                value={orderDraft}
-                onChange={(event) => setOrderDraft(event.target.value.trim())}
-              />
-            </label>
-            {orderInvalid && (
-              <p className={styles.error} role="alert">
-                {tx(
-                  'Ingresa un UUID de orden válido.',
-                  'Enter a valid order UUID.',
-                )}
-              </p>
-            )}
-            <div className={styles.actions}>
-              <button className={styles.button} type="submit">
-                {tx('Consultar trazabilidad', 'View custody')}
-              </button>
-            </div>
-          </form>
-          {orderId && <Custody key={orderId} id={orderId} />}
-        </Panel>
-      )}
+          <label className={styles.field}>
+            {tx('ID de la orden', 'Order ID')}
+            <input
+              value={orderDraft}
+              onChange={(event) => setOrderDraft(event.target.value.trim())}
+            />
+          </label>
+          {orderInvalid && (
+            <p className={styles.error} role="alert">
+              {tx(
+                'Ingresa un UUID de orden válido.',
+                'Enter a valid order UUID.',
+              )}
+            </p>
+          )}
+          <div className={styles.actions}>
+            <button className={styles.button} type="submit">
+              {tx('Consultar trazabilidad', 'View custody')}
+            </button>
+          </div>
+        </form>
+        {orderId && <Custody key={orderId} id={orderId} />}
+      </Panel>
     </div>
   );
 }

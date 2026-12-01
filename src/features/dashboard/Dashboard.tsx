@@ -10,7 +10,7 @@ import {
   useSyncExternalStore,
   type FormEvent,
 } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { SessionClosedOverlay } from '@/components/ui/SessionClosedOverlay';
 import { DashboardRecoveryCodes } from '@/features/login/client';
@@ -204,6 +204,11 @@ export function Dashboard({
         }
       : userQuery.data;
   const administrationOnly = Boolean(user && isAdministrationOnly(user.roles));
+  const registrationKycPending =
+    useIsMutating({
+      mutationKey: queryKeys.kyc.registrationSubmission(user?.user_id ?? ''),
+      exact: true,
+    }) > 0;
   const pendingBrokerActivation = Boolean(
     user &&
     user.account_status === 'pending_broker_activation' &&
@@ -514,7 +519,7 @@ export function Dashboard({
 
   async function handleDashboardKycSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (kycBusy || !user) return;
+    if (kycBusy || registrationKycPending || !user) return;
     setKycErr('');
     setKycMsg('');
     const form = e.currentTarget;
@@ -760,6 +765,7 @@ export function Dashboard({
         </header>
 
         <main id="dashboard-content" className={styles.pendingAccountMain}>
+          <DashboardRecoveryCodes />
           <section className={styles.pendingActivationCard} role="status">
             <div className={styles.pendingActivationIcon}>
               <Icon name="shield" size={24} />
@@ -966,6 +972,7 @@ export function Dashboard({
                   user={user}
                   realWallet={realWallet}
                   hasRealAccount={hasRealAccount}
+                  registrationKycPending={registrationKycPending}
                   isLoadingData={isLoadingAccount}
                   guideDismissed={guideDismissed}
                   onNavigate={navigateToSection}
@@ -1053,7 +1060,7 @@ export function Dashboard({
         saveSuccess={saveSuccess}
         saveError={saveError}
         kycModalStep={kycModalStep}
-        kycBusy={kycBusy}
+        kycBusy={kycBusy || registrationKycPending}
         kycMsg={kycMsg}
         kycErr={kycErr}
         onChangeProfileTab={setProfileTab}

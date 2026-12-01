@@ -1184,11 +1184,6 @@
   line-height: 1.4;
 }
 
-.panel[data-kyc-edit='true'] > fieldset:not([data-kyc-fields]),
-.panel[data-kyc-edit='true'] .termsCheck {
-  display: none;
-}
-
 .panel [data-kyc-fields] .grid label,
 .kycScope [data-kyc-fields] .grid label {
   display: grid;

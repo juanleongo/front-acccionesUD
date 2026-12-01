@@ -23,6 +23,7 @@ export interface DashboardOverviewSectionProps {
   user: UserProfile | undefined;
   realWallet: WalletBalance | null | undefined;
   hasRealAccount: boolean;
+  registrationKycPending?: boolean;
   isLoadingData?: boolean;
   guideDismissed: boolean;
   onNavigate: (section: DashboardSection) => void;
@@ -35,6 +36,7 @@ export function DashboardOverviewSection({
   user,
   realWallet,
   hasRealAccount,
+  registrationKycPending = false,
   isLoadingData = false,
   guideDismissed,
   onNavigate,
@@ -266,7 +268,15 @@ export function DashboardOverviewSection({
           </section>
         ))}
 
-      {user && !hasRealAccount && (
+      {user && !hasRealAccount && registrationKycPending && (
+        <div className={styles.kycActionBanner} role="status">
+          {tx(
+            'Estamos enviando tu solicitud KYC al custodio.',
+            'We are submitting your KYC application to the custodian.',
+          )}
+        </div>
+      )}
+      {user && !hasRealAccount && !registrationKycPending && (
         <div className={styles.kycActionBanner}>
           <div>
             <strong>

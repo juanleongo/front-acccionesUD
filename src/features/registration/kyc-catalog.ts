@@ -473,6 +473,8 @@ export function readKyc(
 
   // The location selector submits the region name expected by the KYC contract.
   const stateName = value('state_name') || value('state');
+  const withoutDiacritics = (location: string) =>
+    location.normalize('NFD').replace(/\p{M}/gu, '');
 
   return {
     identity: {
@@ -492,8 +494,8 @@ export function readKyc(
       email_address: base.email,
       phone_number: base.phone,
       street_address: [value('street_address')].filter(Boolean),
-      city: value('city'),
-      state: stateName,
+      city: withoutDiacritics(value('city')),
+      state: withoutDiacritics(stateName),
       postal_code: value('postal_code'),
       country: countryAlpha3,
     },

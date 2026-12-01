@@ -7,6 +7,8 @@ export const queryKeys = {
   kyc: {
     all: ['kyc'] as const,
     status: () => ['kyc', 'status'] as const,
+    registrationSubmission: (userId: string) =>
+      ['kyc', 'registration-submission', userId] as const,
   },
   wallet: {
     all: ['wallet'] as const,
