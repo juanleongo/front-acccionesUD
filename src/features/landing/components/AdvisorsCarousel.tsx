@@ -10,7 +10,6 @@ import styles from '../landing.module.css';
 
 export function AdvisorsCarousel() {
   const { locale, tx } = useLocale();
-  const section = useRef<HTMLElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
 
@@ -21,8 +20,11 @@ export function AdvisorsCarousel() {
     if (element) {
       const maxScroll = Math.max(0, element.scrollWidth - element.clientWidth);
       const left = (next / Math.max(1, advisorsPreview.length - 1)) * maxScroll;
-      if (smooth)
-        element.scrollTo({ left, behavior: next === 0 ? 'instant' : 'smooth' });
+      if (
+        smooth &&
+        !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      )
+        element.scrollTo({ left, behavior: 'smooth' });
       else element.scrollLeft = left;
     }
     setActive(next);
@@ -34,28 +36,31 @@ export function AdvisorsCarousel() {
       '(prefers-reduced-motion: reduce)',
     );
     const advance = () => {
-      const target = section.current;
       const track = viewport.current;
       if (
-        !target ||
         !track ||
         reducedMotion?.matches ||
         document.hidden ||
-        target.matches(':hover, :focus-within') ||
+        track.matches(':hover, :focus-within') ||
         track.scrollWidth <= track.clientWidth
       )
         return;
       const { top, bottom } = track.getBoundingClientRect();
-      if (bottom > 0 && top < window.innerHeight) navigate(active + 1, true);
+      if (bottom > 0 && top < window.innerHeight) {
+        const maxScroll = track.scrollWidth - track.clientWidth;
+        const current = Math.round(
+          (track.scrollLeft / maxScroll) * (advisorsPreview.length - 1),
+        );
+        navigate(current + 1, true);
+      }
     };
     const timer = window.setInterval(advance, 4200);
     return () => window.clearInterval(timer);
-  }, [active, navigate, paused]);
+  }, [navigate, paused]);
 
   return (
     <section
       id="comisionistas"
-      ref={section}
       className={`${styles.container} ${styles.advisors}`}
       aria-labelledby="advisors-title"
       aria-roledescription={tx('carrusel', 'carousel')}
@@ -199,7 +204,7 @@ export function AdvisorsCarousel() {
               aria-label={`${tx('Ver comisionista', 'View broker')} ${index + 1}`}
               aria-pressed={active === index}
               aria-controls={`advisor-card-${index}`}
-              onClick={() => navigate(index)}
+              onClick={() => navigate(index, true)}
             />
           ))}
         </div>

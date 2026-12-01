@@ -1,13 +1,54 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { setAppLocale } from '@/lib/i18n';
 import { advisorsPreview } from '../data/advisors-preview';
 import { AdvisorsCarousel } from './AdvisorsCarousel';
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   setAppLocale('es');
+});
+
+it('reanuda con el control enfocado y avanza desde la posición visible sin reiniciar el temporizador al desplazar', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  render(<AdvisorsCarousel />);
+  const viewport = screen.getByRole('group', {
+    name: 'Perfiles de comisionistas',
+  });
+  Object.defineProperties(viewport, {
+    scrollWidth: { value: 2000 },
+    clientWidth: { value: 500 },
+  });
+  vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue({
+    top: 100,
+    bottom: 500,
+  } as DOMRect);
+  const scrollTo = vi.fn();
+  Object.defineProperty(viewport, 'scrollTo', { value: scrollTo });
+  const motion = screen.getByRole('button', { name: 'Pausar carrusel' });
+  motion.focus();
+  fireEvent.click(motion);
+  act(() => vi.advanceTimersByTime(8400));
+  expect(scrollTo).not.toHaveBeenCalled();
+
+  fireEvent.click(motion);
+  expect(motion).toHaveFocus();
+  act(() => vi.advanceTimersByTime(4000));
+  viewport.scrollLeft = 750;
+  fireEvent.scroll(viewport);
+  act(() => vi.advanceTimersByTime(200));
+  expect(scrollTo).toHaveBeenLastCalledWith({
+    left: 1125,
+    behavior: 'smooth',
+  });
+
+  viewport.focus();
+  scrollTo.mockClear();
+  act(() => vi.advanceTimersByTime(4200));
+  expect(scrollTo).not.toHaveBeenCalled();
 });
 
 it('mantiene perfiles únicos y permite pausar la rotación sin flechas adicionales', () => {
@@ -36,7 +77,8 @@ it('mantiene perfiles únicos y permite pausar la rotación sin flechas adiciona
   ).toBeVisible();
 });
 
-it('permite navegar con los indicadores, el teclado y el desplazamiento manual', () => {
+it('permite navegar sin animación con movimiento reducido, teclado y desplazamiento manual', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
   setAppLocale('es');
   render(<AdvisorsCarousel />);
   const viewport = screen.getByRole('group', {

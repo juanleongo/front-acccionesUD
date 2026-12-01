@@ -185,6 +185,12 @@
   margin-block: 0.6rem;
   color: var(--color-text);
 }
+.metricActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
 .dialog {
   width: min(calc(100vw - 2rem), 36rem);
   max-height: 85dvh;

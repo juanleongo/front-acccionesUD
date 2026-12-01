@@ -163,52 +163,54 @@ export function RealKpis() {
                   <article className={styles.metric} key={key}>
                     <span className={styles.hint}>{label}</span>
                     <strong>{displayValue}</strong>
-                    {metric.complete === false && (
-                      <span className={styles.badge}>
-                        {tx('Cifra parcial', 'Partial figure')}
-                      </span>
-                    )}
-                    {key === 'registered_users' || key === 'active_users' ? (
-                      <AdminDetailsButton
-                        title={tx('Ver desglose', 'View breakdown')}
-                        dialogTitle={label}
-                        description={
-                          key === 'active_users'
-                            ? tx(
-                                'El indicador cuenta a quienes verificaron su inicio de sesión con 2FA durante el período. El directorio muestra las cuentas habilitadas actualmente.',
-                                'The indicator counts users who verified their sign-in with 2FA during the period. The directory shows currently enabled accounts.',
-                              )
-                            : tx(
-                                'El indicador cuenta las cuentas registradas hasta el final del período. El directorio muestra todas las cuentas actuales.',
-                                'The indicator counts accounts registered by the end of the period. The directory shows all current accounts.',
-                              )
-                        }
-                      >
-                        <UserDirectoryBreakdown
-                          activeOnly={key === 'active_users'}
+                    <div className={styles.metricActions}>
+                      {metric.complete === false && (
+                        <span className={styles.badge}>
+                          {tx('Cifra parcial', 'Partial figure')}
+                        </span>
+                      )}
+                      {key === 'registered_users' || key === 'active_users' ? (
+                        <AdminDetailsButton
+                          title={tx('Ver desglose', 'View breakdown')}
+                          dialogTitle={label}
+                          description={
+                            key === 'active_users'
+                              ? tx(
+                                  'El indicador cuenta a quienes verificaron su inicio de sesión con 2FA durante el período. El directorio muestra las cuentas habilitadas actualmente.',
+                                  'The indicator counts users who verified their sign-in with 2FA during the period. The directory shows currently enabled accounts.',
+                                )
+                              : tx(
+                                  'El indicador cuenta las cuentas registradas hasta el final del período. El directorio muestra todas las cuentas actuales.',
+                                  'The indicator counts accounts registered by the end of the period. The directory shows all current accounts.',
+                                )
+                          }
+                        >
+                          <UserDirectoryBreakdown
+                            activeOnly={key === 'active_users'}
+                          />
+                        </AdminDetailsButton>
+                      ) : (
+                        <Evidence
+                          title={tx('Ver desglose', 'View breakdown')}
+                          dialogTitle={label}
+                          description={
+                            descriptions[key]
+                              ? tx(...descriptions[key])
+                              : tx(
+                                  'Detalle del indicador seleccionado.',
+                                  'Details of the selected indicator.',
+                                )
+                          }
+                          unit={unit}
+                          context={{
+                            value,
+                            ...period,
+                            as_of: data.as_of,
+                          }}
+                          value={breakdown}
                         />
-                      </AdminDetailsButton>
-                    ) : (
-                      <Evidence
-                        title={tx('Ver desglose', 'View breakdown')}
-                        dialogTitle={label}
-                        description={
-                          descriptions[key]
-                            ? tx(...descriptions[key])
-                            : tx(
-                                'Detalle del indicador seleccionado.',
-                                'Details of the selected indicator.',
-                              )
-                        }
-                        unit={unit}
-                        context={{
-                          value,
-                          ...period,
-                          as_of: data.as_of,
-                        }}
-                        value={breakdown}
-                      />
-                    )}
+                      )}
+                    </div>
                   </article>
                 );
               })}
