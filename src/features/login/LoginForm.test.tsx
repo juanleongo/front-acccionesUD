@@ -228,3 +228,14 @@ it('conserva el correo registrado y vuelve al inicio de sesión cuando el reto M
   );
   expect(requestMock).not.toHaveBeenCalled();
 });
+
+it('ofrece recuperar la contraseña desde el inicio de sesión', () => {
+  render(
+    <RecoveryCodesProvider>
+      <LoginForm />
+    </RecoveryCodesProvider>,
+  );
+  expect(
+    screen.getByRole('link', { name: '¿Olvidaste tu contraseña?' }),
+  ).toHaveAttribute('href', '/recuperar-contrasena');
+});

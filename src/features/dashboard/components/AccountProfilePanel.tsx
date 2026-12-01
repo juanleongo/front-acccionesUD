@@ -8,6 +8,7 @@ import {
   formatUserRoles,
 } from '../dashboard-constants';
 import type { PersonalProfile, UserProfile } from '../user-api';
+import { ChangePasswordForm } from './ChangePasswordForm';
 import { PersonalProfileForm } from './PersonalProfileForm';
 import { RecoveryCodesManager } from './RecoveryCodesManager';
 import styles from './account-profile.module.css';
@@ -169,6 +170,8 @@ export function AccountProfilePanel({
               )}
             </p>
           </section>
+
+          <ChangePasswordForm onChanged={onLogout} />
 
           <section className={`${styles.card} ${styles.sessionCard}`}>
             <h2>{tx('Tu sesión', 'Your session')}</h2>
