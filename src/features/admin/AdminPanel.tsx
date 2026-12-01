@@ -19,7 +19,11 @@ import {
   type UserProfile,
 } from '@/lib/api/session-account';
 import { AccountProfilePanel } from '@/features/dashboard/client';
-import { accountHome, hasInvestmentWorkspace } from '@/lib/workspace-access';
+import {
+  accountHome,
+  hasAdministrationWorkspace,
+  hasInvestmentWorkspace,
+} from '@/lib/workspace-access';
 import { formatPersonName } from '@/lib/format-person-name';
 import { useLocale } from '@/lib/i18n';
 import { toggleDocumentTheme } from '@/lib/theme';
@@ -41,7 +45,7 @@ import {
   type ScheduleOverride,
 } from './admin-api';
 import { adminRead, marketSchema } from './operations/operations-api';
-import type { AdminTab } from './admin-labels';
+import { analystTabs, type AdminTab } from './admin-labels';
 import { AdminAuditSection } from './components/AdminAuditSection';
 import { AdminBrokersSection } from './components/AdminBrokersSection';
 import { AdminCreateAdminSection } from './components/AdminCreateAdminSection';
@@ -129,7 +133,7 @@ export function AdminPanel() {
     staleTime: QUERY_STALE_TIMES.session,
     retry: false,
   });
-  const allowed = Boolean(account.data?.roles.includes('administrator'));
+  const allowed = hasAdministrationWorkspace(account.data?.roles ?? []);
   useEffect(() => {
     if (account.data && !allowed)
       router.replace(accountHome(account.data.roles));
@@ -165,6 +169,18 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
   const { tx } = useLocale();
   const router = useRouter();
   const client = useQueryClient();
+  const canAdminister = user.roles.includes('administrator');
+  const [analystSelected, setAnalystSelected] = useState(false);
+  const analystMode = !canAdminister || analystSelected;
+  const [adminTab, setActiveTab] = useState<AdminTab>('kpi');
+  const [analystTab, setAnalystTab] = useState<AdminTab>('compliance');
+  const activeTab = analystMode ? analystTab : adminTab;
+
+  function selectTab(tab: AdminTab) {
+    if (!analystMode) setActiveTab(tab);
+    else if (analystTabs.includes(tab)) setAnalystTab(tab);
+  }
+
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState('');
   const logoutLock = useRef(false);
@@ -193,7 +209,6 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
   const [auditError, setAuditError] = useState(false);
   const [directoryLoading, setDirectoryLoading] = useState(true);
   const [directoryError, setDirectoryError] = useState(false);
-  const [activeTab, setActiveTab] = useState<AdminTab>('kpi');
   const [brokers, setBrokers] = useState<PendingBrokerItem[]>([]);
   const [users, setUsers] = useState<ManagedUserItem[]>([]);
   const [overrides, setOverrides] = useState<ScheduleOverride[]>([]);
@@ -230,6 +245,16 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
         setSessionClosed(true);
       }
     });
+    return () => {
+      unsubscribe();
+      if (notificationTimerRef.current !== null) {
+        window.clearTimeout(notificationTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!canAdminister) return;
     const controller = new AbortController();
     getAdminUsersDirectory(controller.signal)
       .then((page) => {
@@ -283,19 +308,15 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
         if (!controller.signal.aborted) setDirectoryLoading(false);
       });
 
-    return () => {
-      unsubscribe();
-      controller.abort();
-      if (notificationTimerRef.current !== null) {
-        window.clearTimeout(notificationTimerRef.current);
-      }
-    };
-  }, []);
+    return () => controller.abort();
+  }, [canAdminister]);
 
   useEffect(() => {
+    if (analystMode || activeTab !== 'audit') return;
     const controller = new AbortController();
     getAdminAuditLog(auditFilterAction || undefined, controller.signal)
       .then((page) => {
+        if (controller.signal.aborted) return;
         setAuditError(false);
         setAuditState({
           items: page.items,
@@ -318,7 +339,7 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
       });
 
     return () => controller.abort();
-  }, [auditFilterAction]);
+  }, [activeTab, analystMode, auditFilterAction]);
 
   useEffect(() => {
     if (activeTab !== 'markets') return;
@@ -668,19 +689,28 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
   return (
     <div className={styles.container}>
       <AdminHeader
+        analystMode={analystMode}
+        onToggleWorkspace={
+          canAdminister
+            ? () => setAnalystSelected((selected) => !selected)
+            : undefined
+        }
         onToggleTheme={toggleDocumentTheme}
         canOpenInvestments={hasInvestmentWorkspace(user.roles)}
-        onOpenProfile={() => setActiveTab('profile')}
-        onOpenNotifications={() => setActiveTab('activity')}
+        onOpenProfile={analystMode ? undefined : () => setActiveTab('profile')}
+        onOpenNotifications={
+          analystMode ? undefined : () => setActiveTab('activity')
+        }
         onLogout={() => void handleLogout()}
         loggingOut={loggingOut}
       />
 
       <div className={styles.mainLayout}>
         <AdminSidebar
+          analystMode={analystMode}
           activeTab={activeTab}
           pendingCount={pendingCount}
-          onSelectTab={setActiveTab}
+          onSelectTab={selectTab}
         />
 
         <main className={styles.contentArea}>
@@ -788,8 +818,19 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
           {activeTab === 'commissions' && <CommissionOperations />}
           {activeTab === 'fees' && <FeeOperations />}
           {activeTab === 'halts' && <HaltOperations />}
-          {activeTab === 'compliance' && <ComplianceOperations />}
-          {activeTab === 'trail' && <AuditOperations />}
+          {activeTab === 'compliance' && (
+            <ComplianceOperations
+              key={analystMode ? 'analyst' : 'admin'}
+              readOnly={analystMode}
+            />
+          )}
+          {(activeTab === 'trail' ||
+            (analystMode && activeTab === 'audit')) && (
+            <AuditOperations
+              key={activeTab}
+              adminEventsOnly={activeTab === 'audit'}
+            />
+          )}
           {activeTab === 'markets' && <MarketOperations />}
           {activeTab === 'kpi' && !directoryLoading && !directoryError && (
             <AdminKpiSection
@@ -886,7 +927,7 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
             />
           )}
 
-          {activeTab === 'audit' && auditError && (
+          {!analystMode && activeTab === 'audit' && auditError && (
             <p className={styles.alertError} role="alert">
               {tx(
                 'No se pudo actualizar la bitácora. Los registros conservados pueden estar desactualizados.',
@@ -894,7 +935,7 @@ function AdminWorkspace({ user }: { user: UserProfile }) {
               )}
             </p>
           )}
-          {activeTab === 'audit' && (
+          {!analystMode && activeTab === 'audit' && (
             <AdminAuditSection
               auditLogs={auditState.items}
               users={users}

@@ -430,6 +430,76 @@ for (const locale of ['es', 'en'] as const) {
     });
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    const analystToggle = page.getByRole('button', {
+      name:
+        locale === 'es'
+          ? 'Cambiar a vista de Analista'
+          : 'Switch to Analyst view',
+    });
+    await analystToggle.click();
+    const analystMenu = page.getByRole('complementary', {
+      name: locale === 'es' ? 'Módulos de Analista' : 'Analyst Modules',
+    });
+    const sections =
+      locale === 'es'
+        ? ['Cumplimiento', 'Auditoría consolidada', 'Bitácora de Auditoría']
+        : ['Compliance', 'Consolidated audit', 'Audit Log'];
+    await expect(analystMenu.getByRole('button')).toHaveText(sections);
+    await expect(analystMenu.getByRole('button').first()).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(
+      page.getByRole('heading', {
+        name:
+          locale === 'es'
+            ? 'Cumplimiento y restricciones'
+            : 'Compliance and restrictions',
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', {
+        name:
+          locale === 'es'
+            ? 'Generar reporte del período'
+            : 'Generate period report',
+      }),
+    ).toHaveCount(0);
+
+    await analystMenu
+      .getByRole('button', { name: sections[1]!, exact: true })
+      .click();
+    await expect(
+      page.getByRole('heading', { name: sections[1]!, exact: true }),
+    ).toBeVisible();
+    await page.setViewportSize({ width: 320, height: 900 });
+    const modulePicker = page.locator('select#admin-module');
+    await expect(modulePicker.locator('option:not([value=""])')).toHaveText(
+      sections,
+    );
+    await modulePicker.selectOption('audit', { force: true });
+    await expect(
+      page.getByRole('heading', {
+        name: locale === 'es' ? 'Bitácora de auditoría' : 'Audit Log',
+      }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page
+      .getByRole('button', {
+        name:
+          locale === 'es'
+            ? 'Volver a Administración'
+            : 'Back to Administration',
+      })
+      .click();
+    await expect(analystToggle).toBeVisible();
+    await expect(modulePicker).toHaveValue('fees');
+    expect(writes).toBe(0);
     expect(errors).toEqual([]);
   });
 }

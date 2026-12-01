@@ -18,6 +18,12 @@ export type AdminTab =
   | 'activity'
   | 'notifications';
 
+export const analystTabs: readonly AdminTab[] = [
+  'compliance',
+  'trail',
+  'audit',
+];
+
 export const actionLabels: Record<string, string> = {
   administrator_created: 'Administrador creado',
   broker_activated: 'Comisionista activado',
@@ -103,12 +109,16 @@ export function formatPermissionDescription(
 
 export const roleLabels: Record<string, string> = {
   administrator: 'Administrador',
+  auditor: 'Analista de auditoría',
+  analyst: 'Analista de indicadores',
   broker: 'Comisionista',
   investor: 'Inversionista',
 };
 
 const ROLE_LABELS_EN: Record<string, string> = {
   administrator: 'Administrator',
+  auditor: 'Audit analyst',
+  analyst: 'Metrics analyst',
   broker: 'Broker',
   investor: 'Investor',
 };
@@ -121,6 +131,8 @@ export function formatRoleLabel(role: string, locale: Locale = 'es'): string {
 export const roleDescriptions: Record<string, string> = {
   administrator:
     'Control total de identidades, aprobación de asesores AMV y calendario bursátil.',
+  auditor: 'Consulta de cumplimiento y auditoría.',
+  analyst: 'Consulta de indicadores agregados.',
   broker:
     'Estructuración de carteras recomendadas y asesoramiento en mercados de Wall Street.',
   investor:
@@ -135,6 +147,10 @@ export function formatRoleDescription(
     switch (role) {
       case 'administrator':
         return 'Full control of user identities, broker activations, and market calendars.';
+      case 'auditor':
+        return 'Read-only compliance and audit access.';
+      case 'analyst':
+        return 'Access to aggregate metrics.';
       case 'broker':
         return 'Portfolio recommendations and advisory across Wall Street equities.';
       case 'investor':

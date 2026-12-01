@@ -9,15 +9,19 @@ import { AdminAccountMenu } from './AdminAccountMenu';
 import styles from '../admin.module.css';
 
 export interface AdminHeaderProps {
+  analystMode: boolean;
+  onToggleWorkspace?: (() => void) | undefined;
   onToggleTheme: () => void;
-  onOpenProfile: () => void;
-  onOpenNotifications: () => void;
+  onOpenProfile?: (() => void) | undefined;
+  onOpenNotifications?: (() => void) | undefined;
   canOpenInvestments: boolean;
   onLogout: () => void;
   loggingOut: boolean;
 }
 
 export function AdminHeader({
+  analystMode,
+  onToggleWorkspace,
   onToggleTheme,
   onOpenProfile,
   onOpenNotifications,
@@ -43,16 +47,32 @@ export function AdminHeader({
             priority
           />
           <div className={styles.brandText}>
-            <strong>Acciones UD · SysAdmin</strong>
+            <strong>
+              {analystMode ? 'Acciones UD' : 'Acciones UD · SysAdmin'}
+            </strong>
           </div>
         </Link>
 
         <div className={styles.adminBadge}>
           <Icon name="shield" size={14} />{' '}
-          {tx('ADMINISTRADOR', 'ADMINISTRATOR')}
+          {analystMode
+            ? tx('Vista de Analista', 'Analyst view')
+            : tx('ADMINISTRADOR', 'ADMINISTRATOR')}
         </div>
 
         <div className={styles.topActions}>
+          {onToggleWorkspace && (
+            <button
+              type="button"
+              className={styles.themeButton}
+              onClick={onToggleWorkspace}
+            >
+              <Icon name="devices" size={16} />
+              {analystMode
+                ? tx('Volver a Administración', 'Back to Administration')
+                : tx('Cambiar a vista de Analista', 'Switch to Analyst view')}
+            </button>
+          )}
           <LanguageToggle className={styles.themeButton} size={14} />
           <button
             type="button"
@@ -62,14 +82,16 @@ export function AdminHeader({
           >
             <Icon name="sun" size={14} /> {tx('Tema', 'Theme')}
           </button>
-          <button
-            type="button"
-            className={styles.themeButton}
-            onClick={onOpenNotifications}
-            aria-label={tx('Mis notificaciones', 'My notifications')}
-          >
-            <Icon name="bell" size={18} />
-          </button>
+          {onOpenNotifications && (
+            <button
+              type="button"
+              className={styles.themeButton}
+              onClick={onOpenNotifications}
+              aria-label={tx('Mis notificaciones', 'My notifications')}
+            >
+              <Icon name="bell" size={18} />
+            </button>
+          )}
           <AdminAccountMenu
             onOpenProfile={onOpenProfile}
             onLogout={onLogout}

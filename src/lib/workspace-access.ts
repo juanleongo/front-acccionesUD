@@ -3,10 +3,14 @@ export function hasInvestmentWorkspace(roles: readonly string[]) {
   return roles.includes('investor') || roles.includes('broker');
 }
 
+export function hasAdministrationWorkspace(roles: readonly string[]) {
+  return roles.includes('administrator') || roles.includes('auditor');
+}
+
 export function isAdministrationOnly(roles: readonly string[]) {
-  return roles.includes('administrator') && !hasInvestmentWorkspace(roles);
+  return hasAdministrationWorkspace(roles) && !hasInvestmentWorkspace(roles);
 }
 
 export function accountHome(roles: readonly string[]) {
-  return roles.includes('administrator') ? '/admin' : '/dashboard';
+  return hasAdministrationWorkspace(roles) ? '/admin' : '/dashboard';
 }

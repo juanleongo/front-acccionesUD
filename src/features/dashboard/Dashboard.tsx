@@ -36,6 +36,7 @@ import { formatPersonName } from '@/lib/format-person-name';
 import { formatUsd } from '@/lib/formatters';
 import { useLocale } from '@/lib/i18n';
 import {
+  hasAdministrationWorkspace,
   isAdministrationOnly,
   hasInvestmentWorkspace,
 } from '@/lib/workspace-access';
@@ -840,7 +841,7 @@ export function Dashboard({
         collapsed={collapsed}
         mobile={mobile}
         mobileOpen={mobileOpen}
-        isAdmin={Boolean(user?.roles?.includes('administrator'))}
+        isAdmin={hasAdministrationWorkspace(user?.roles ?? [])}
         isBroker={isBroker}
         workspaceView={workspaceView}
         canSwitchWorkspace={isBroker && hasInvestorRole}

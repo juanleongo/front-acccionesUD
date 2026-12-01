@@ -25,7 +25,11 @@ import {
 } from './OperationsUi';
 import styles from './operations.module.css';
 
-export function ComplianceOperations() {
+export function ComplianceOperations({
+  readOnly = false,
+}: {
+  readOnly?: boolean;
+}) {
   const { tx, locale } = useLocale();
   const [period, setPeriod] = usePeriod();
   const [userDraft, setUserDraft] = useState('');
@@ -65,7 +69,9 @@ export function ComplianceOperations() {
       label: tx('Fecha', 'Date'),
       render: (row) => dateValue(row.restricted_at, locale),
     },
-    {
+  ];
+  if (!readOnly)
+    restrictionColumns.push({
       label: tx('Acción', 'Action'),
       render: (row) =>
         row.status === 'active' ? (
@@ -79,8 +85,7 @@ export function ComplianceOperations() {
         ) : (
           '—'
         ),
-    },
-  ];
+    });
   async function generateReport() {
     if (!userId || busy) return;
     setBusy(true);
@@ -107,10 +112,17 @@ export function ComplianceOperations() {
           'Cumplimiento y restricciones',
           'Compliance and restrictions',
         )}
-        hint={tx(
-          'Revisa señales de actividad y registra decisiones con motivo y evidencia. Una señal atípica requiere análisis; no implica por sí sola una infracción.',
-          'Review activity signals and record decisions with reasons and evidence. An atypical signal requires analysis; it does not itself imply a violation.',
-        )}
+        hint={
+          readOnly
+            ? tx(
+                'Consulta restricciones, señales de actividad y reportes de auditoría.',
+                'Review restrictions, activity signals and audit reports.',
+              )
+            : tx(
+                'Revisa señales de actividad y registra decisiones con motivo y evidencia. Una señal atípica requiere análisis; no implica por sí sola una infracción.',
+                'Review activity signals and record decisions with reasons and evidence. An atypical signal requires analysis; it does not itself imply a violation.',
+              )
+        }
       >
         <form
           noValidate
@@ -165,73 +177,77 @@ export function ComplianceOperations() {
             </button>
           </div>
         </form>
-        <AdminAction
-          title={tx(
-            'Restringir operaciones de una cuenta',
-            'Restrict account trading',
-          )}
-          description={tx(
-            'La restricción impide nuevas operaciones del usuario indicado. Confirma su identidad antes de continuar.',
-            'This restriction blocks new trading for the specified user. Verify their identity before continuing.',
-          )}
-          evidence
-          fields={[
-            {
-              name: 'user_id',
-              label: tx('ID del usuario', 'User ID'),
-              required: true,
-            },
-          ]}
-          validate={(values) =>
-            !uuidValid(values.user_id ?? '')
-              ? tx(
-                  'Ingresa un ID de usuario UUID válido.',
-                  'Enter a valid user UUID.',
-                )
-              : null
-          }
-          onConfirm={(values) =>
-            adminWrite(
-              '/admin/compliance/restrictions',
-              {
-                user_id: values.user_id,
-                restriction_type: 'trading',
-                reason: values.reason,
-                totp_code: values.totp_code,
-                evidence_text: values.evidence_text,
-                evidence_refs: [],
-              },
-              restrictionSchema,
-            )
-          }
-        />
-        {selected && (
-          <AdminAction
-            key={selected.id}
-            title={tx(
-              'Levantar restricción de negociación',
-              'Lift trading restriction',
-            )}
-            description={tx(
-              `Usuario: ${selected.user_id}. Motivo original: ${selected.reason}`,
-              `User: ${selected.user_id}. Original reason: ${selected.reason}`,
-            )}
-            evidence
-            onConfirm={async (values) => {
-              const result = await adminWrite(
-                `/admin/compliance/restrictions/${encodeURIComponent(selected.id)}/lift`,
+        {!readOnly && (
+          <>
+            <AdminAction
+              title={tx(
+                'Restringir operaciones de una cuenta',
+                'Restrict account trading',
+              )}
+              description={tx(
+                'La restricción impide nuevas operaciones del usuario indicado. Confirma su identidad antes de continuar.',
+                'This restriction blocks new trading for the specified user. Verify their identity before continuing.',
+              )}
+              evidence
+              fields={[
                 {
-                  reason: values.reason,
-                  totp_code: values.totp_code,
-                  evidence_text: values.evidence_text,
-                  evidence_refs: [],
+                  name: 'user_id',
+                  label: tx('ID del usuario', 'User ID'),
+                  required: true,
                 },
-                restrictionSchema,
-              );
-              setSelected(null);
-              return result;
-            }}
-          />
+              ]}
+              validate={(values) =>
+                !uuidValid(values.user_id ?? '')
+                  ? tx(
+                      'Ingresa un ID de usuario UUID válido.',
+                      'Enter a valid user UUID.',
+                    )
+                  : null
+              }
+              onConfirm={(values) =>
+                adminWrite(
+                  '/admin/compliance/restrictions',
+                  {
+                    user_id: values.user_id,
+                    restriction_type: 'trading',
+                    reason: values.reason,
+                    totp_code: values.totp_code,
+                    evidence_text: values.evidence_text,
+                    evidence_refs: [],
+                  },
+                  restrictionSchema,
+                )
+              }
+            />
+            {selected && (
+              <AdminAction
+                key={selected.id}
+                title={tx(
+                  'Levantar restricción de negociación',
+                  'Lift trading restriction',
+                )}
+                description={tx(
+                  `Usuario: ${selected.user_id}. Motivo original: ${selected.reason}`,
+                  `User: ${selected.user_id}. Original reason: ${selected.reason}`,
+                )}
+                evidence
+                onConfirm={async (values) => {
+                  const result = await adminWrite(
+                    `/admin/compliance/restrictions/${encodeURIComponent(selected.id)}/lift`,
+                    {
+                      reason: values.reason,
+                      totp_code: values.totp_code,
+                      evidence_text: values.evidence_text,
+                      evidence_refs: [],
+                    },
+                    restrictionSchema,
+                  );
+                  setSelected(null);
+                  return result;
+                }}
+              />
+            )}
+          </>
         )}
         <QueryTable
           key={`${userId}-${status}`}
@@ -281,36 +297,45 @@ export function ComplianceOperations() {
           ]}
         />
         <p className={styles.hint}>
-          {tx(
-            'Aplica un ID de usuario arriba para generar o consultar sus reportes.',
-            'Apply a user ID above to generate or review their reports.',
-          )}
+          {readOnly
+            ? tx(
+                'Aplica un ID de usuario arriba para consultar sus reportes.',
+                'Apply a user ID above to review their reports.',
+              )
+            : tx(
+                'Aplica un ID de usuario arriba para generar o consultar sus reportes.',
+                'Apply a user ID above to generate or review their reports.',
+              )}
         </p>
-        <button
-          type="button"
-          className={styles.button}
-          disabled={!userId || busy}
-          onClick={() => void generateReport()}
-        >
-          {busy
-            ? tx('Generando…', 'Generating…')
-            : tx('Generar reporte del período', 'Generate period report')}
-        </button>
-        {reportError != null && <AdminError error={reportError} />}
-        {report && (
-          <Evidence
-            title={tx(
-              'Reporte generado · Ver contenido',
-              'Report generated · View contents',
+        {!readOnly && (
+          <>
+            <button
+              type="button"
+              className={styles.button}
+              disabled={!userId || busy}
+              onClick={() => void generateReport()}
+            >
+              {busy
+                ? tx('Generando…', 'Generating…')
+                : tx('Generar reporte del período', 'Generate period report')}
+            </button>
+            {reportError != null && <AdminError error={reportError} />}
+            {report && (
+              <Evidence
+                title={tx(
+                  'Reporte generado · Ver contenido',
+                  'Report generated · View contents',
+                )}
+                value={{
+                  period_from: report.period_from,
+                  period_to: report.period_to,
+                  generated_at: dateValue(report.generated_at, locale),
+                  content_sha256: report.content_sha256,
+                  ...report.content,
+                }}
+              />
             )}
-            value={{
-              period_from: report.period_from,
-              period_to: report.period_to,
-              generated_at: dateValue(report.generated_at, locale),
-              content_sha256: report.content_sha256,
-              ...report.content,
-            }}
-          />
+          </>
         )}
         {userId && (
           <QueryTable

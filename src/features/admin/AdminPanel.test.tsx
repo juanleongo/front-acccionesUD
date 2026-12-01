@@ -325,29 +325,118 @@ it('no ofrece inversión a una cuenta exclusivamente administradora', async () =
   ).toHaveAttribute('href', '/');
 });
 
-it('no monta módulos administrativos para un inversionista', async () => {
-  let adminReads = 0;
+it.each(['investor', 'analyst'])(
+  'no monta los módulos administrativos para el rol %s',
+  async (role) => {
+    let adminReads = 0;
+    mockServer.use(
+      http.get('*/api/v1/users/me', () =>
+        HttpResponse.json(accountFixture([role])),
+      ),
+      http.get('*/api/v1/admin/*', () => {
+        adminReads++;
+        return HttpResponse.json({}, { status: 403 });
+      }),
+    );
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({
+            defaultOptions: { queries: { retry: false, gcTime: 0 } },
+          })
+        }
+      >
+        <AdminPanel />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard'));
+    expect(adminReads).toBe(0);
+    expect(
+      screen.queryByText('Alta de Administradores'),
+    ).not.toBeInTheDocument();
+  },
+);
+
+it('limita el acceso de un auditor a las tres vistas de consulta', async () => {
+  const requested: URL[] = [];
   mockServer.use(
     http.get('*/api/v1/users/me', () =>
-      HttpResponse.json(accountFixture(['investor'])),
+      HttpResponse.json(accountFixture(['auditor'])),
     ),
-    http.get('*/api/v1/admin/*', () => {
-      adminReads++;
-      return HttpResponse.json({}, { status: 403 });
+    http.get('*/api/v1/admin/*', ({ request }) => {
+      const url = new URL(request.url);
+      requested.push(url);
+      if (url.pathname === '/api/v1/admin/compliance/restrictions')
+        return HttpResponse.json({
+          items: [
+            {
+              id: 'restriction-1',
+              user_id: 'user-1',
+              status: 'active',
+              reason: 'Revisión de actividad',
+              evidence_text: 'Evidencia registrada',
+              restricted_at: '2026-11-26T15:00:00Z',
+              lifted_at: null,
+            },
+          ],
+          next_cursor: null,
+        });
+      return HttpResponse.json({ items: [], next_cursor: null });
     }),
   );
   render(
     <QueryClientProvider
       client={
-        new QueryClient({
-          defaultOptions: { queries: { retry: false, gcTime: 0 } },
-        })
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
       <AdminPanel />
     </QueryClientProvider>,
   );
-  await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard'));
-  expect(adminReads).toBe(0);
-  expect(screen.queryByText('Alta de Administradores')).not.toBeInTheDocument();
+  expect(await screen.findByText('Revisión de actividad')).toBeVisible();
+  expect(screen.queryByText('Levantar restricción')).not.toBeInTheDocument();
+  expect(
+    screen.queryByText('Restringir operaciones de una cuenta'),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByText('Generar reporte del período'),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByText('Volver a Administración')).not.toBeInTheDocument();
+  expect(screen.queryByText('Resumen & Métricas')).not.toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Auditoría consolidada' }),
+  );
+  await waitFor(() =>
+    expect(
+      requested.some(
+        (url) =>
+          url.pathname === '/api/v1/admin/audit-trail' &&
+          !url.searchParams.has('source'),
+      ),
+    ).toBe(true),
+  );
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Bitácora de Auditoría' }),
+  );
+  expect(
+    await screen.findByRole('heading', { name: 'Bitácora de auditoría' }),
+  ).toBeVisible();
+  await waitFor(() =>
+    expect(
+      requested.some(
+        (url) =>
+          url.pathname === '/api/v1/admin/audit-trail' &&
+          url.searchParams.get('source') === 'admin',
+      ),
+    ).toBe(true),
+  );
+  expect(requested.map((url) => url.pathname)).not.toContain(
+    '/api/v1/admin/audit-log',
+  );
+  expect(requested.map((url) => url.pathname)).not.toContain(
+    '/api/v1/admin/kpis',
+  );
+  expect(requested.map((url) => url.pathname)).not.toContain(
+    '/api/v1/admin/users',
+  );
 });

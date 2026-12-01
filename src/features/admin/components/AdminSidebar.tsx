@@ -3,10 +3,11 @@
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { CustomSelect } from '@/components/ui/CustomSelect';
 import { useLocale } from '@/lib/i18n';
-import type { AdminTab } from '../admin-labels';
+import { analystTabs, type AdminTab } from '../admin-labels';
 import styles from '../admin.module.css';
 
 export interface AdminSidebarProps {
+  analystMode: boolean;
   activeTab: AdminTab;
   pendingCount: number;
   onSelectTab: (tab: AdminTab) => void;
@@ -113,19 +114,21 @@ const navItems: ReadonlyArray<{
 ];
 
 export function AdminSidebar({
+  analystMode,
   activeTab,
   pendingCount,
   onSelectTab,
 }: AdminSidebarProps) {
   const { tx } = useLocale();
+  const modules = analystMode
+    ? tx('Módulos de Analista', 'Analyst Modules')
+    : tx('Módulos de Administración', 'Admin Modules');
+  const visibleItems = analystMode
+    ? navItems.filter((item) => analystTabs.includes(item.id))
+    : navItems;
   return (
-    <aside
-      className={styles.sidebar}
-      aria-label={tx('Módulos de Administración', 'Admin Modules')}
-    >
-      <div className={styles.sidebarTitle}>
-        {tx('Módulos de Administración', 'Admin Modules')}
-      </div>
+    <aside className={styles.sidebar} aria-label={modules}>
+      <div className={styles.sidebarTitle}>{modules}</div>
       <div className={styles.mobileModulePicker}>
         <label htmlFor="admin-module">
           {tx('Sección de administración', 'Administration section')}
@@ -134,13 +137,13 @@ export function AdminSidebar({
           id="admin-module"
           value={activeTab}
           onChange={(value) => onSelectTab(value as AdminTab)}
-          options={navItems.map((item) => ({
+          options={visibleItems.map((item) => ({
             value: item.id,
             label: `${tx(item.label, item.labelEn)}${item.showBadge && pendingCount > 0 ? ` (${pendingCount})` : ''}`,
           }))}
         />
       </div>
-      {navItems.map((item) => (
+      {visibleItems.map((item) => (
         <button
           key={item.id}
           type="button"
